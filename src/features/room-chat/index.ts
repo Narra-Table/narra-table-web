@@ -1,1 +1,1 @@
-export { RoomChat } from './ui/chat/RoomChat';
+export { RoomChat, type RoomChatProps } from './ui/chat/RoomChat';

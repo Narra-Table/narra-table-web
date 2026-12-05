@@ -11,26 +11,13 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as RegisterRouteImport } from './routes/register'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as AdminRouteImport } from './routes/admin'
 import { Route as RoomRouteImport } from './routes/_room'
 import { Route as AppRouteImport } from './routes/_app'
-import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AppIndexRouteImport } from './routes/_app.index'
-import { Route as AdminLoginRouteImport } from './routes/admin_.login'
-import { Route as AdminUsersRouteImport } from './routes/admin.users'
-import { Route as AdminPluginsRouteImport } from './routes/admin.plugins'
-import { Route as AdminPasswordRouteImport } from './routes/admin.password'
+import { Route as InvitesInviteTokenRouteImport } from './routes/invites.$inviteToken'
 import { Route as AppSettingsRouteImport } from './routes/_app.settings'
-import { Route as AppModulesRouteImport } from './routes/_app.modules'
-import { Route as AppMessageRouteImport } from './routes/_app.message'
 import { Route as AppCharactersRouteImport } from './routes/_app.characters'
-import { Route as AppAssetsRouteImport } from './routes/_app.assets'
-import { Route as AdminUsersIndexRouteImport } from './routes/admin.users.index'
-import { Route as AdminUsersUserIdRouteImport } from './routes/admin.users.$userId'
 import { Route as RoomSpacesSpaceIdRouteImport } from './routes/_room.spaces.$spaceId'
-import { Route as AppModulesModuleIdRouteImport } from './routes/_app.modules.$moduleId'
-import { Route as AppCharactersCharacterIdRouteImport } from './routes/_app.characters.$characterId'
-import { Route as AppAssetsAssetIdRouteImport } from './routes/_app.assets.$assetId'
 import { Route as RoomSpacesSpaceIdIndexRouteImport } from './routes/_room.spaces.$spaceId.index'
 import { Route as RoomSpacesSpaceIdRoomsRoomIdRouteImport } from './routes/_room.spaces.$spaceId.rooms.$roomId'
 
@@ -44,11 +31,6 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminRoute = AdminRouteImport.update({
-  id: '/admin',
-  path: '/admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RoomRoute = RoomRouteImport.update({
   id: '/_room',
   getParentRoute: () => rootRouteImport,
@@ -57,49 +39,19 @@ const AppRoute = AppRouteImport.update({
   id: '/_app',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AdminIndexRoute = AdminIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminRoute,
-} as any)
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
-const AdminLoginRoute = AdminLoginRouteImport.update({
-  id: '/admin_/login',
-  path: '/admin/login',
+const InvitesInviteTokenRoute = InvitesInviteTokenRouteImport.update({
+  id: '/invites/$inviteToken',
+  path: '/invites/$inviteToken',
   getParentRoute: () => rootRouteImport,
-} as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPluginsRoute = AdminPluginsRouteImport.update({
-  id: '/plugins',
-  path: '/plugins',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPasswordRoute = AdminPasswordRouteImport.update({
-  id: '/password',
-  path: '/password',
-  getParentRoute: () => AdminRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppModulesRoute = AppModulesRouteImport.update({
-  id: '/modules',
-  path: '/modules',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMessageRoute = AppMessageRouteImport.update({
-  id: '/message',
-  path: '/message',
   getParentRoute: () => AppRoute,
 } as any)
 const AppCharactersRoute = AppCharactersRouteImport.update({
@@ -107,41 +59,10 @@ const AppCharactersRoute = AppCharactersRouteImport.update({
   path: '/characters',
   getParentRoute: () => AppRoute,
 } as any)
-const AppAssetsRoute = AppAssetsRouteImport.update({
-  id: '/assets',
-  path: '/assets',
-  getParentRoute: () => AppRoute,
-} as any)
-const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminUsersRoute,
-} as any)
-const AdminUsersUserIdRoute = AdminUsersUserIdRouteImport.update({
-  id: '/$userId',
-  path: '/$userId',
-  getParentRoute: () => AdminUsersRoute,
-} as any)
 const RoomSpacesSpaceIdRoute = RoomSpacesSpaceIdRouteImport.update({
   id: '/spaces/$spaceId',
   path: '/spaces/$spaceId',
   getParentRoute: () => RoomRoute,
-} as any)
-const AppModulesModuleIdRoute = AppModulesModuleIdRouteImport.update({
-  id: '/$moduleId',
-  path: '/$moduleId',
-  getParentRoute: () => AppModulesRoute,
-} as any)
-const AppCharactersCharacterIdRoute =
-  AppCharactersCharacterIdRouteImport.update({
-    id: '/$characterId',
-    path: '/$characterId',
-    getParentRoute: () => AppCharactersRoute,
-  } as any)
-const AppAssetsAssetIdRoute = AppAssetsAssetIdRouteImport.update({
-  id: '/$assetId',
-  path: '/$assetId',
-  getParentRoute: () => AppAssetsRoute,
 } as any)
 const RoomSpacesSpaceIdIndexRoute = RoomSpacesSpaceIdIndexRouteImport.update({
   id: '/',
@@ -157,25 +78,12 @@ const RoomSpacesSpaceIdRoomsRoomIdRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
-  '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/assets': typeof AppAssetsRouteWithChildren
-  '/characters': typeof AppCharactersRouteWithChildren
-  '/message': typeof AppMessageRoute
-  '/modules': typeof AppModulesRouteWithChildren
+  '/characters': typeof AppCharactersRoute
   '/settings': typeof AppSettingsRoute
-  '/admin/password': typeof AdminPasswordRoute
-  '/admin/plugins': typeof AdminPluginsRoute
-  '/admin/users': typeof AdminUsersRouteWithChildren
-  '/admin/login': typeof AdminLoginRoute
-  '/admin/': typeof AdminIndexRoute
-  '/assets/$assetId': typeof AppAssetsAssetIdRoute
-  '/characters/$characterId': typeof AppCharactersCharacterIdRoute
-  '/modules/$moduleId': typeof AppModulesModuleIdRoute
+  '/invites/$inviteToken': typeof InvitesInviteTokenRoute
   '/spaces/$spaceId': typeof RoomSpacesSpaceIdRouteWithChildren
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
-  '/admin/users/': typeof AdminUsersIndexRoute
   '/spaces/$spaceId/': typeof RoomSpacesSpaceIdIndexRoute
   '/spaces/$spaceId/rooms/$roomId': typeof RoomSpacesSpaceIdRoomsRoomIdRoute
 }
@@ -183,20 +91,9 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/assets': typeof AppAssetsRouteWithChildren
-  '/characters': typeof AppCharactersRouteWithChildren
-  '/message': typeof AppMessageRoute
-  '/modules': typeof AppModulesRouteWithChildren
+  '/characters': typeof AppCharactersRoute
   '/settings': typeof AppSettingsRoute
-  '/admin/password': typeof AdminPasswordRoute
-  '/admin/plugins': typeof AdminPluginsRoute
-  '/admin/login': typeof AdminLoginRoute
-  '/admin': typeof AdminIndexRoute
-  '/assets/$assetId': typeof AppAssetsAssetIdRoute
-  '/characters/$characterId': typeof AppCharactersCharacterIdRoute
-  '/modules/$moduleId': typeof AppModulesModuleIdRoute
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
-  '/admin/users': typeof AdminUsersIndexRoute
+  '/invites/$inviteToken': typeof InvitesInviteTokenRoute
   '/spaces/$spaceId': typeof RoomSpacesSpaceIdIndexRoute
   '/spaces/$spaceId/rooms/$roomId': typeof RoomSpacesSpaceIdRoomsRoomIdRoute
 }
@@ -204,26 +101,13 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_room': typeof RoomRouteWithChildren
-  '/admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
-  '/_app/assets': typeof AppAssetsRouteWithChildren
-  '/_app/characters': typeof AppCharactersRouteWithChildren
-  '/_app/message': typeof AppMessageRoute
-  '/_app/modules': typeof AppModulesRouteWithChildren
+  '/_app/characters': typeof AppCharactersRoute
   '/_app/settings': typeof AppSettingsRoute
-  '/admin/password': typeof AdminPasswordRoute
-  '/admin/plugins': typeof AdminPluginsRoute
-  '/admin/users': typeof AdminUsersRouteWithChildren
-  '/admin_/login': typeof AdminLoginRoute
+  '/invites/$inviteToken': typeof InvitesInviteTokenRoute
   '/_app/': typeof AppIndexRoute
-  '/admin/': typeof AdminIndexRoute
-  '/_app/assets/$assetId': typeof AppAssetsAssetIdRoute
-  '/_app/characters/$characterId': typeof AppCharactersCharacterIdRoute
-  '/_app/modules/$moduleId': typeof AppModulesModuleIdRoute
   '/_room/spaces/$spaceId': typeof RoomSpacesSpaceIdRouteWithChildren
-  '/admin/users/$userId': typeof AdminUsersUserIdRoute
-  '/admin/users/': typeof AdminUsersIndexRoute
   '/_room/spaces/$spaceId/': typeof RoomSpacesSpaceIdIndexRoute
   '/_room/spaces/$spaceId/rooms/$roomId': typeof RoomSpacesSpaceIdRoomsRoomIdRoute
 }
@@ -231,25 +115,12 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/admin'
     | '/login'
     | '/register'
-    | '/assets'
     | '/characters'
-    | '/message'
-    | '/modules'
     | '/settings'
-    | '/admin/password'
-    | '/admin/plugins'
-    | '/admin/users'
-    | '/admin/login'
-    | '/admin/'
-    | '/assets/$assetId'
-    | '/characters/$characterId'
-    | '/modules/$moduleId'
+    | '/invites/$inviteToken'
     | '/spaces/$spaceId'
-    | '/admin/users/$userId'
-    | '/admin/users/'
     | '/spaces/$spaceId/'
     | '/spaces/$spaceId/rooms/$roomId'
   fileRoutesByTo: FileRoutesByTo
@@ -257,46 +128,22 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/register'
-    | '/assets'
     | '/characters'
-    | '/message'
-    | '/modules'
     | '/settings'
-    | '/admin/password'
-    | '/admin/plugins'
-    | '/admin/login'
-    | '/admin'
-    | '/assets/$assetId'
-    | '/characters/$characterId'
-    | '/modules/$moduleId'
-    | '/admin/users/$userId'
-    | '/admin/users'
+    | '/invites/$inviteToken'
     | '/spaces/$spaceId'
     | '/spaces/$spaceId/rooms/$roomId'
   id:
     | '__root__'
     | '/_app'
     | '/_room'
-    | '/admin'
     | '/login'
     | '/register'
-    | '/_app/assets'
     | '/_app/characters'
-    | '/_app/message'
-    | '/_app/modules'
     | '/_app/settings'
-    | '/admin/password'
-    | '/admin/plugins'
-    | '/admin/users'
-    | '/admin_/login'
+    | '/invites/$inviteToken'
     | '/_app/'
-    | '/admin/'
-    | '/_app/assets/$assetId'
-    | '/_app/characters/$characterId'
-    | '/_app/modules/$moduleId'
     | '/_room/spaces/$spaceId'
-    | '/admin/users/$userId'
-    | '/admin/users/'
     | '/_room/spaces/$spaceId/'
     | '/_room/spaces/$spaceId/rooms/$roomId'
   fileRoutesById: FileRoutesById
@@ -304,10 +151,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   RoomRoute: typeof RoomRouteWithChildren
-  AdminRoute: typeof AdminRouteWithChildren
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
-  AdminLoginRoute: typeof AdminLoginRoute
+  InvitesInviteTokenRoute: typeof InvitesInviteTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -326,13 +172,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/_room': {
       id: '/_room'
       path: ''
@@ -347,13 +186,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/admin/': {
-      id: '/admin/'
-      path: '/'
-      fullPath: '/admin/'
-      preLoaderRoute: typeof AdminIndexRouteImport
-      parentRoute: typeof AdminRoute
-    }
     '/_app/': {
       id: '/_app/'
       path: '/'
@@ -361,53 +193,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/admin_/login': {
-      id: '/admin_/login'
-      path: '/admin/login'
-      fullPath: '/admin/login'
-      preLoaderRoute: typeof AdminLoginRouteImport
+    '/invites/$inviteToken': {
+      id: '/invites/$inviteToken'
+      path: '/invites/$inviteToken'
+      fullPath: '/invites/$inviteToken'
+      preLoaderRoute: typeof InvitesInviteTokenRouteImport
       parentRoute: typeof rootRouteImport
-    }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/plugins': {
-      id: '/admin/plugins'
-      path: '/plugins'
-      fullPath: '/admin/plugins'
-      preLoaderRoute: typeof AdminPluginsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/password': {
-      id: '/admin/password'
-      path: '/password'
-      fullPath: '/admin/password'
-      preLoaderRoute: typeof AdminPasswordRouteImport
-      parentRoute: typeof AdminRoute
     }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/modules': {
-      id: '/_app/modules'
-      path: '/modules'
-      fullPath: '/modules'
-      preLoaderRoute: typeof AppModulesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/message': {
-      id: '/_app/message'
-      path: '/message'
-      fullPath: '/message'
-      preLoaderRoute: typeof AppMessageRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/characters': {
@@ -417,54 +214,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCharactersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/assets': {
-      id: '/_app/assets'
-      path: '/assets'
-      fullPath: '/assets'
-      preLoaderRoute: typeof AppAssetsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/admin/users/': {
-      id: '/admin/users/'
-      path: '/'
-      fullPath: '/admin/users/'
-      preLoaderRoute: typeof AdminUsersIndexRouteImport
-      parentRoute: typeof AdminUsersRoute
-    }
-    '/admin/users/$userId': {
-      id: '/admin/users/$userId'
-      path: '/$userId'
-      fullPath: '/admin/users/$userId'
-      preLoaderRoute: typeof AdminUsersUserIdRouteImport
-      parentRoute: typeof AdminUsersRoute
-    }
     '/_room/spaces/$spaceId': {
       id: '/_room/spaces/$spaceId'
       path: '/spaces/$spaceId'
       fullPath: '/spaces/$spaceId'
       preLoaderRoute: typeof RoomSpacesSpaceIdRouteImport
       parentRoute: typeof RoomRoute
-    }
-    '/_app/modules/$moduleId': {
-      id: '/_app/modules/$moduleId'
-      path: '/$moduleId'
-      fullPath: '/modules/$moduleId'
-      preLoaderRoute: typeof AppModulesModuleIdRouteImport
-      parentRoute: typeof AppModulesRoute
-    }
-    '/_app/characters/$characterId': {
-      id: '/_app/characters/$characterId'
-      path: '/$characterId'
-      fullPath: '/characters/$characterId'
-      preLoaderRoute: typeof AppCharactersCharacterIdRouteImport
-      parentRoute: typeof AppCharactersRoute
-    }
-    '/_app/assets/$assetId': {
-      id: '/_app/assets/$assetId'
-      path: '/$assetId'
-      fullPath: '/assets/$assetId'
-      preLoaderRoute: typeof AppAssetsAssetIdRouteImport
-      parentRoute: typeof AppAssetsRoute
     }
     '/_room/spaces/$spaceId/': {
       id: '/_room/spaces/$spaceId/'
@@ -483,56 +238,14 @@ declare module '@tanstack/react-router' {
   }
 }
 
-interface AppAssetsRouteChildren {
-  AppAssetsAssetIdRoute: typeof AppAssetsAssetIdRoute
-}
-
-const AppAssetsRouteChildren: AppAssetsRouteChildren = {
-  AppAssetsAssetIdRoute: AppAssetsAssetIdRoute,
-}
-
-const AppAssetsRouteWithChildren = AppAssetsRoute._addFileChildren(
-  AppAssetsRouteChildren,
-)
-
-interface AppCharactersRouteChildren {
-  AppCharactersCharacterIdRoute: typeof AppCharactersCharacterIdRoute
-}
-
-const AppCharactersRouteChildren: AppCharactersRouteChildren = {
-  AppCharactersCharacterIdRoute: AppCharactersCharacterIdRoute,
-}
-
-const AppCharactersRouteWithChildren = AppCharactersRoute._addFileChildren(
-  AppCharactersRouteChildren,
-)
-
-interface AppModulesRouteChildren {
-  AppModulesModuleIdRoute: typeof AppModulesModuleIdRoute
-}
-
-const AppModulesRouteChildren: AppModulesRouteChildren = {
-  AppModulesModuleIdRoute: AppModulesModuleIdRoute,
-}
-
-const AppModulesRouteWithChildren = AppModulesRoute._addFileChildren(
-  AppModulesRouteChildren,
-)
-
 interface AppRouteChildren {
-  AppAssetsRoute: typeof AppAssetsRouteWithChildren
-  AppCharactersRoute: typeof AppCharactersRouteWithChildren
-  AppMessageRoute: typeof AppMessageRoute
-  AppModulesRoute: typeof AppModulesRouteWithChildren
+  AppCharactersRoute: typeof AppCharactersRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAssetsRoute: AppAssetsRouteWithChildren,
-  AppCharactersRoute: AppCharactersRouteWithChildren,
-  AppMessageRoute: AppMessageRoute,
-  AppModulesRoute: AppModulesRouteWithChildren,
+  AppCharactersRoute: AppCharactersRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
 }
@@ -562,43 +275,12 @@ const RoomRouteChildren: RoomRouteChildren = {
 
 const RoomRouteWithChildren = RoomRoute._addFileChildren(RoomRouteChildren)
 
-interface AdminUsersRouteChildren {
-  AdminUsersUserIdRoute: typeof AdminUsersUserIdRoute
-  AdminUsersIndexRoute: typeof AdminUsersIndexRoute
-}
-
-const AdminUsersRouteChildren: AdminUsersRouteChildren = {
-  AdminUsersUserIdRoute: AdminUsersUserIdRoute,
-  AdminUsersIndexRoute: AdminUsersIndexRoute,
-}
-
-const AdminUsersRouteWithChildren = AdminUsersRoute._addFileChildren(
-  AdminUsersRouteChildren,
-)
-
-interface AdminRouteChildren {
-  AdminPasswordRoute: typeof AdminPasswordRoute
-  AdminPluginsRoute: typeof AdminPluginsRoute
-  AdminUsersRoute: typeof AdminUsersRouteWithChildren
-  AdminIndexRoute: typeof AdminIndexRoute
-}
-
-const AdminRouteChildren: AdminRouteChildren = {
-  AdminPasswordRoute: AdminPasswordRoute,
-  AdminPluginsRoute: AdminPluginsRoute,
-  AdminUsersRoute: AdminUsersRouteWithChildren,
-  AdminIndexRoute: AdminIndexRoute,
-}
-
-const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
-
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   RoomRoute: RoomRouteWithChildren,
-  AdminRoute: AdminRouteWithChildren,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
-  AdminLoginRoute: AdminLoginRoute,
+  InvitesInviteTokenRoute: InvitesInviteTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

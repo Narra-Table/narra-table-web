@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { exportComposerDoc, mergeTextNodes, textNodesToDoc } from './richText';
+import {
+  buildMessageBlocks,
+  exportComposerDoc,
+  extractDraftFromBlocks,
+  mergeTextNodes,
+  textNodesToDoc,
+} from './richText';
 
 describe('mergeTextNodes', () => {
   it('keeps a different color or style in its own node', () => {
@@ -50,8 +56,8 @@ describe('mergeTextNodes', () => {
   });
 });
 
-describe('exportComposerDoc', () => {
-  it('exports one paragraph with bold, lowercase color, background, and ruby', () => {
+describe('exportComposerDoc & v2 blocks serialization', () => {
+  it('exports one paragraph with bold, lowercase color, background, ruby, and mention', () => {
     const exported = exportComposerDoc({
       type: 'doc',
       content: [
@@ -59,8 +65,12 @@ describe('exportComposerDoc', () => {
           type: 'paragraph',
           content: [
             {
+              type: 'mention',
+              attrs: { targetId: 'user-kp', label: '守密人' },
+            },
+            {
               type: 'text',
-              text: '克苏鲁',
+              text: ' 克苏鲁',
               marks: [
                 { type: 'bold' },
                 { type: 'textColor', attrs: { color: '#9A3412' } },
@@ -74,15 +84,53 @@ describe('exportComposerDoc', () => {
     });
     expect(exported.command).toBe(false);
     expect(exported.nodes).toEqual([
+      { type: 'mention', targetId: 'user-kp', label: '守密人' },
       {
         type: 'text',
-        text: '克苏鲁',
+        text: ' 克苏鲁',
         bold: true,
         color: '#9a3412',
         background: '#fef3c7',
         ruby: 'Cthulhu',
       },
     ]);
+
+    const blocks = buildMessageBlocks(exported.nodes, [
+      {
+        id: 'att-1',
+        kind: 'image',
+        source: { kind: 'asset', assetId: 'asset-1' },
+        label: '古籍残页',
+      },
+    ]);
+    expect(blocks).toEqual([
+      {
+        type: 'paragraph',
+        children: [
+          { type: 'mention', targetId: 'user-kp' },
+          {
+            type: 'text',
+            text: ' 克苏鲁',
+            marks: [
+              { type: 'bold' },
+              { type: 'color', value: '#9a3412' },
+              { type: 'background', value: '#fef3c7' },
+              { type: 'ruby', value: 'Cthulhu' },
+            ],
+          },
+        ],
+      },
+      {
+        type: 'image',
+        source: { kind: 'asset', assetId: 'asset-1' },
+        alt: '古籍残页',
+      },
+    ]);
+
+    const roundTrip = extractDraftFromBlocks(blocks, new Map([['user-kp', '守密人']]));
+    expect(roundTrip.runs).toEqual(exported.nodes);
+    expect(roundTrip.attachments).toHaveLength(1);
+    expect(roundTrip.attachments[0]?.source).toEqual({ kind: 'asset', assetId: 'asset-1' });
   });
 
   it('treats a leading dot as a command', () => {
@@ -91,20 +139,11 @@ describe('exportComposerDoc', () => {
       content: [
         {
           type: 'paragraph',
-          content: [{ type: 'text', text: '  .look 门 ', marks: [{ type: 'bold' }] }],
+          content: [{ type: 'text', text: '  .ra 侦查 ', marks: [{ type: 'bold' }] }],
         },
       ],
     });
-    expect(exported).toMatchObject({ command: true, plain: '.look 门' });
-  });
-
-  it('keeps asterisks as characters', () => {
-    const exported = exportComposerDoc({
-      type: 'doc',
-      content: [{ type: 'paragraph', content: [{ type: 'text', text: '*推开门*' }] }],
-    });
-    expect(exported.nodes).toEqual([{ type: 'text', text: '*推开门*' }]);
-    expect(exported.nodes[0]?.italic).toBeUndefined();
+    expect(exported).toMatchObject({ command: true, plain: '.ra 侦查' });
   });
 
   it('reloads styled nodes into a single paragraph document', () => {

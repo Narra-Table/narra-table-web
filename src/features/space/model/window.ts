@@ -1,4 +1,4 @@
-export const WINDOW_KINDS = ['chat', 'characters', 'members', 'clues', 'combat', 'map'] as const;
+export const WINDOW_KINDS = ['chat', 'characters', 'members', 'rule'] as const;
 
 export type WindowKind = (typeof WINDOW_KINDS)[number];
 
@@ -10,10 +10,8 @@ export interface WindowInfo {
 export const WINDOW_INFO: Record<WindowKind, WindowInfo> = {
   chat: { title: '聊天', width: 1 / 2 },
   characters: { title: '角色', width: 1 / 2 },
-  members: { title: '成员', width: 1 / 2 },
-  clues: { title: '线索', width: 1 / 2 },
-  combat: { title: '战斗', width: 1 / 2 },
-  map: { title: '地图', width: 1 / 2 },
+  members: { title: '房间与成员', width: 1 / 2 },
+  rule: { title: '规则窗口', width: 1 / 2 },
 };
 
 export function isSpaceWindowKind(value: string): value is WindowKind {

@@ -11,14 +11,16 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/classNames';
-import { exportComposerDoc, textNodesToDoc, type ComposerExport } from '../../model/richText';
-import type { TextRun } from '../../model/types';
+import { exportComposerDoc, runsToDoc, type ComposerExport } from '../../model/richText';
+import type { ComposerRun } from '../../model/types';
 import { ColorMenu } from './ColorMenu';
 import { createComposerExtensions } from './schema';
 
 export interface RichFieldHandle {
   submit: () => void;
   insertText: (text: string) => void;
+  insertMention: (targetId: string, label: string) => void;
+  clear: () => void;
 }
 
 /** Destroyed editors null out `commandManager`; reading `.commands` throws. */
@@ -36,18 +38,24 @@ export const RichField = forwardRef<
   RichFieldHandle,
   {
     disabled: boolean;
+    allowEmptySubmit?: boolean;
     placeholder: string;
-    editing: { messageId: string; nodes: TextRun[] } | null;
+    editing: { messageId: string; runs: ComposerRun[] } | null;
     onDocument: (doc: ComposerExport) => void;
     onSubmit: (doc: ComposerExport) => void;
   }
->(function RichField({ disabled, placeholder, editing, onDocument, onSubmit }, ref) {
+>(function RichField(
+  { disabled, allowEmptySubmit = false, placeholder, editing, onDocument, onSubmit },
+  ref,
+) {
   const onDocumentRef = useRef(onDocument);
   onDocumentRef.current = onDocument;
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
   const editingRef = useRef(editing);
   editingRef.current = editing;
+  const allowEmptyRef = useRef(allowEmptySubmit);
+  allowEmptyRef.current = allowEmptySubmit;
   const selectionRef = useRef<{ from: number; to: number } | null>(null);
   const submitRef = useRef<() => boolean>(() => false);
   const rubyFocus = useRef(false);
@@ -97,7 +105,7 @@ export const RichField = forwardRef<
   submitRef.current = () => {
     if (!liveEditor(editor) || disabled) return false;
     const exported = exportComposerDoc(editor.getJSON());
-    if (!exported.plain) return false;
+    if (!exported.plain && !allowEmptyRef.current) return false;
     onSubmitRef.current(exported);
     if (!editingRef.current) editor.commands.clearContent();
     return true;
@@ -114,6 +122,23 @@ export const RichField = forwardRef<
         if (!liveEditor(current) || !text) return;
         current.chain().focus().insertContent(text).run();
       },
+      insertMention: (targetId: string, label: string) => {
+        const current = editorRef.current;
+        if (!liveEditor(current) || !targetId) return;
+        current
+          .chain()
+          .focus()
+          .insertContent([
+            { type: 'mention', attrs: { targetId, label } },
+            { type: 'text', text: ' ' },
+          ])
+          .run();
+      },
+      clear: () => {
+        const current = editorRef.current;
+        if (!liveEditor(current)) return;
+        current.commands.clearContent();
+      },
     }),
     [],
   );
@@ -127,7 +152,7 @@ export const RichField = forwardRef<
     if (!liveEditor(editor)) return;
     const current = editingRef.current;
     if (current?.messageId) {
-      editor.commands.setContent(textNodesToDoc(current.nodes));
+      editor.commands.setContent(runsToDoc(current.runs));
       editor.commands.focus('end');
     } else {
       editor.commands.clearContent();
@@ -253,7 +278,7 @@ export const RichField = forwardRef<
       const from = Math.min(range.from, range.to);
       const to = Math.max(range.from, range.to);
       if (from < 0 || to > max || from >= to) return false;
-      if (value) tr.addMark(from, to, markType.create({ ruby: value }));
+      if (value) tr.addMark(from, to, markType.create({ ruby: value.slice(0, 32) }));
       else tr.removeMark(from, to, markType);
       return true;
     });
@@ -302,7 +327,8 @@ export const RichField = forwardRef<
             <input
               aria-label="注音"
               value={ruby}
-              placeholder="注音"
+              maxLength={32}
+              placeholder="注音（最多 32 字）"
               autoComplete="off"
               spellCheck={false}
               onMouseDown={() => {
@@ -316,7 +342,7 @@ export const RichField = forwardRef<
               onBlur={(event) => {
                 rubyFocus.current = false;
                 rubyComposing.current = false;
-                const trimmed = event.currentTarget.value.trim();
+                const trimmed = event.currentTarget.value.trim().slice(0, 32);
                 setRuby(trimmed);
                 commitRuby(trimmed);
               }}
@@ -325,7 +351,7 @@ export const RichField = forwardRef<
               }}
               onCompositionEnd={(event) => {
                 rubyComposing.current = false;
-                const value = event.currentTarget.value;
+                const value = event.currentTarget.value.slice(0, 32);
                 if (!rubyFocus.current) {
                   const trimmed = value.trim();
                   setRuby(trimmed);
@@ -336,7 +362,7 @@ export const RichField = forwardRef<
                 commitRuby(value);
               }}
               onChange={(event) => {
-                const value = event.target.value;
+                const value = event.target.value.slice(0, 32);
                 setRuby(value);
                 const native = event.nativeEvent;
                 if (rubyComposing.current || ('isComposing' in native && native.isComposing))
@@ -353,7 +379,7 @@ export const RichField = forwardRef<
   return (
     <div className={cn('relative min-h-10 flex-1', disabled && 'opacity-50')}>
       {snapshot?.empty ? (
-        <p className="pointer-events-none absolute left-4 top-2 text-base text-text-muted">
+        <p className="pointer-events-none absolute top-2 inset-x-4  z-10 truncate text-base text-text-muted">
           {placeholder}
         </p>
       ) : null}

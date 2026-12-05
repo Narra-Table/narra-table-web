@@ -1,4 +1,4 @@
-import { Extension } from '@tiptap/core';
+import { Extension, mergeAttributes, Node } from '@tiptap/core';
 import Bold from '@tiptap/extension-bold';
 import Document from '@tiptap/extension-document';
 import HardBreak from '@tiptap/extension-hard-break';
@@ -8,6 +8,46 @@ import Strike from '@tiptap/extension-strike';
 import Text from '@tiptap/extension-text';
 import Underline from '@tiptap/extension-underline';
 import { RubyMark, TextBackground, TextColor } from './marks';
+
+export const MentionNode = Node.create({
+  name: 'mention',
+  group: 'inline',
+  inline: true,
+  selectable: true,
+  atom: true,
+
+  addAttributes() {
+    return {
+      targetId: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-mention-id'),
+        renderHTML: (attrs: { targetId?: string | null }) =>
+          attrs.targetId ? { 'data-mention-id': attrs.targetId } : {},
+      },
+      label: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-mention-label'),
+        renderHTML: (attrs: { label?: string | null }) =>
+          attrs.label ? { 'data-mention-label': attrs.label } : {},
+      },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: 'span[data-mention-id]' }];
+  },
+
+  renderHTML({ node, HTMLAttributes }) {
+    const label = String(node.attrs.label || node.attrs.targetId || '提及');
+    return [
+      'span',
+      mergeAttributes(HTMLAttributes, {
+        class: 'mx-0.5 inline-block bg-surface px-1 font-medium text-accent',
+      }),
+      `@${label}`,
+    ];
+  },
+});
 
 const SubmitOnEnter = Extension.create<{ onSubmit: () => boolean }>({
   name: 'submitOnEnter',
@@ -38,6 +78,7 @@ export function createComposerExtensions(onSubmit: () => boolean = () => false) 
     Document.extend({ content: 'paragraph' }),
     Paragraph,
     Text,
+    MentionNode,
     HardBreak,
     Bold,
     Italic,

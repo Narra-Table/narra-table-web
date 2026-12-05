@@ -1,5 +1,5 @@
-import type { InternalHandlerSpaceSummary } from '@/api/model';
+import type { Space } from '@/api/model';
 
-export type SpaceListItem = InternalHandlerSpaceSummary & {
+export type SpaceListItem = Space & {
   avatar?: string;
 };
