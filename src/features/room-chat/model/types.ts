@@ -1,24 +1,19 @@
-import type { GithubComNarraTableBackendPkgProtocolBlock } from '@/api/model/githubComNarraTableBackendPkgProtocolBlock';
-import type { GithubComNarraTableBackendPkgProtocolMessage } from '@/api/model/githubComNarraTableBackendPkgProtocolMessage';
-import type { GithubComNarraTableBackendPkgProtocolReplyPreview } from '@/api/model/githubComNarraTableBackendPkgProtocolReplyPreview';
-import type { GithubComNarraTableBackendPkgProtocolVisibility } from '@/api/model/githubComNarraTableBackendPkgProtocolVisibility';
+import type {
+  Member,
+  Message,
+  MessageAudience,
+  MessageBlocksItem,
+  MessageSubmitPresentation,
+  RoomCharacter,
+  SenderSnapshotAvatarMedia,
+} from '@/api/model';
+import type { PendingRoomOperation } from '@/lib/realtimeClient';
 
-export type RoomMessage = GithubComNarraTableBackendPkgProtocolMessage;
-export type RoomBlock = GithubComNarraTableBackendPkgProtocolBlock;
-export type ReplyPreview = GithubComNarraTableBackendPkgProtocolReplyPreview;
-
-export type OutgoingVeil = 'all' | 'gm_only';
-
-export interface VeilDraft {
-  visibility: GithubComNarraTableBackendPkgProtocolVisibility;
-  visibleTo: string[];
-  revealOnSpaceClose: boolean;
-}
-
-export interface StagedReply {
-  messageId: string;
-  preview: ReplyPreview;
-}
+export type RoomMessage = Message;
+export type RoomBlock = MessageBlocksItem;
+export type MediaSourceValue = SenderSnapshotAvatarMedia;
+export type MessageAudienceValue = MessageAudience;
+export type PresentationValue = MessageSubmitPresentation;
 
 export interface TextRun {
   type: 'text';
@@ -32,40 +27,61 @@ export interface TextRun {
   ruby?: string;
 }
 
-export interface OutgoingDraft {
-  text: string;
-  nodes?: TextRun[];
-  maskId: string;
-  veilVisibility: OutgoingVeil;
-  reply?: StagedReply;
+export interface MentionRun {
+  type: 'mention';
+  targetId: string;
+  label?: string;
 }
 
-export type PendingStatus = 'pending' | 'rejected' | 'unconfirmed';
+export type ComposerRun = TextRun | MentionRun;
 
-export interface PendingMessage {
-  requestId: string;
-  status: PendingStatus;
-  error?: string;
-  draft: OutgoingDraft;
-}
+export type InlineChild = NonNullable<
+  Extract<MessageBlocksItem, { type: 'paragraph' }>['children']
+>[number];
 
-export type StreamEntry =
-  | { kind: 'message'; message: RoomMessage }
-  | { kind: 'pending'; pending: PendingMessage };
+export type InlineMark = NonNullable<Extract<InlineChild, { type: 'text' }>['marks']>[number];
 
-export type ReadingGroup =
-  | { kind: 'speech'; messages: RoomMessage[] }
-  | { kind: 'command'; message: RoomMessage; embedded?: RoomMessage; jumpToId?: string }
-  | { kind: 'clue'; message: RoomMessage }
-  | { kind: 'system'; message: RoomMessage }
-  | { kind: 'forward'; message: RoomMessage }
-  | { kind: 'folded'; message: RoomMessage }
-  | { kind: 'deleted'; message: RoomMessage }
-  | { kind: 'pending'; pending: PendingMessage };
-
-export interface SceneAnchor {
-  id: string;
+export interface StagedReply {
   messageId: string;
-  blockIndex: number;
+  senderName: string;
+  previewText: string;
+}
+
+export interface StagedAttachment {
+  id: string;
+  kind: 'image' | 'audio';
+  source: MediaSourceValue;
   label: string;
+}
+
+export interface EditingDraft {
+  messageId: string;
+  expectedRevision: string;
+  runs: ComposerRun[];
+  attachments: StagedAttachment[];
+}
+
+export interface MentionCandidate {
+  id: string;
+  label: string;
+  subtitle?: string;
+}
+
+export interface MessageGroup {
+  kind: 'speech';
+  messages: RoomMessage[];
+}
+
+export type StreamItem =
+  | { kind: 'group'; group: MessageGroup }
+  | { kind: 'pending'; pending: PendingRoomOperation };
+
+export interface RoomChatContextData {
+  currentUserId: string;
+  currentUserName: string;
+  isOwner: boolean;
+  joined: boolean;
+  frozen: boolean;
+  roomMembers: Member[];
+  roomCharacters: RoomCharacter[];
 }

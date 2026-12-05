@@ -6,26 +6,26 @@ import { SpacesContent } from './SpacesContent';
 const state = vi.hoisted(() => ({ compact: true }));
 const spaces = vi.hoisted(() => [
   {
-    createdAt: '2026-01-01T00:00:00Z',
-    lastActiveAt: '2026-01-02T00:00:00Z',
-    memberCount: 3,
+    firstRoomId: 'room-1',
+    frozen: false,
     name: '迷雾庄园',
     ownerId: 'user-1',
+    pluginId: 'coc7',
+    pluginVersion: '0.1.0',
     spaceId: 'space-1',
-    status: 'active',
   },
   {
-    createdAt: '2026-01-03T00:00:00Z',
-    lastActiveAt: '2026-01-04T00:00:00Z',
-    memberCount: 4,
+    firstRoomId: 'room-2',
+    frozen: false,
     name: '星港疑云',
     ownerId: 'user-2',
+    pluginId: 'coc7',
+    pluginVersion: '0.1.0',
     spaceId: 'space-2',
-    status: 'active',
   },
 ]);
 
-vi.mock('@/api', () => ({ useGetApiSpaces: () => ({ data: spaces, isLoading: false }) }));
+vi.mock('@/api', () => ({ useSpaces: () => ({ data: spaces, isLoading: false }) }));
 vi.mock('@/lib/responsive', () => ({ useMediaQuery: () => state.compact }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => vi.fn() }));
 vi.mock('../model/pinnedSpaces', () => ({

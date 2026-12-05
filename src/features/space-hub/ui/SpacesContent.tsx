@@ -1,12 +1,12 @@
-import { Plus } from 'lucide-react';
+import { KeyRound, Plus } from 'lucide-react';
 import Masonry from 'masonry-layout';
 import { useEffect, useRef, useState } from 'react';
-import { useGetApiSpaces } from '@/api';
+import { useSpaces, type spacesResponseSuccess } from '@/api';
 import { useMediaQuery } from '@/lib/responsive';
 import { getStoredSpaceCardLayout } from '@/lib/spaceCardLayout';
 import { sortSpacesByPin, togglePinnedSpace, usePinnedSpaceIds } from '../model/pinnedSpaces';
 import type { SpaceListItem } from '../model/types';
-import { CreateSpaceDialog } from './dialogs';
+import { AcceptInviteDialog, CreateSpaceDialog } from './dialogs';
 import { FeaturedSpaceStage } from './FeaturedSpaceStage';
 import { SpaceCard } from './SpaceCard';
 import { SpacesGridSkeleton } from './SpacesGridSkeleton';
@@ -21,25 +21,23 @@ function hashString(value: string) {
 
 export function SpacesContent() {
   const [creating, setCreating] = useState(false);
+  const [acceptingInvite, setAcceptingInvite] = useState(false);
   const [cardLayout] = useState(getStoredSpaceCardLayout);
   const masonryRef = useRef<HTMLDivElement>(null);
   const compact = useMediaQuery('compact');
   const pinnedIds = usePinnedSpaceIds();
-  const { data: spaces = [], isLoading } = useGetApiSpaces({
+  const { data: spaces = [], isLoading } = useSpaces({
     query: {
-      select: (res) => (res.data.spaces ?? []) as SpaceListItem[],
+      select: (res) => ((res as spacesResponseSuccess).data ?? []) as SpaceListItem[],
     },
   });
-  const visibleSpaces = sortSpacesByPin(
-    spaces.filter((space) => space.status !== 'archived'),
-    pinnedIds,
-  );
+  const visibleSpaces = sortSpacesByPin(spaces, pinnedIds);
   const listedSpaces = compact ? visibleSpaces : visibleSpaces.slice(1);
   const masonryItemsKey = `${compact ? 'compact' : 'desktop'}:${cardLayout}:${listedSpaces
     .map((space) => space.spaceId ?? '')
     .join('|')}`;
   const spaceLayouts = listedSpaces.map((space, index) => {
-    const layoutKey = space.spaceId ?? space.name ?? String(index);
+    const layoutKey = space.spaceId || space.name || String(index);
     return { space, index, layoutKey, layoutHash: hashString(layoutKey) };
   });
   const placeholderLayouts =
@@ -77,7 +75,7 @@ export function SpacesContent() {
 
   const spaceCards = spaceLayouts.map(({ space, index, layoutKey, layoutHash }) => (
     <SpaceCard
-      key={space.spaceId ?? index}
+      key={space.spaceId || index}
       space={space}
       layoutHash={layoutHash}
       cardLayout={cardLayout}
@@ -90,13 +88,24 @@ export function SpacesContent() {
   ));
 
   return (
-    <div className="scroll-subtle-native-hidden flex-1 overflow-y-auto p-8 ">
-      <div className="mb-8 flex items-start justify-between">
+    <div className="scroll-subtle-native-hidden flex-1 overflow-y-auto p-8">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">空间</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-text">跑团空间</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            选择一个空间继续冒险，或使用邀请链接加入同伴的跑团桌
+          </p>
         </div>
 
         <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setAcceptingInvite(true)}
+            className="flex cursor-pointer items-center gap-1.5 rounded-card border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text transition-colors hover:bg-surface-muted"
+          >
+            <KeyRound className="icon-stroke size-4 text-accent" />
+            接受邀请
+          </button>
           <button
             type="button"
             onClick={() => setCreating(true)}
@@ -138,10 +147,11 @@ export function SpacesContent() {
       {!isLoading && visibleSpaces.length === 0 && (
         <div className="mt-20 flex flex-col items-center justify-center text-text-muted">
           <p className="text-base">还没有任何空间</p>
-          <p className="text-sm">点击「创建空间」开始你的第一次跑团吧！</p>
+          <p className="mt-1 text-sm">点击右上角「创建空间」或「接受邀请」开启你的第一次跑团吧！</p>
         </div>
       )}
       {creating ? <CreateSpaceDialog onClose={() => setCreating(false)} /> : null}
+      {acceptingInvite ? <AcceptInviteDialog onClose={() => setAcceptingInvite(false)} /> : null}
     </div>
   );
 }

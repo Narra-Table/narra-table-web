@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
+import { AlertTriangle, Shield } from 'lucide-react';
 import { useState } from 'react';
-import { Avatar, AvatarImage } from '@/components/ui/avatar';
 import type { SpaceCardLayout } from '@/lib/spaceCardLayout';
 import type { SpaceListItem } from '../model/types';
 import { SpaceQuickActionsMenu } from './SpaceQuickActionsMenu';
@@ -29,12 +29,11 @@ export function SpaceCard({
     url: string;
     isLandscape: boolean;
   } | null>(null);
-  const memberCount = space.memberCount ?? 0;
   const fallbackIsLandscape = cardLayout === 'mixed' && !space.avatar && fallbackLandscape;
   const coverUrl =
     space.avatar ??
     picsum(
-      space.spaceId ?? 'space',
+      space.spaceId || 'space',
       fallbackIsLandscape ? 960 : 640,
       fallbackIsLandscape ? 640 : 960,
     );
@@ -71,7 +70,7 @@ export function SpaceCard({
     >
       <img
         src={coverUrl}
-        alt={space.name ?? '空间封面'}
+        alt={space.name || '空间封面'}
         loading="lazy"
         onLoad={(event) => {
           setCoverOrientation({
@@ -85,31 +84,27 @@ export function SpaceCard({
 
       <SpaceQuickActionsMenu pinned={pinned} onTogglePin={onTogglePin} />
 
-      <div className="absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-app-bg via-app-bg/75 to-transparent px-4 pb-4 pt-24">
+      <div className="absolute inset-x-0 bottom-0 z-10 bg-linear-to-t from-app-bg via-app-bg/80 to-transparent px-4 pt-24 pb-4">
         <div className="flex items-center gap-1.5">
           <h2 className="min-w-0 truncate text-xl font-semibold text-text">
-            {space.name ?? '未命名空间'}
+            {space.name || '未命名空间'}
           </h2>
         </div>
 
-        <p className="mt-2 line-clamp-2 text-sm/relaxed  text-text-muted">
-          {space.description || '暂无简介'}
-        </p>
-
-        <div className="mt-4 flex items-center gap-2">
-          <div className="flex -space-x-1.5">
-            {Array.from({ length: Math.min(4, memberCount) }, (_, i) => (
-              <Avatar key={i} className="size-6 ring-2 ring-app-bg">
-                <AvatarImage src={picsum(`${space.spaceId}_m${i}`, 24)} alt="" />
-              </Avatar>
-            ))}
-            {memberCount > 4 && (
-              <div className="flex size-6 items-center justify-center rounded-full bg-surface-muted text-2xs font-medium text-text-muted ring-2 ring-app-bg">
-                +{memberCount - 4}
-              </div>
-            )}
-          </div>
-          <span className="text-xs text-text-muted">{memberCount} 人</span>
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-text-muted">
+          {space.pluginId ? (
+            <span className="inline-flex items-center gap-1 border border-border-subtle bg-surface/80 px-2 py-0.5 font-medium text-accent">
+              <Shield className="icon-stroke size-3.5" />
+              {space.pluginId.toUpperCase()}
+              {space.pluginVersion ? ` v${space.pluginVersion}` : ''}
+            </span>
+          ) : null}
+          {space.frozen ? (
+            <span className="inline-flex items-center gap-1 border border-warning/40 bg-warning/10 px-2 py-0.5 text-warning">
+              <AlertTriangle className="icon-stroke size-3.5" />
+              版本冻结（只读）
+            </span>
+          ) : null}
         </div>
       </div>
     </article>

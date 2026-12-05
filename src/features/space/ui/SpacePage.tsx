@@ -1,12 +1,22 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useGetApiSpacesSpaceIdRooms } from '@/api';
+import {
+  getRoomMembersQueryKey,
+  getRoomsQueryKey,
+  join as joinRoomApi,
+  leave as leaveRoomApi,
+  useRooms,
+  useSpace,
+} from '@/api';
 import { useAppToolbar, type AppToolbarDefinition } from '@/features/app-toolbar';
 import {
   WindowManager,
   useWindowManagerStore,
   type WindowInstance,
 } from '@/features/window-manager';
+import { unwrapApiResponse } from '@/lib/apiClient';
+import { realtimeCoordinator } from '@/lib/realtimeClient';
 import { useWindowEdgeAutoScroll } from '@/lib/useWindowBehaviorSettings';
 import { useSpacePersistence } from '../hooks/useSpacePersistence';
 import { createSpaceRuntime, openKind } from '../lib/persistence';
@@ -17,21 +27,32 @@ const WindowContent = lazy(() =>
 );
 
 const WINDOW_SEARCH: Partial<Record<WindowKind, { label: string; placeholder: string }>> = {
-  characters: { label: '搜索空间角色', placeholder: '搜索空间角色' },
-  members: { label: '搜索空间成员', placeholder: '搜索空间成员' },
-  clues: { label: '搜索线索', placeholder: '搜索线索' },
-  combat: { label: '搜索参战角色', placeholder: '搜索参战角色' },
+  characters: { label: '搜索房间角色', placeholder: '搜索房间角色' },
+  members: { label: '搜索成员', placeholder: '搜索空间或房间成员' },
 };
 
 export function SpacePage({ spaceId }: { spaceId: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [runtime] = useState(() => createSpaceRuntime(spaceId));
   const [activeRoomId, setActiveRoomId] = useState<string>();
   const [chatDraft, setChatDraft] = useState('');
   const [queries, setQueries] = useState<Partial<Record<WindowKind, string>>>({});
+  const [busyMembership, setBusyMembership] = useState(false);
+
   const { manager, workspace } = runtime;
   const managerState = useWindowManagerStore(manager);
   const edgeAutoScroll = useWindowEdgeAutoScroll();
+
+  const spaceQuery = useSpace(spaceId);
+  const currentSpace = spaceQuery.data?.status === 200 ? spaceQuery.data.data : undefined;
+
+  const roomsQuery = useRooms(spaceId);
+  const chatRooms = useMemo(
+    () => (roomsQuery.data?.status === 200 ? (roomsQuery.data.data ?? []) : []),
+    [roomsQuery.data],
+  );
+
   const focusedWindow = managerState.windows.find(
     (window) => window.instanceId === managerState.focusedWindowId,
   );
@@ -39,7 +60,19 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     focusedWindow && isSpaceWindowKind(focusedWindow.windowTypeId)
       ? focusedWindow.windowTypeId
       : undefined;
-  const openWindow = useCallback((kind: WindowKind) => openKind(workspace, kind), [workspace]);
+
+  const openOrFocusWindow = useCallback(
+    (kind: WindowKind) => {
+      const existing = workspace.listWindows().find((w) => w.windowTypeId === kind);
+      if (existing) {
+        workspace.focusWindow(existing.instanceId);
+        return;
+      }
+      openKind(workspace, kind);
+    },
+    [workspace],
+  );
+
   const setFocusedQuery = useCallback(
     (query: string) => {
       if (!focusedKind) return;
@@ -47,10 +80,49 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     },
     [focusedKind],
   );
-  const { data: chatRooms = [] } = useGetApiSpacesSpaceIdRooms(spaceId, {
-    query: { select: (response) => response.data.rooms },
-  });
-  const activeRoomName = chatRooms.find((room) => room.roomId === activeRoomId)?.name;
+
+  const refreshRooms = useCallback(async () => {
+    await queryClient.invalidateQueries({ queryKey: getRoomsQueryKey(spaceId) });
+  }, [queryClient, spaceId]);
+
+  const handleJoinRoom = useCallback(
+    async (roomId: string) => {
+      unwrapApiResponse(await joinRoomApi(roomId));
+      await Promise.all([
+        refreshRooms(),
+        queryClient.invalidateQueries({ queryKey: getRoomMembersQueryKey(roomId) }),
+      ]);
+      realtimeCoordinator.resubscribeRoom(roomId);
+    },
+    [queryClient, refreshRooms],
+  );
+
+  const handleLeaveRoom = useCallback(
+    async (roomId: string) => {
+      unwrapApiResponse(await leaveRoomApi(roomId));
+      await Promise.all([
+        refreshRooms(),
+        queryClient.invalidateQueries({ queryKey: getRoomMembersQueryKey(roomId) }),
+      ]);
+    },
+    [queryClient, refreshRooms],
+  );
+
+  const activeRoom = chatRooms.find((room) => room.roomId === activeRoomId);
+  const activeRoomName = activeRoom?.name;
+
+  const handleQuickToolbarSubmit = useCallback(() => {
+    const trimmed = chatDraft.trim();
+    if (!trimmed || !activeRoom || !activeRoom.joined || currentSpace?.frozen) return;
+    realtimeCoordinator.submitMessage({
+      roomId: activeRoom.roomId,
+      presentation: { kind: 'account' },
+      blocks: [{ type: 'paragraph', children: [{ type: 'text', text: trimmed }] }],
+      audience: { kind: 'room' },
+    });
+    setChatDraft('');
+  }, [activeRoom, chatDraft, currentSpace?.frozen]);
+
   const toolbar = useMemo<AppToolbarDefinition>(() => {
     const search = focusedKind ? WINDOW_SEARCH[focusedKind] : undefined;
     const content: AppToolbarDefinition['content'] =
@@ -59,9 +131,11 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
             kind: 'chat-switcher',
             message: {
               label: '聊天输入',
-              placeholder: '输入消息',
+              placeholder:
+                activeRoom && !activeRoom.joined ? '请先加入当前房间' : '快捷输入消息（回车发送）',
               value: chatDraft,
               onChange: setChatDraft,
+              onSubmit: handleQuickToolbarSubmit,
             },
             search: {
               label: '搜索聊天记录',
@@ -94,11 +168,21 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
           id: kind,
           label: WINDOW_INFO[kind].title,
           active: kind === focusedKind,
-          onSelect: () => openWindow(kind),
+          onSelect: () => openOrFocusWindow(kind),
         })),
       },
     };
-  }, [activeRoomName, chatDraft, focusedKind, navigate, openWindow, queries, setFocusedQuery]);
+  }, [
+    activeRoom,
+    activeRoomName,
+    chatDraft,
+    focusedKind,
+    handleQuickToolbarSubmit,
+    navigate,
+    openOrFocusWindow,
+    queries,
+    setFocusedQuery,
+  ]);
 
   useEffect(() => {
     if (!chatRooms.length) {
@@ -106,9 +190,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
       return;
     }
     if (!chatRooms.some((room) => room.roomId === activeRoomId)) {
-      setActiveRoomId(chatRooms[0].roomId);
+      const firstJoined = chatRooms.find((room) => room.joined);
+      const defaultFirst = currentSpace?.firstRoomId
+        ? chatRooms.find((room) => room.roomId === currentSpace.firstRoomId)
+        : undefined;
+      setActiveRoomId((firstJoined ?? defaultFirst ?? chatRooms[0])?.roomId);
     }
-  }, [activeRoomId, chatRooms]);
+  }, [activeRoomId, chatRooms, currentSpace?.firstRoomId]);
 
   useAppToolbar(toolbar);
   useSpacePersistence(spaceId, manager);
@@ -116,12 +204,20 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   function renderWindow(window: WindowInstance) {
     if (!isSpaceWindowKind(window.windowTypeId)) return null;
     return (
-      <Suspense fallback={<div className="p-4 text-sm text-text-muted">加载中</div>}>
+      <Suspense fallback={<div className="p-4 text-sm text-text-muted">加载中…</div>}>
         <WindowContent
           kind={window.windowTypeId}
           spaceId={spaceId}
+          space={currentSpace}
+          rooms={chatRooms}
           activeRoomId={activeRoomId}
           query={queries[window.windowTypeId] ?? ''}
+          onSelectRoom={setActiveRoomId}
+          onJoinRoom={handleJoinRoom}
+          onLeaveRoom={handleLeaveRoom}
+          onRoomsChanged={refreshRooms}
+          onOpenRuleWindow={() => openOrFocusWindow('rule')}
+          onCloseWindow={() => workspace.closeWindow(window.instanceId)}
         />
       </Suspense>
     );
@@ -130,18 +226,37 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   function renderWindowHeaderAddon(window: WindowInstance) {
     if (window.windowTypeId !== 'chat' || !chatRooms.length) return null;
     return (
-      <select
-        aria-label="切换聊天房间"
-        value={activeRoomId}
-        className="min-w-0 max-w-48 bg-surface px-2 py-1 text-xs text-text outline-none"
-        onChange={(event) => setActiveRoomId(event.target.value)}
-      >
-        {chatRooms.map((room) => (
-          <option key={room.roomId} value={room.roomId}>
-            {room.name}
-          </option>
-        ))}
-      </select>
+      <div className="flex items-center gap-1.5">
+        <select
+          aria-label="切换聊天房间"
+          value={activeRoomId}
+          className="min-w-0 max-w-44 border border-border-subtle bg-surface px-2 py-0.5 text-xs text-text outline-none"
+          onChange={(event) => setActiveRoomId(event.target.value)}
+        >
+          {chatRooms.map((room) => (
+            <option key={room.roomId} value={room.roomId}>
+              {room.name}
+              {room.joined ? '' : '（未加入）'}
+            </option>
+          ))}
+        </select>
+        {activeRoom ? (
+          <button
+            type="button"
+            disabled={busyMembership}
+            onClick={() => {
+              setBusyMembership(true);
+              const op = activeRoom.joined
+                ? handleLeaveRoom(activeRoom.roomId)
+                : handleJoinRoom(activeRoom.roomId);
+              void op.finally(() => setBusyMembership(false));
+            }}
+            className="cursor-pointer border border-border-subtle px-2 py-0.5 text-2xs text-text-muted hover:bg-surface-muted hover:text-text disabled:opacity-50"
+          >
+            {activeRoom.joined ? '离开房间' : '加入房间'}
+          </button>
+        ) : null}
+      </div>
     );
   }
 
