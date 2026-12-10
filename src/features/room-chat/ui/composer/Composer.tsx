@@ -3,7 +3,13 @@ import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'r
 import type { Member, RoomCharacter } from '@/api/model';
 import { uploadMediaFile, useMediaSource } from '@/features/resources';
 import { cn } from '@/lib/classNames';
-import type { ComposerExport } from '../../model/richText';
+import {
+  exportComposerDoc,
+  runsToDoc,
+  type ComposerExport,
+  type ComposerNode,
+} from '../../model/richText';
+import { roomDraftStore, useRoomComposeDraft } from '../../model/roomDraftStore';
 import type {
   EditingDraft,
   MediaSourceValue,
@@ -11,7 +17,6 @@ import type {
   MessageAudienceValue,
   PresentationValue,
   StagedAttachment,
-  StagedReply,
 } from '../../model/types';
 import { RichField, type RichFieldHandle } from './RichField';
 
@@ -25,13 +30,16 @@ const DICE = [
 ];
 
 export interface ComposerSubmitPayload {
+  roomId: string;
   draft: ComposerExport;
   attachments: StagedAttachment[];
   presentation: PresentationValue;
   audience: MessageAudienceValue;
+  quoteMessageId?: string;
 }
 
 interface ComposerProps {
+  roomId: string;
   currentUserName: string;
   currentUserId: string;
   presentableCharacters: RoomCharacter[];
@@ -40,15 +48,24 @@ interface ComposerProps {
   canSend: boolean;
   frozen: boolean;
   loading: boolean;
-  reply: StagedReply | null;
-  onClearReply: () => void;
   editing: EditingDraft | null;
   onCancelEdit: () => void;
   onSubmit: (payload: ComposerSubmitPayload) => void;
-  onSaveEdit: (draft: ComposerExport, attachments: StagedAttachment[]) => void;
+  onSaveEdit: (roomId: string, draft: ComposerExport, attachments: StagedAttachment[]) => void;
+}
+
+interface ActiveEditBuffer {
+  roomId: string;
+  messageId: string;
+  doc: ComposerNode;
+  exported: ComposerExport;
+  attachments: StagedAttachment[];
+  uploadingCount: number;
+  uploadError: string | null;
 }
 
 export function Composer({
+  roomId,
   currentUserName,
   currentUserId,
   presentableCharacters,
@@ -57,8 +74,6 @@ export function Composer({
   canSend,
   frozen,
   loading,
-  reply,
-  onClearReply,
   editing,
   onCancelEdit,
   onSubmit,
@@ -69,45 +84,52 @@ export function Composer({
   const overrideAvatarInputRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
 
-  const [draft, setDraft] = useState<ComposerExport>({ plain: '', nodes: [], command: false });
-  const [attachments, setAttachments] = useState<StagedAttachment[]>([]);
-  const [uploadingMedia, setUploadingMedia] = useState(false);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-
-  const [selectedIdentity, setSelectedIdentity] = useState<string>('account');
-  const [nameOverride, setNameOverride] = useState('');
-  const [overrideAvatarMedia, setOverrideAvatarMedia] = useState<MediaSourceValue | undefined>(
-    undefined,
-  );
-
-  const [audienceKind, setAudienceKind] = useState<'room' | 'kp' | 'members'>('room');
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const roomDraft = useRoomComposeDraft(roomId);
+  const [editBuffer, setEditBuffer] = useState<ActiveEditBuffer | null>(null);
 
   const [menu, setMenu] = useState<
     'identity' | 'override' | 'mention' | 'face' | 'dice' | 'audience' | null
   >(null);
 
-  const disabled = !canSend || frozen || loading;
-
-  // Keep selected character valid when characters list updates
+  // Close transient popovers on room switch
   useEffect(() => {
+    setMenu(null);
+  }, [roomId]);
+
+  // Keep selected character valid once room characters have synced
+  useEffect(() => {
+    if (loading) return;
     if (
-      selectedIdentity !== 'account' &&
-      !presentableCharacters.some((c) => c.roomCharacterId === selectedIdentity)
+      roomDraft.selectedIdentity !== 'account' &&
+      !presentableCharacters.some((c) => c.roomCharacterId === roomDraft.selectedIdentity)
     ) {
-      setSelectedIdentity('account');
+      roomDraftStore.setIdentity(roomId, 'account');
     }
-  }, [presentableCharacters, selectedIdentity]);
+  }, [loading, presentableCharacters, roomDraft.selectedIdentity, roomId]);
 
-  // Sync attachments only when entering/leaving edit mode or switching target message
-  const prevEditingIdRef = useRef<string | null>(null);
+  // Initialize isolated edit buffer only when entering edit mode or changing edited message
+  const editingMessageId = editing?.messageId ?? null;
   useEffect(() => {
-    const nextId = editing?.messageId ?? null;
-    if (prevEditingIdRef.current !== nextId) {
-      prevEditingIdRef.current = nextId;
-      setAttachments(editing ? editing.attachments : []);
+    if (!editing) {
+      setEditBuffer(null);
+      return;
     }
-  }, [editing]);
+    setEditBuffer((prev) => {
+      if (prev && prev.roomId === roomId && prev.messageId === editing.messageId) {
+        return prev;
+      }
+      const doc = runsToDoc(editing.runs);
+      return {
+        roomId,
+        messageId: editing.messageId,
+        doc,
+        exported: exportComposerDoc(doc),
+        attachments: [...editing.attachments],
+        uploadingCount: 0,
+        uploadError: null,
+      };
+    });
+  }, [editing, editingMessageId, roomId]);
 
   useEffect(() => {
     if (!menu) return;
@@ -126,17 +148,46 @@ export function Composer({
     };
   }, [menu]);
 
+  const composeSessionKey = `${roomId}:compose`;
+  const activeEdit =
+    editing &&
+    editBuffer &&
+    editBuffer.roomId === roomId &&
+    editBuffer.messageId === editing.messageId
+      ? editBuffer
+      : null;
+  const sessionKey = editing ? `${roomId}:edit:${editing.messageId}` : composeSessionKey;
+
+  const initialDoc = editing
+    ? activeEdit
+      ? activeEdit.doc
+      : runsToDoc(editing.runs)
+    : roomDraft.doc;
+
+  const activeAttachments = editing
+    ? (activeEdit?.attachments ?? editing.attachments)
+    : roomDraft.attachments;
+  const activeExported = editing
+    ? (activeEdit?.exported ?? exportComposerDoc(runsToDoc(editing.runs)))
+    : roomDraft.exported;
+  const uploadingMedia = editing
+    ? (activeEdit?.uploadingCount ?? 0) > 0
+    : roomDraft.uploadingCount > 0;
+  const uploadError = editing ? (activeEdit?.uploadError ?? null) : roomDraft.uploadError;
+
+  const disabled = !canSend || frozen || loading;
+
   const activeCharacter =
-    selectedIdentity === 'account'
+    roomDraft.selectedIdentity === 'account'
       ? undefined
-      : presentableCharacters.find((c) => c.roomCharacterId === selectedIdentity);
+      : presentableCharacters.find((c) => c.roomCharacterId === roomDraft.selectedIdentity);
 
   const effectiveDisplayName =
-    nameOverride.trim() ||
+    roomDraft.nameOverride.trim() ||
     (activeCharacter ? activeCharacter.presentation.name : currentUserName || '账号');
 
   const effectiveAvatarSource: MediaSourceValue | undefined =
-    overrideAvatarMedia ??
+    roomDraft.overrideAvatarMedia ??
     activeCharacter?.presentation.avatarMedia ??
     (activeCharacter?.presentation.avatar
       ? { kind: 'external', url: activeCharacter.presentation.avatar }
@@ -155,81 +206,184 @@ export function Composer({
   const canSubmitNow =
     !disabled &&
     !uploadingMedia &&
-    (Boolean(draft.plain) || attachments.length > 0) &&
-    (audienceKind !== 'members' || selectedMemberIds.length > 0 || Boolean(editing));
+    (Boolean(activeExported.plain) || activeAttachments.length > 0) &&
+    (roomDraft.audienceKind !== 'members' ||
+      roomDraft.selectedMemberIds.length > 0 ||
+      Boolean(editing));
 
-  function buildPresentation(): PresentationValue {
-    const trimmedOverride = nameOverride.trim();
-    if (selectedIdentity === 'account' || !activeCharacter) {
+  function handleDocumentChange(
+    targetSessionKey: string,
+    doc: ComposerNode,
+    exported: ComposerExport,
+  ) {
+    if (targetSessionKey.endsWith(':compose')) {
+      const targetRoomId = targetSessionKey.slice(0, -':compose'.length);
+      if (targetRoomId) {
+        roomDraftStore.setDocument(targetRoomId, doc, exported);
+      }
+      return;
+    }
+    const editMarker = ':edit:';
+    const markerIdx = targetSessionKey.indexOf(editMarker);
+    if (markerIdx > 0) {
+      const targetRoomId = targetSessionKey.slice(0, markerIdx);
+      const targetMsgId = targetSessionKey.slice(markerIdx + editMarker.length);
+      setEditBuffer((prev) =>
+        prev && prev.roomId === targetRoomId && prev.messageId === targetMsgId
+          ? { ...prev, doc, exported }
+          : prev,
+      );
+    }
+  }
+
+  function buildPresentation(forRoomId: string): PresentationValue {
+    const snap = roomDraftStore.getDraft(forRoomId);
+    const trimmedOverride = snap.nameOverride.trim();
+    const char =
+      snap.selectedIdentity === 'account'
+        ? undefined
+        : presentableCharacters.find((c) => c.roomCharacterId === snap.selectedIdentity);
+
+    if (snap.selectedIdentity === 'account' || !char) {
       return {
         kind: 'account',
         ...(trimmedOverride ? { nameOverride: trimmedOverride } : {}),
-        ...(overrideAvatarMedia ? { avatarMedia: overrideAvatarMedia } : {}),
+        ...(snap.overrideAvatarMedia ? { avatarMedia: snap.overrideAvatarMedia } : {}),
       };
     }
     return {
       kind: 'roomCharacter',
-      roomCharacterId: activeCharacter.roomCharacterId,
+      roomCharacterId: char.roomCharacterId,
       ...(trimmedOverride ? { nameOverride: trimmedOverride } : {}),
-      ...(overrideAvatarMedia ? { avatarMedia: overrideAvatarMedia } : {}),
+      ...(snap.overrideAvatarMedia ? { avatarMedia: snap.overrideAvatarMedia } : {}),
     };
   }
 
-  function buildAudience(): MessageAudienceValue {
-    if (audienceKind === 'kp') return { kind: 'kp' };
-    if (audienceKind === 'members') {
-      const ids = Array.from(new Set([currentUserId, ...selectedMemberIds])).filter(Boolean);
+  function buildAudience(forRoomId: string): MessageAudienceValue {
+    const snap = roomDraftStore.getDraft(forRoomId);
+    if (snap.audienceKind === 'kp') return { kind: 'kp' };
+    if (snap.audienceKind === 'members') {
+      const ids = Array.from(new Set([currentUserId, ...snap.selectedMemberIds])).filter(Boolean);
       return { kind: 'members', memberIds: ids };
     }
     return { kind: 'room' };
   }
 
-  function handleFieldSubmit(next: ComposerExport) {
+  function handleFieldSubmit(submittedSessionKey: string, next: ComposerExport) {
     if (disabled || uploadingMedia) return;
-    if (!next.plain && attachments.length === 0) return;
+    if (submittedSessionKey !== sessionKey) return;
+
     if (editing) {
-      onSaveEdit(next, attachments);
+      if (!next.plain && activeAttachments.length === 0) return;
+      onSaveEdit(roomId, next, activeAttachments);
       return;
     }
-    if (audienceKind === 'members' && selectedMemberIds.length === 0) {
+
+    const snap = roomDraftStore.getDraft(roomId);
+    if (!next.plain && snap.attachments.length === 0) return;
+    if (snap.audienceKind === 'members' && snap.selectedMemberIds.length === 0) {
       setMenu('audience');
       return;
     }
+
     onSubmit({
+      roomId,
       draft: next,
-      attachments,
-      presentation: buildPresentation(),
-      audience: buildAudience(),
+      attachments: snap.attachments,
+      presentation: buildPresentation(roomId),
+      audience: buildAudience(roomId),
+      ...(snap.reply ? { quoteMessageId: snap.reply.messageId } : {}),
     });
-    setAttachments([]);
+    roomDraftStore.clearSubmittedCompose(roomId);
   }
 
   async function handleFileSelect(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    if (attachments.length >= 8) {
-      setUploadError('单条消息最多附加 8 个媒体块');
-      return;
-    }
-    setUploadingMedia(true);
-    setUploadError(null);
-    try {
-      const asset = await uploadMediaFile(file);
-      const isAudio = asset.mimeType.startsWith('audio/');
-      setAttachments((prev) => [
-        ...prev,
-        {
+
+    // Bind upload strictly to the room (and edit session, if active) where upload was initiated!
+    const originRoomId = roomId;
+    const originEditMessageId = editing?.messageId ?? null;
+
+    if (originEditMessageId) {
+      if (activeAttachments.length >= 8) {
+        setEditBuffer((prev) =>
+          prev && prev.roomId === originRoomId && prev.messageId === originEditMessageId
+            ? { ...prev, uploadError: '单条消息最多附加 8 个媒体块' }
+            : prev,
+        );
+        return;
+      }
+      setEditBuffer((prev) =>
+        prev && prev.roomId === originRoomId && prev.messageId === originEditMessageId
+          ? { ...prev, uploadingCount: prev.uploadingCount + 1, uploadError: null }
+          : prev,
+      );
+      try {
+        const asset = await uploadMediaFile(file);
+        const isAudio = asset.mimeType.startsWith('audio/');
+        const attachment: StagedAttachment = {
           id: crypto.randomUUID(),
           kind: isAudio ? 'audio' : 'image',
           source: { kind: 'asset', assetId: asset.assetId },
           label: file.name.slice(0, 80),
-        },
-      ]);
+        };
+        setEditBuffer((prev) => {
+          if (!prev || prev.roomId !== originRoomId || prev.messageId !== originEditMessageId) {
+            return prev;
+          }
+          const nextCount = Math.max(0, prev.uploadingCount - 1);
+          if (prev.attachments.length >= 8) {
+            return {
+              ...prev,
+              uploadingCount: nextCount,
+              uploadError: '单条消息最多附加 8 个媒体块',
+            };
+          }
+          return {
+            ...prev,
+            uploadingCount: nextCount,
+            attachments: [...prev.attachments, attachment],
+          };
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : '媒体上传失败';
+        setEditBuffer((prev) =>
+          prev && prev.roomId === originRoomId && prev.messageId === originEditMessageId
+            ? {
+                ...prev,
+                uploadingCount: Math.max(0, prev.uploadingCount - 1),
+                uploadError: message,
+              }
+            : prev,
+        );
+      }
+      return;
+    }
+
+    const originSnap = roomDraftStore.getDraft(originRoomId);
+    if (originSnap.attachments.length >= 8) {
+      roomDraftStore.setUploadError(originRoomId, '单条消息最多附加 8 个媒体块');
+      return;
+    }
+
+    const epoch = roomDraftStore.beginUpload(originRoomId);
+    try {
+      const asset = await uploadMediaFile(file);
+      const isAudio = asset.mimeType.startsWith('audio/');
+      roomDraftStore.completeAttachmentUpload(originRoomId, epoch, {
+        id: crypto.randomUUID(),
+        kind: isAudio ? 'audio' : 'image',
+        source: { kind: 'asset', assetId: asset.assetId },
+        label: file.name.slice(0, 80),
+      });
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '媒体上传失败');
-    } finally {
-      setUploadingMedia(false);
+      roomDraftStore.failUpload(
+        originRoomId,
+        epoch,
+        err instanceof Error ? err.message : '媒体上传失败',
+      );
     }
   }
 
@@ -237,30 +391,41 @@ export function Composer({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    setUploadingMedia(true);
-    setUploadError(null);
+    const originRoomId = roomId;
+    const epoch = roomDraftStore.beginUpload(originRoomId);
     try {
       const asset = await uploadMediaFile(file);
-      setOverrideAvatarMedia({ kind: 'asset', assetId: asset.assetId });
+      roomDraftStore.completeOverrideAvatarUpload(originRoomId, epoch, {
+        kind: 'asset',
+        assetId: asset.assetId,
+      });
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : '头像上传失败');
-    } finally {
-      setUploadingMedia(false);
+      roomDraftStore.failUpload(
+        originRoomId,
+        epoch,
+        err instanceof Error ? err.message : '头像上传失败',
+      );
     }
   }
 
-  function toggleAudienceMember(userId: string) {
-    setSelectedMemberIds((current) =>
-      current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId],
-    );
+  function handleRemoveAttachment(attachmentId: string) {
+    if (editing) {
+      setEditBuffer((prev) =>
+        prev && prev.roomId === roomId && prev.messageId === editing.messageId
+          ? { ...prev, attachments: prev.attachments.filter((att) => att.id !== attachmentId) }
+          : prev,
+      );
+      return;
+    }
+    roomDraftStore.removeAttachment(roomId, attachmentId);
   }
 
   const audienceButtonText =
-    audienceKind === 'room'
+    roomDraft.audienceKind === 'room'
       ? '全员可见'
-      : audienceKind === 'kp'
+      : roomDraft.audienceKind === 'kp'
         ? '仅 KP'
-        : `私语 (${selectedMemberIds.length})`;
+        : `私语 (${roomDraft.selectedMemberIds.length})`;
 
   return (
     <div className="shrink-0 border-t border-border-subtle bg-surface px-3 pt-1.5 pb-3">
@@ -278,25 +443,25 @@ export function Composer({
           </div>
         ) : null}
 
-        {reply && !editing ? (
+        {roomDraft.reply && !editing ? (
           <div className="flex items-start justify-between gap-3 border-l-2 border-accent bg-surface-muted px-3 py-1.5">
             <p className="min-w-0 truncate text-xs text-text-muted">
-              <span className="font-semibold text-text">回复 {reply.senderName}：</span>
-              <span>{reply.previewText}</span>
+              <span className="font-semibold text-text">回复 {roomDraft.reply.senderName}：</span>
+              <span>{roomDraft.reply.previewText}</span>
             </p>
             <button
               type="button"
               className="shrink-0 cursor-pointer text-xs font-medium text-text-muted hover:text-text"
-              onClick={onClearReply}
+              onClick={() => roomDraftStore.setReply(roomId, null)}
             >
               取消
             </button>
           </div>
         ) : null}
 
-        {attachments.length > 0 ? (
+        {activeAttachments.length > 0 ? (
           <div className="flex flex-wrap gap-1.5">
-            {attachments.map((att) => (
+            {activeAttachments.map((att) => (
               <span
                 key={att.id}
                 className="inline-flex items-center gap-1.5 border border-border-subtle bg-surface-muted px-2.5 py-1 text-xs text-text"
@@ -307,9 +472,7 @@ export function Composer({
                   type="button"
                   aria-label={`移除附件 ${att.label}`}
                   className="cursor-pointer text-text-muted hover:text-danger"
-                  onClick={() =>
-                    setAttachments((prev) => prev.filter((candidate) => candidate.id !== att.id))
-                  }
+                  onClick={() => handleRemoveAttachment(att.id)}
                 >
                   <X className="icon-stroke size-3.5" />
                 </button>
@@ -340,12 +503,14 @@ export function Composer({
                 <button
                   type="button"
                   onClick={() => {
-                    setSelectedIdentity('account');
+                    roomDraftStore.setIdentity(roomId, 'account');
                     setMenu(null);
                   }}
                   className={cn(
                     'flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs hover:bg-surface-muted',
-                    selectedIdentity === 'account' ? 'font-semibold text-accent' : 'text-text',
+                    roomDraft.selectedIdentity === 'account'
+                      ? 'font-semibold text-accent'
+                      : 'text-text',
                   )}
                 >
                   <span>账号：{currentUserName || '当前用户'}</span>
@@ -355,12 +520,12 @@ export function Composer({
                     key={char.roomCharacterId}
                     type="button"
                     onClick={() => {
-                      setSelectedIdentity(char.roomCharacterId);
+                      roomDraftStore.setIdentity(roomId, char.roomCharacterId);
                       setMenu(null);
                     }}
                     className={cn(
                       'flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs hover:bg-surface-muted',
-                      selectedIdentity === char.roomCharacterId
+                      roomDraft.selectedIdentity === char.roomCharacterId
                         ? 'font-semibold text-accent'
                         : 'text-text',
                     )}
@@ -385,7 +550,10 @@ export function Composer({
           <div className="relative">
             <IconButton
               label="临时覆写名字与头像"
-              pressed={menu === 'override' || Boolean(nameOverride.trim() || overrideAvatarMedia)}
+              pressed={
+                menu === 'override' ||
+                Boolean(roomDraft.nameOverride.trim() || roomDraft.overrideAvatarMedia)
+              }
               disabled={disabled || Boolean(editing)}
               onClick={() => setMenu((current) => (current === 'override' ? null : 'override'))}
             >
@@ -398,8 +566,8 @@ export function Composer({
                   type="text"
                   aria-label="临时发言名称"
                   maxLength={80}
-                  value={nameOverride}
-                  onChange={(e) => setNameOverride(e.target.value)}
+                  value={roomDraft.nameOverride}
+                  onChange={(e) => roomDraftStore.setNameOverride(roomId, e.target.value)}
                   placeholder="留空则使用角色/账号原名"
                   className="border border-border bg-app-bg px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
                 />
@@ -411,12 +579,12 @@ export function Composer({
                   >
                     上传临时头像
                   </button>
-                  {nameOverride || overrideAvatarMedia ? (
+                  {roomDraft.nameOverride || roomDraft.overrideAvatarMedia ? (
                     <button
                       type="button"
                       onClick={() => {
-                        setNameOverride('');
-                        setOverrideAvatarMedia(undefined);
+                        roomDraftStore.setNameOverride(roomId, '');
+                        roomDraftStore.setOverrideAvatarMedia(roomId, undefined);
                       }}
                       className="cursor-pointer text-xs text-text-muted hover:text-danger"
                     >
@@ -557,7 +725,7 @@ export function Composer({
                 onClick={() => setMenu((current) => (current === 'audience' ? null : 'audience'))}
                 className={cn(
                   'inline-flex cursor-pointer items-center gap-1 border px-2.5 py-1 text-xs font-medium disabled:opacity-50',
-                  audienceKind === 'room'
+                  roomDraft.audienceKind === 'room'
                     ? 'border-border-subtle text-text-muted hover:text-text'
                     : 'border-warning/50 bg-warning/10 text-warning',
                 )}
@@ -571,12 +739,12 @@ export function Composer({
                   <button
                     type="button"
                     onClick={() => {
-                      setAudienceKind('room');
+                      roomDraftStore.setAudienceKind(roomId, 'room');
                       setMenu(null);
                     }}
                     className={cn(
                       'cursor-pointer px-2.5 py-1.5 text-left text-xs hover:bg-surface-muted',
-                      audienceKind === 'room' ? 'font-semibold text-accent' : 'text-text',
+                      roomDraft.audienceKind === 'room' ? 'font-semibold text-accent' : 'text-text',
                     )}
                   >
                     全员可见（默认公开）
@@ -584,32 +752,34 @@ export function Composer({
                   <button
                     type="button"
                     onClick={() => {
-                      setAudienceKind('kp');
+                      roomDraftStore.setAudienceKind(roomId, 'kp');
                       setMenu(null);
                     }}
                     className={cn(
                       'cursor-pointer px-2.5 py-1.5 text-left text-xs hover:bg-surface-muted',
-                      audienceKind === 'kp' ? 'font-semibold text-accent' : 'text-text',
+                      roomDraft.audienceKind === 'kp' ? 'font-semibold text-accent' : 'text-text',
                     )}
                   >
                     仅守密人（KP）可见
                   </button>
                   <button
                     type="button"
-                    onClick={() => setAudienceKind('members')}
+                    onClick={() => roomDraftStore.setAudienceKind(roomId, 'members')}
                     className={cn(
                       'cursor-pointer px-2.5 py-1.5 text-left text-xs hover:bg-surface-muted',
-                      audienceKind === 'members' ? 'font-semibold text-accent' : 'text-text',
+                      roomDraft.audienceKind === 'members'
+                        ? 'font-semibold text-accent'
+                        : 'text-text',
                     )}
                   >
                     指定房间成员私语…
                   </button>
-                  {audienceKind === 'members' ? (
+                  {roomDraft.audienceKind === 'members' ? (
                     <div className="mt-1 max-h-36 overflow-y-auto border-t border-border-subtle pt-1">
                       {roomMembers
                         .filter((m) => m.userId !== currentUserId)
                         .map((member) => {
-                          const checked = selectedMemberIds.includes(member.userId);
+                          const checked = roomDraft.selectedMemberIds.includes(member.userId);
                           return (
                             <label
                               key={member.userId}
@@ -618,7 +788,9 @@ export function Composer({
                               <input
                                 type="checkbox"
                                 checked={checked}
-                                onChange={() => toggleAudienceMember(member.userId)}
+                                onChange={() =>
+                                  roomDraftStore.toggleAudienceMember(roomId, member.userId)
+                                }
                               />
                               <span className="truncate">{member.name}</span>
                             </label>
@@ -638,11 +810,13 @@ export function Composer({
         <div className="flex items-end gap-2">
           <RichField
             ref={fieldRef}
+            sessionKey={sessionKey}
+            initialDoc={initialDoc}
+            isEditing={Boolean(editing)}
             disabled={disabled}
-            allowEmptySubmit={attachments.length > 0}
+            allowEmptySubmit={activeAttachments.length > 0}
             placeholder={placeholder}
-            editing={editing ? { messageId: editing.messageId, runs: editing.runs } : null}
-            onDocument={setDraft}
+            onDocument={handleDocumentChange}
             onSubmit={handleFieldSubmit}
           />
           <button

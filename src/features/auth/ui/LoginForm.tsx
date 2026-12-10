@@ -1,12 +1,15 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useLogin, type loginResponseSuccess } from '@/api';
 import { Button } from '@/components/ui/button';
 import { FieldError, TextField } from '@/components/ui/field';
 import { setAuthSession } from '@/lib/authSession';
+import { sanitizeRedirectPath } from '../model/redirect';
 
 export function LoginForm({ redirectTo }: { redirectTo?: string } = {}) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const safeRedirect = sanitizeRedirectPath(redirectTo);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -15,8 +18,8 @@ export function LoginForm({ redirectTo }: { redirectTo?: string } = {}) {
     mutation: {
       onSuccess: (res) => {
         setAuthSession((res as loginResponseSuccess).data);
-        if (redirectTo && redirectTo.startsWith('/') && !redirectTo.startsWith('//')) {
-          window.location.assign(redirectTo);
+        if (safeRedirect) {
+          router.history.replace(safeRedirect);
           return;
         }
         void navigate({ to: '/' });
@@ -63,7 +66,11 @@ export function LoginForm({ redirectTo }: { redirectTo?: string } = {}) {
         </form>
         <p className="mt-6 text-center text-sm text-text-muted">
           没有账号？{' '}
-          <Link to="/register" className="text-accent hover:underline">
+          <Link
+            to="/register"
+            search={safeRedirect ? { redirect: safeRedirect } : undefined}
+            className="text-accent hover:underline"
+          >
             去注册
           </Link>
         </p>

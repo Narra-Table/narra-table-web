@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '@/api/model';
 import { ApiError } from '@/lib/apiClient';
+import { roomDraftStore } from '../../model/roomDraftStore';
 import { RoomChat } from './RoomChat';
 
 const apiMocks = vi.hoisted(() => ({
@@ -60,43 +61,63 @@ vi.mock('@/lib/realtimeClient', () => ({
 vi.mock('../composer/RichField', () => ({
   RichField: forwardRef(function MockRichField(
     props: {
+      sessionKey: string;
+      initialDoc: { content?: Array<{ content?: Array<{ text?: string }> }> } | null;
+      isEditing?: boolean;
       disabled: boolean;
       placeholder: string;
-      editing: { messageId: string; runs: Array<{ text?: string }> } | null;
-      onDocument: (doc: { plain: string; nodes: unknown[]; command: boolean }) => void;
-      onSubmit: (doc: { plain: string; nodes: unknown[]; command: boolean }) => void;
+      onDocument: (
+        sessionKey: string,
+        doc: { type: string; content: unknown[] },
+        exported: { plain: string; nodes: unknown[]; command: boolean },
+      ) => void;
+      onSubmit: (
+        sessionKey: string,
+        exported: { plain: string; nodes: unknown[]; command: boolean },
+      ) => void;
     },
     ref,
   ) {
-    const [value, setValue] = useState('');
-    const prevEditingIdRef = useRef<string | null>(null);
-    const onDocumentRef = useRef(props.onDocument);
-    onDocumentRef.current = props.onDocument;
+    const extractText = (
+      doc: { content?: Array<{ content?: Array<{ text?: string }> }> } | null,
+    ): string =>
+      (doc?.content ?? [])
+        .map((p) => (p.content ?? []).map((n) => n.text ?? '').join(''))
+        .join('\n');
 
-    const buildDoc = (text: string) => ({
+    const [value, setValue] = useState(() => extractText(props.initialDoc));
+    const prevSessionKeyRef = useRef<string>(props.sessionKey);
+
+    const buildRawDoc = (text: string) => ({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
+    });
+
+    const buildExport = (text: string) => ({
       plain: text,
       nodes: text ? [{ type: 'text' as const, text }] : [],
       command: text.startsWith('.'),
     });
 
     useEffect(() => {
-      const nextId = props.editing?.messageId ?? null;
-      if (prevEditingIdRef.current === nextId) return;
-      prevEditingIdRef.current = nextId;
-
-      if (props.editing) {
-        const initialText = props.editing.runs.map((r) => r.text ?? '').join('');
-        setValue(initialText);
-        onDocumentRef.current(buildDoc(initialText));
-      } else {
-        setValue('');
-        onDocumentRef.current(buildDoc(''));
-      }
-    }, [props.editing]);
+      if (prevSessionKeyRef.current === props.sessionKey) return;
+      prevSessionKeyRef.current = props.sessionKey;
+      setValue(extractText(props.initialDoc));
+    }, [props.initialDoc, props.sessionKey]);
 
     useImperativeHandle(ref, () => ({
-      submit: () => props.onSubmit(buildDoc(value)),
-      insertText: (t: string) => setValue((prev) => prev + t),
+      submit: () => {
+        props.onSubmit(props.sessionKey, buildExport(value));
+        if (!props.isEditing) {
+          setValue('');
+        }
+      },
+      insertText: (t: string) =>
+        setValue((prev) => {
+          const next = prev + t;
+          props.onDocument(props.sessionKey, buildRawDoc(next), buildExport(next));
+          return next;
+        }),
       insertMention: () => {},
       clear: () => setValue(''),
     }));
@@ -110,7 +131,7 @@ vi.mock('../composer/RichField', () => ({
         onChange={(e) => {
           const next = e.target.value;
           setValue(next);
-          props.onDocument(buildDoc(next));
+          props.onDocument(props.sessionKey, buildRawDoc(next), buildExport(next));
         }}
       />
     );
@@ -132,6 +153,7 @@ const sampleMessage: Message = {
 describe('RoomChat', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    roomDraftStore.clearAll();
     realtimeMocks.messages = [sampleMessage];
     apiMocks.useMe.mockReturnValue({
       data: { status: 200, data: { userId: 'u-1', username: 'linmo', name: '林默' } },

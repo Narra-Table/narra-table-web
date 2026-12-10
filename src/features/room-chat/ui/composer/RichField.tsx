@@ -11,8 +11,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/classNames';
-import { exportComposerDoc, runsToDoc, type ComposerExport } from '../../model/richText';
-import type { ComposerRun } from '../../model/types';
+import { exportComposerDoc, type ComposerExport, type ComposerNode } from '../../model/richText';
 import { ColorMenu } from './ColorMenu';
 import { createComposerExtensions } from './schema';
 
@@ -37,25 +36,42 @@ function selectionRange(editor: Editor): { from: number; to: number } | null {
 export const RichField = forwardRef<
   RichFieldHandle,
   {
+    sessionKey: string;
+    initialDoc: ComposerNode | null;
+    isEditing?: boolean;
     disabled: boolean;
     allowEmptySubmit?: boolean;
     placeholder: string;
-    editing: { messageId: string; runs: ComposerRun[] } | null;
-    onDocument: (doc: ComposerExport) => void;
-    onSubmit: (doc: ComposerExport) => void;
+    onDocument: (sessionKey: string, doc: ComposerNode, exported: ComposerExport) => void;
+    onSubmit: (sessionKey: string, exported: ComposerExport) => void;
   }
 >(function RichField(
-  { disabled, allowEmptySubmit = false, placeholder, editing, onDocument, onSubmit },
+  {
+    sessionKey,
+    initialDoc,
+    isEditing = false,
+    disabled,
+    allowEmptySubmit = false,
+    placeholder,
+    onDocument,
+    onSubmit,
+  },
   ref,
 ) {
   const onDocumentRef = useRef(onDocument);
   onDocumentRef.current = onDocument;
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
-  const editingRef = useRef(editing);
-  editingRef.current = editing;
+  const isEditingRef = useRef(isEditing);
+  isEditingRef.current = isEditing;
   const allowEmptyRef = useRef(allowEmptySubmit);
   allowEmptyRef.current = allowEmptySubmit;
+  const propSessionKeyRef = useRef(sessionKey);
+  propSessionKeyRef.current = sessionKey;
+  const loadedSessionKeyRef = useRef(sessionKey);
+  const initialDocRef = useRef(initialDoc);
+  initialDocRef.current = initialDoc;
+  const suppressUpdateRef = useRef(false);
   const selectionRef = useRef<{ from: number; to: number } | null>(null);
   const submitRef = useRef<() => boolean>(() => false);
   const rubyFocus = useRef(false);
@@ -66,7 +82,7 @@ export const RichField = forwardRef<
 
   const editor = useEditor({
     extensions,
-    content: '',
+    content: initialDoc ?? '',
     enableInputRules: false,
     enablePasteRules: false,
     editorProps: {
@@ -77,7 +93,9 @@ export const RichField = forwardRef<
       },
     },
     onUpdate: ({ editor: current }) => {
-      onDocumentRef.current(exportComposerDoc(current.getJSON()));
+      if (suppressUpdateRef.current) return;
+      const json = current.getJSON();
+      onDocumentRef.current(loadedSessionKeyRef.current, json, exportComposerDoc(json));
     },
   });
 
@@ -104,10 +122,19 @@ export const RichField = forwardRef<
 
   submitRef.current = () => {
     if (!liveEditor(editor) || disabled) return false;
+    if (loadedSessionKeyRef.current !== propSessionKeyRef.current) return false;
+    const activeKey = loadedSessionKeyRef.current;
     const exported = exportComposerDoc(editor.getJSON());
     if (!exported.plain && !allowEmptyRef.current) return false;
-    onSubmitRef.current(exported);
-    if (!editingRef.current) editor.commands.clearContent();
+    onSubmitRef.current(activeKey, exported);
+    if (!isEditingRef.current && loadedSessionKeyRef.current === activeKey) {
+      suppressUpdateRef.current = true;
+      try {
+        editor.commands.clearContent();
+      } finally {
+        suppressUpdateRef.current = false;
+      }
+    }
     return true;
   };
   const editorRef = useRef(editor);
@@ -116,7 +143,9 @@ export const RichField = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
-      submit: () => submitRef.current(),
+      submit: () => {
+        submitRef.current();
+      },
       insertText: (text: string) => {
         const current = editorRef.current;
         if (!liveEditor(current) || !text) return;
@@ -148,17 +177,26 @@ export const RichField = forwardRef<
     editor.setEditable(!disabled);
   }, [editor, disabled]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!liveEditor(editor)) return;
-    const current = editingRef.current;
-    if (current?.messageId) {
-      editor.commands.setContent(runsToDoc(current.runs));
-      editor.commands.focus('end');
-    } else {
-      editor.commands.clearContent();
+    const switched = loadedSessionKeyRef.current !== sessionKey;
+    loadedSessionKeyRef.current = sessionKey;
+    selectionRef.current = null;
+    rubyFocus.current = false;
+    rubyComposing.current = false;
+    setRuby('');
+    setAnchor(null);
+
+    suppressUpdateRef.current = true;
+    try {
+      editor.commands.setContent(initialDocRef.current ?? '', { emitUpdate: false });
+      if (isEditingRef.current && switched) {
+        editor.commands.focus('end');
+      }
+    } finally {
+      suppressUpdateRef.current = false;
     }
-    onDocumentRef.current(exportComposerDoc(editor.getJSON()));
-  }, [editor, editing?.messageId]);
+  }, [editor, sessionKey]);
 
   useEffect(() => {
     if (!rubyFocus.current) setRuby(snapshot?.ruby ?? '');
@@ -379,7 +417,7 @@ export const RichField = forwardRef<
   return (
     <div className={cn('relative min-h-10 flex-1', disabled && 'opacity-50')}>
       {snapshot?.empty ? (
-        <p className="pointer-events-none absolute top-2 inset-x-4  z-10 truncate text-base text-text-muted">
+        <p className="pointer-events-none absolute inset-x-4 top-2 z-10 truncate text-base text-text-muted">
           {placeholder}
         </p>
       ) : null}

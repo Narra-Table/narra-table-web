@@ -19,6 +19,7 @@ export interface AppToolbarSearchContent {
 }
 
 export interface AppToolbarMessageInput {
+  scopeKey?: string;
   label: string;
   placeholder: string;
   value: string;

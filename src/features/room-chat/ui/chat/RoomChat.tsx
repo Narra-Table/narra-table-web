@@ -15,13 +15,13 @@ import {
   extractDraftFromBlocks,
   type ComposerExport,
 } from '../../model/richText';
+import { roomDraftStore } from '../../model/roomDraftStore';
 import { messageExcerpt } from '../../model/text';
 import type {
   EditingDraft,
   MentionCandidate,
   RoomMessage,
   StagedAttachment,
-  StagedReply,
 } from '../../model/types';
 import { Composer, type ComposerSubmitPayload } from '../composer/Composer';
 import { buildStreamItems, ReadingGroups } from '../messages/ReadingGroups';
@@ -114,7 +114,6 @@ export function RoomChat({
     loadOlder,
   });
 
-  const [reply, setReply] = useState<StagedReply | null>(null);
   const [editing, setEditing] = useState<EditingDraft | null>(null);
   const [conflictMessageId, setConflictMessageId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -133,7 +132,6 @@ export function RoomChat({
   useEffect(() => {
     setEditing(null);
     setConflictMessageId(null);
-    setReply(null);
     setNotice(null);
   }, [roomId]);
 
@@ -162,7 +160,7 @@ export function RoomChat({
   function stageReply(message: RoomMessage) {
     if (!joined || frozen) return;
     setEditing(null);
-    setReply({
+    roomDraftStore.setReply(roomId, {
       messageId: message.messageId,
       senderName: message.senderSnapshot.name,
       previewText: messageExcerpt(message, mentionLabels).slice(0, 120) || '…',
@@ -171,7 +169,6 @@ export function RoomChat({
 
   function beginEdit(message: RoomMessage) {
     if (!message.canEdit || frozen) return;
-    setReply(null);
     setConflictMessageId(null);
     const extracted = extractDraftFromBlocks(message.blocks, mentionLabels);
     setEditing({
@@ -182,8 +179,12 @@ export function RoomChat({
     });
   }
 
-  async function handleSaveEdit(draft: ComposerExport, attachments: StagedAttachment[]) {
-    if (!editing) return;
+  async function handleSaveEdit(
+    targetRoomId: string,
+    draft: ComposerExport,
+    attachments: StagedAttachment[],
+  ) {
+    if (!editing || targetRoomId !== roomId) return;
     const blocks = buildMessageBlocks(draft.nodes, attachments);
     if (blocks.length === 0) {
       setNotice('编辑后的消息内容不能为空');
@@ -198,7 +199,7 @@ export function RoomChat({
           blocks,
         }),
       );
-      setEditing(null);
+      setEditing((prev) => (prev?.messageId === targetMessageId ? null : prev));
       setConflictMessageId(null);
       setNotice(null);
     } catch (err) {
@@ -223,7 +224,7 @@ export function RoomChat({
           latestRevision = inRealtime.revision;
         } else {
           try {
-            const page = unwrapApiResponse(await fetchMessages(roomId, { limit: 100 }));
+            const page = unwrapApiResponse(await fetchMessages(targetRoomId, { limit: 100 }));
             const refreshed = page.items?.find((m) => m.messageId === targetMessageId);
             if (refreshed && refreshed.revision !== sentRevision) {
               latestRevision = refreshed.revision;
@@ -253,6 +254,7 @@ export function RoomChat({
   }
 
   async function handleDelete(message: RoomMessage) {
+    const originRoomId = roomId;
     try {
       unwrapApiResponse(
         await deleteMessageApi(message.messageId, {
@@ -264,7 +266,9 @@ export function RoomChat({
         setEditing(null);
         setConflictMessageId(null);
       }
-      if (reply?.messageId === message.messageId) setReply(null);
+      if (roomDraftStore.getDraft(originRoomId).reply?.messageId === message.messageId) {
+        roomDraftStore.setReply(originRoomId, null);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         const code = getApiErrorCode(err);
@@ -280,6 +284,7 @@ export function RoomChat({
   }
 
   function handleSubmit(payload: ComposerSubmitPayload) {
+    if (payload.roomId !== roomId) return;
     const blocks = buildMessageBlocks(payload.draft.nodes, payload.attachments);
     if (blocks.length === 0) return;
     scroll.stickNow();
@@ -287,9 +292,8 @@ export function RoomChat({
       presentation: payload.presentation,
       blocks,
       audience: payload.audience,
-      ...(reply ? { quoteMessageId: reply.messageId } : {}),
+      ...(payload.quoteMessageId ? { quoteMessageId: payload.quoteMessageId } : {}),
     });
-    setReply(null);
     setNotice(null);
   }
 
@@ -447,6 +451,7 @@ export function RoomChat({
       ) : null}
 
       <Composer
+        roomId={roomId}
         currentUserName={currentUserName}
         currentUserId={currentUserId}
         presentableCharacters={presentableCharacters}
@@ -455,15 +460,13 @@ export function RoomChat({
         canSend={joined}
         frozen={frozen}
         loading={loadingInitial}
-        reply={reply}
-        onClearReply={() => setReply(null)}
         editing={editing}
         onCancelEdit={() => {
           setEditing(null);
           setConflictMessageId(null);
         }}
         onSubmit={handleSubmit}
-        onSaveEdit={(draft, atts) => void handleSaveEdit(draft, atts)}
+        onSaveEdit={(targetRoomId, draft, atts) => void handleSaveEdit(targetRoomId, draft, atts)}
       />
     </div>
   );

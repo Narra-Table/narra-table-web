@@ -10,6 +10,7 @@ import {
   useSpace,
 } from '@/api';
 import { useAppToolbar, type AppToolbarDefinition } from '@/features/app-toolbar';
+import { roomDraftStore, useRoomComposeDraft } from '@/features/room-chat';
 import {
   WindowManager,
   useWindowManagerStore,
@@ -36,9 +37,9 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const queryClient = useQueryClient();
   const [runtime] = useState(() => createSpaceRuntime(spaceId));
   const [activeRoomId, setActiveRoomId] = useState<string>();
-  const [chatDraft, setChatDraft] = useState('');
   const [queries, setQueries] = useState<Partial<Record<WindowKind, string>>>({});
   const [busyMembership, setBusyMembership] = useState(false);
+  const activeRoomDraft = useRoomComposeDraft(activeRoomId);
 
   const { manager, workspace } = runtime;
   const managerState = useWindowManagerStore(manager);
@@ -111,31 +112,39 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const activeRoom = chatRooms.find((room) => room.roomId === activeRoomId);
   const activeRoomName = activeRoom?.name;
 
-  const handleQuickToolbarSubmit = useCallback(() => {
-    const trimmed = chatDraft.trim();
-    if (!trimmed || !activeRoom || !activeRoom.joined || currentSpace?.frozen) return;
-    realtimeCoordinator.submitMessage({
-      roomId: activeRoom.roomId,
-      presentation: { kind: 'account' },
-      blocks: [{ type: 'paragraph', children: [{ type: 'text', text: trimmed }] }],
-      audience: { kind: 'room' },
-    });
-    setChatDraft('');
-  }, [activeRoom, chatDraft, currentSpace?.frozen]);
-
   const toolbar = useMemo<AppToolbarDefinition>(() => {
     const search = focusedKind ? WINDOW_SEARCH[focusedKind] : undefined;
+    const boundRoomId = activeRoom?.roomId;
+    const boundJoined = Boolean(activeRoom?.joined);
+    const boundFrozen = Boolean(currentSpace?.frozen);
+    const quickDraftValue = boundRoomId ? activeRoomDraft.quickText : '';
+
     const content: AppToolbarDefinition['content'] =
       focusedKind === 'chat'
         ? {
             kind: 'chat-switcher',
             message: {
+              scopeKey: boundRoomId ?? 'no-room',
               label: '聊天输入',
               placeholder:
                 activeRoom && !activeRoom.joined ? '请先加入当前房间' : '快捷输入消息（回车发送）',
-              value: chatDraft,
-              onChange: setChatDraft,
-              onSubmit: handleQuickToolbarSubmit,
+              value: quickDraftValue,
+              onChange: (next) => {
+                if (!boundRoomId) return;
+                roomDraftStore.setQuickText(boundRoomId, next);
+              },
+              onSubmit: () => {
+                if (!boundRoomId || !boundJoined || boundFrozen) return;
+                const trimmed = roomDraftStore.getDraft(boundRoomId).quickText.trim();
+                if (!trimmed) return;
+                realtimeCoordinator.submitMessage({
+                  roomId: boundRoomId,
+                  presentation: { kind: 'account' },
+                  blocks: [{ type: 'paragraph', children: [{ type: 'text', text: trimmed }] }],
+                  audience: { kind: 'room' },
+                });
+                roomDraftStore.setQuickText(boundRoomId, '');
+              },
             },
             search: {
               label: '搜索聊天记录',
@@ -174,10 +183,10 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     };
   }, [
     activeRoom,
+    activeRoomDraft.quickText,
     activeRoomName,
-    chatDraft,
+    currentSpace?.frozen,
     focusedKind,
-    handleQuickToolbarSubmit,
     navigate,
     openOrFocusWindow,
     queries,

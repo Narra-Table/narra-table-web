@@ -1,16 +1,19 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
-import { LoginForm } from '@/features/auth';
+import { LoginForm, sanitizeRedirectPath } from '@/features/auth';
+import { initTheme } from '@/lib/appTheme';
 import { getAccessToken } from '@/lib/authSession';
 
 export const Route = createFileRoute('/login')({
   validateSearch: (search: Record<string, unknown>): { redirect?: string } => ({
-    redirect: typeof search.redirect === 'string' ? search.redirect : undefined,
+    redirect: sanitizeRedirectPath(search.redirect),
   }),
   beforeLoad: ({ search }) => {
+    initTheme();
+    const redirectTo = sanitizeRedirectPath(search.redirect);
     if (getAccessToken()) {
       throw redirect({ to: '/' });
     }
-    return { redirectTo: search.redirect };
+    return { redirectTo };
   },
   component: LoginRouteComponent,
 });

@@ -1,10 +1,11 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useCapabilities, useRegister, type registerResponseSuccess } from '@/api';
 import { Button } from '@/components/ui/button';
 import { FieldError, TextField } from '@/components/ui/field';
 import { ApiError } from '@/lib/apiClient';
 import { setAuthSession } from '@/lib/authSession';
+import { sanitizeRedirectPath } from '../model/redirect';
 
 function registerErrorMessage(err: unknown): string {
   if (err instanceof ApiError) {
@@ -15,8 +16,10 @@ function registerErrorMessage(err: unknown): string {
   return '注册失败，请检查填写的信息';
 }
 
-export function RegisterForm() {
+export function RegisterForm({ redirectTo }: { redirectTo?: string } = {}) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const safeRedirect = sanitizeRedirectPath(redirectTo);
   const [username, setUsername] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -28,6 +31,10 @@ export function RegisterForm() {
     mutation: {
       onSuccess: (res) => {
         setAuthSession((res as registerResponseSuccess).data);
+        if (safeRedirect) {
+          router.history.replace(safeRedirect);
+          return;
+        }
         void navigate({ to: '/' });
       },
       onError: (err: unknown) => {
@@ -114,7 +121,11 @@ export function RegisterForm() {
         </form>
         <p className="mt-6 text-center text-sm text-text-muted">
           已有账号？{' '}
-          <Link to="/login" className="text-accent hover:underline">
+          <Link
+            to="/login"
+            search={safeRedirect ? { redirect: safeRedirect } : undefined}
+            className="text-accent hover:underline"
+          >
             去登录
           </Link>
         </p>
