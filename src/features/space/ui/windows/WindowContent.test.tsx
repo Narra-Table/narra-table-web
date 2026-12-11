@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WindowContent } from './WindowContent';
 
 vi.mock('@/api', () => ({
@@ -25,7 +25,21 @@ vi.mock('@/api', () => ({
   useRemoveRoomCharacter: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-afterEach(cleanup);
+beforeEach(() => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('WindowContent', () => {
   it('renders the MembersWindow with KP controls and room join actions', () => {

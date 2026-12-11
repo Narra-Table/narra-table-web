@@ -17,11 +17,13 @@ import {
   type WindowInstance,
 } from '@/features/window-manager';
 import { unwrapApiResponse } from '@/lib/apiClient';
+import { cn } from '@/lib/classNames';
 import { realtimeCoordinator } from '@/lib/realtimeClient';
 import { useWindowEdgeAutoScroll } from '@/lib/useWindowBehaviorSettings';
 import { useSpacePersistence } from '../hooks/useSpacePersistence';
 import { createSpaceRuntime, openKind } from '../lib/persistence';
-import { isSpaceWindowKind, WINDOW_INFO, WINDOW_KINDS, type WindowKind } from '../model/window';
+import { isSpaceWindowKind, type WindowKind } from '../model/window';
+import { SpaceTopbar } from './SpaceTopbar';
 
 const WindowContent = lazy(() =>
   import('./windows/WindowContent').then((module) => ({ default: module.WindowContent })),
@@ -39,6 +41,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   const [activeRoomId, setActiveRoomId] = useState<string>();
   const [queries, setQueries] = useState<Partial<Record<WindowKind, string>>>({});
   const [busyMembership, setBusyMembership] = useState(false);
+  const [visibleWindowIds, setVisibleWindowIds] = useState<readonly string[]>([]);
   const activeRoomDraft = useRoomComposeDraft(activeRoomId);
 
   const { manager, workspace } = runtime;
@@ -163,32 +166,13 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
             }
           : undefined;
 
-    return {
-      placement: 'docked',
-      leadingAction: {
-        label: '返回空间列表',
-        icon: 'back',
-        onTrigger: () => void navigate({ to: '/' }),
-      },
-      content,
-      menu: {
-        label: '添加窗口',
-        items: WINDOW_KINDS.map((kind) => ({
-          id: kind,
-          label: WINDOW_INFO[kind].title,
-          active: kind === focusedKind,
-          onSelect: () => openOrFocusWindow(kind),
-        })),
-      },
-    };
+    return { placement: 'docked', content };
   }, [
     activeRoom,
     activeRoomDraft.quickText,
     activeRoomName,
     currentSpace?.frozen,
     focusedKind,
-    navigate,
-    openOrFocusWindow,
     queries,
     setFocusedQuery,
   ]);
@@ -232,7 +216,7 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
     );
   }
 
-  function renderWindowHeaderAddon(window: WindowInstance) {
+  function renderWindowOverlay(window: WindowInstance) {
     if (window.windowTypeId !== 'chat' || !chatRooms.length) return null;
     return (
       <div className="flex items-center gap-1.5">
@@ -270,12 +254,23 @@ export function SpacePage({ spaceId }: { spaceId: string }) {
   }
 
   return (
-    <div className="h-full min-h-0 overflow-hidden pb-13">
+    <div className={cn('h-full min-h-0 overflow-hidden', toolbar.content && 'pb-13')}>
       <WindowManager
         edgeAutoScroll={edgeAutoScroll}
+        onVisibleWindowsChange={setVisibleWindowIds}
         store={manager}
+        topbar={
+          <SpaceTopbar
+            windows={managerState.windows}
+            focusedWindowId={managerState.focusedWindowId}
+            visibleWindowIds={visibleWindowIds}
+            onBack={() => void navigate({ to: '/' })}
+            onAddWindow={(kind) => openKind(workspace, kind)}
+            onFocusWindow={(instanceId) => manager.actions.focus(instanceId)}
+          />
+        }
         renderWindow={renderWindow}
-        renderWindowHeaderAddon={renderWindowHeaderAddon}
+        renderWindowOverlay={renderWindowOverlay}
       />
     </div>
   );

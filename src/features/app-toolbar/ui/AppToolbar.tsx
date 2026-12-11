@@ -423,6 +423,10 @@ export function AppToolbar() {
   }, []);
 
   if (!host) return null;
+  const definition = activeEntry?.definition;
+  if (definition && !definition.leadingAction && !definition.content && !definition.menu) {
+    return null;
+  }
   const mode = resolveAppToolbarMode(pathname);
   return createPortal(
     <AppToolbarSurface
