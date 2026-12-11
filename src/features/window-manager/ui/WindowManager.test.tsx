@@ -367,7 +367,7 @@ describe('WindowManager', () => {
     );
   });
 
-  it('preserves window state while switching between portrait and landscape', () => {
+  it('preserves window state and scrolls to the portrait focus on return to landscape', () => {
     const media = createOrientationMedia();
     vi.stubGlobal('matchMedia', media.matchMedia);
     const store = createWindowManagerStore({ createId: createSequentialIdFactory() });
@@ -381,6 +381,22 @@ describe('WindowManager', () => {
       />,
     );
 
+    const chatWindow = screen.getByRole('article', { name: 'Chat' }).parentElement!;
+    const mapWindow = screen.getByRole('article', { name: 'Map' }).parentElement!;
+    const strip = chatWindow.parentElement!;
+    const scrollTo = vi.fn(({ left }: ScrollToOptions) => {
+      strip.scrollLeft = Number(left);
+    });
+    Object.defineProperties(strip, {
+      scrollTo: { value: scrollTo },
+      getBoundingClientRect: { value: () => ({ left: 0, right: 1000, width: 1000 }) },
+    });
+    Object.defineProperty(mapWindow, 'getBoundingClientRect', {
+      value: () => ({ left: 1000, right: 1500, width: 500 }),
+    });
+
+    act(() => store.actions.focus('win-1'));
+    scrollTo.mockClear();
     const chatInput = screen.getByLabelText<HTMLInputElement>('Chat input');
     fireEvent.change(chatInput, { target: { value: '未提交的用户输入' } });
 
@@ -388,9 +404,11 @@ describe('WindowManager', () => {
     expect(screen.getByLabelText('Chat input')).toBe(chatInput);
     expect(chatInput.value).toBe('未提交的用户输入');
 
-    act(() => store.actions.focus('win-1'));
+    act(() => store.actions.focus('win-2'));
+    expect(scrollTo).not.toHaveBeenCalled();
 
     act(() => media.setPortrait(false));
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ left: 500, behavior: 'auto' });
     expect(screen.getByLabelText('Chat input')).toBe(chatInput);
     expect(chatInput.value).toBe('未提交的用户输入');
   });

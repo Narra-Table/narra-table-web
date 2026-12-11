@@ -1,9 +1,12 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SpaceTopbar } from './SpaceTopbar';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('SpaceTopbar', () => {
   it('keeps navigation on the left and window creation on the right', () => {
@@ -51,7 +54,7 @@ describe('SpaceTopbar', () => {
     expect(screen.queryByRole('menu', { name: '新增窗口' })).toBeNull();
   });
 
-  it('hides the window tabs until three windows are open', () => {
+  it('hides the desktop window indicators until three windows are open', () => {
     render(
       <SpaceTopbar
         windows={[
@@ -69,5 +72,32 @@ describe('SpaceTopbar', () => {
     expect(screen.queryByRole('tablist', { name: '窗口' })).toBeNull();
     expect(screen.getByRole('button', { name: '返回空间列表' })).toBeDefined();
     expect(screen.getByRole('button', { name: '添加窗口' })).toBeDefined();
+  });
+
+  it('keeps labeled window buttons available in portrait with only two windows open', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('orientation: portrait'),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    const onFocusWindow = vi.fn();
+    render(
+      <SpaceTopbar
+        windows={[
+          { instanceId: 'win-1', title: '聊天' },
+          { instanceId: 'win-2', title: '地图' },
+        ]}
+        focusedWindowId="win-1"
+        visibleWindowIds={['win-1']}
+        onBack={vi.fn()}
+        onAddWindow={vi.fn()}
+        onFocusWindow={onFocusWindow}
+      />,
+    );
+
+    const switcher = within(screen.getByRole('group', { name: '切换窗口' }));
+    expect(switcher.getByRole('button', { name: '聊天', pressed: true })).toBeDefined();
+    fireEvent.click(switcher.getByRole('button', { name: '地图', pressed: false }));
+    expect(onFocusWindow).toHaveBeenCalledWith('win-2');
   });
 });

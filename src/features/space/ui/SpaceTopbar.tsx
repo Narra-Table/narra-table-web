@@ -1,6 +1,7 @@
 import { ArrowLeft, Plus } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/classNames';
+import { useMediaQuery } from '@/lib/responsive';
 import { WINDOW_INFO, WINDOW_KINDS, type WindowKind } from '../model/window';
 
 export function SpaceTopbar({
@@ -20,6 +21,7 @@ export function SpaceTopbar({
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const compactPortrait = useMediaQuery('compactPortrait');
   const visibleWindows = new Set(visibleWindowIds);
 
   useEffect(() => {
@@ -43,7 +45,12 @@ export function SpaceTopbar({
   }, [menuOpen]);
 
   return (
-    <div className="grid h-10 w-full grid-cols-[1fr_auto_1fr] items-center">
+    <div
+      className={cn(
+        'grid h-10 w-full items-center',
+        compactPortrait ? 'grid-cols-[auto_minmax(0,1fr)_auto]' : 'grid-cols-[1fr_auto_1fr]',
+      )}
+    >
       <button
         type="button"
         aria-label="返回空间列表"
@@ -54,8 +61,24 @@ export function SpaceTopbar({
         <ArrowLeft className="size-4.5" strokeWidth={2.5} aria-hidden="true" />
       </button>
 
-      <div className="flex items-center">
-        {windows.length >= 3 ? (
+      <div className="flex min-w-0 items-center">
+        {compactPortrait ? (
+          windows.length > 0 && (
+            <div role="group" aria-label="切换窗口" className="flex w-full overflow-x-auto">
+              {windows.map((window) => (
+                <button
+                  key={window.instanceId}
+                  type="button"
+                  aria-pressed={window.instanceId === focusedWindowId}
+                  className="h-10 shrink-0 touch-manipulation px-3 text-sm whitespace-nowrap text-text-muted aria-pressed:bg-surface-muted aria-pressed:text-text"
+                  onClick={() => onFocusWindow(window.instanceId)}
+                >
+                  {window.title}
+                </button>
+              ))}
+            </div>
+          )
+        ) : windows.length >= 3 ? (
           <div role="tablist" aria-label="窗口" className="flex items-center">
             {windows.map((window) => {
               const focused = window.instanceId === focusedWindowId;

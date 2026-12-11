@@ -352,6 +352,7 @@ export function WindowManager({
   const compactPortrait = useMediaQuery('compactPortrait');
   const windowStripRef = useRef<HTMLDivElement>(null);
   const windowElementsRef = useRef(new Map<string, HTMLDivElement>());
+  const previousCompactPortraitRef = useRef(compactPortrait);
   const previousFocusedWindowRef = useRef(state.focusedWindowId);
   const previousWindowsRef = useRef(state.windows);
   const trailingSpaceRef = useRef<HTMLDivElement>(null);
@@ -403,9 +404,11 @@ export function WindowManager({
   useEffect(() => {
     const focusChanged = previousFocusedWindowRef.current !== state.focusedWindowId;
     const windowsChanged = previousWindowsRef.current !== state.windows;
+    const leftCompactPortrait = previousCompactPortraitRef.current && !compactPortrait;
+    previousCompactPortraitRef.current = compactPortrait;
     previousFocusedWindowRef.current = state.focusedWindowId;
     previousWindowsRef.current = state.windows;
-    if ((!focusChanged && !windowsChanged) || compactPortrait) return;
+    if (compactPortrait || (!focusChanged && !windowsChanged && !leftCompactPortrait)) return;
 
     const strip = windowStripRef.current;
     const focusedWindow = state.focusedWindowId
@@ -424,7 +427,7 @@ export function WindowManager({
     }
 
     if (Math.abs(nextScrollLeft - strip.scrollLeft) < 1) return;
-    const behavior = matchesMediaQuery('reducedMotion') ? 'auto' : 'smooth';
+    const behavior = leftCompactPortrait || matchesMediaQuery('reducedMotion') ? 'auto' : 'smooth';
     if (typeof strip.scrollTo === 'function') {
       strip.scrollTo({ left: nextScrollLeft, behavior });
     } else {
