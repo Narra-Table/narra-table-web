@@ -1,15 +1,6 @@
 import { generateMock } from '@orval/mock';
 import { defineConfig } from 'orval';
 
-const admin = {
-  mutator: { path: './src/lib/adminApiClient.ts', name: 'adminFetch' },
-  fetch: { includeHttpResponseReturnType: false },
-};
-
-const invocation = {
-  mutator: { path: './src/lib/invocationApiClient.ts', name: 'invocationFetch' },
-};
-
 const binary = {
   mutator: { path: './src/lib/apiClient.ts', name: 'orvalBlobFetch' },
 };
@@ -17,8 +8,7 @@ const binary = {
 export default defineConfig({
   narratable: {
     input: {
-      target:
-        process.env.NARRATABLE_OPENAPI ?? 'https://api.narratable.sheyiyuan.cn/swagger/doc.json',
+      target: process.env.NARRATABLE_OPENAPI ?? '../protocol/contract/openapi.json',
     },
     output: {
       target: './src/api/index.ts',
@@ -30,31 +20,19 @@ export default defineConfig({
           (operation, options) =>
             generateMock(operation, {
               ...options,
-              // The backend's *path includes directories inside a plugin package.
-              pathRoute:
-                operation.operationName === 'getApiSpacesSpaceIdPluginAssetsNamePath'
-                  ? options.pathRoute.replace('{path}', '{path}+')
-                  : options.pathRoute,
               mock: { type: 'msw', delay: false },
             }),
         ],
       },
       override: {
-        tags: { 管理: admin, Management: admin, BotInvocation: invocation },
-        operations: {
-          GetApiResourcesIdFile: binary,
-          GetApiSpacesSpaceIdResourcesResourceIdDownload: binary,
-          GetApiSpacesSpaceIdPluginAssetsNamePath: binary,
+        operationName: (operation) => {
+          const raw = operation.operationId ?? '';
+          if (raw === 'query') return 'runRoomQuery';
+          return raw.replace(/-([a-z0-9])/g, (_, ch) => ch.toUpperCase());
         },
-        transformer: (operation) => {
-          if (
-            operation.tags.includes('BotInvocation') &&
-            operation.body.contentType === 'application/json'
-          ) {
-            // The transport sets JSON Content-Type without object-spreading HeadersInit.
-            return { ...operation, body: { ...operation.body, contentType: '' } };
-          }
-          return operation;
+        operations: {
+          'read-media': binary,
+          readMedia: binary,
         },
         mutator: {
           path: './src/lib/apiClient.ts',

@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { PendingRoomOperation } from '@/lib/realtimeClient';
 import { compensatePrepend, isStuckToBottom, shouldStickToBottom } from '../model/scrollAnchor';
-import type { PendingMessage, RoomMessage } from '../model/types';
+import type { RoomMessage } from '../model/types';
 
 interface ReadingScrollInput {
   messages: RoomMessage[];
-  pendings: PendingMessage[];
+  pendings: PendingRoomOperation[];
   hasMore: boolean;
   loadingOlder: boolean;
   loadOlder: () => Promise<void>;
@@ -35,7 +36,7 @@ export function useReadingScroll({
     if (!element) return;
     const ids = [
       ...messages.map((message) => message.messageId ?? ''),
-      ...pendings.map((pending) => pending.requestId),
+      ...pendings.map((pending) => pending.clientOperationId),
     ];
     const previous = prevIdsRef.current;
     prevIdsRef.current = ids;

@@ -1,46 +1,56 @@
-import type { RoomBlock, RoomMessage } from './types';
+import type { MessageAudienceValue, RoomBlock, RoomMessage } from './types';
 
-export function blockPlainText(blocks: RoomBlock[] | undefined): string {
-  if (!blocks) return '';
+export function resolveMentionLabel(
+  targetId: string,
+  mentionLabels?: ReadonlyMap<string, string>,
+): string {
+  return mentionLabels?.get(targetId) ?? targetId;
+}
+
+export function blockPlainText(
+  blocks: readonly RoomBlock[] | null | undefined,
+  mentionLabels?: ReadonlyMap<string, string>,
+): string {
+  if (!blocks?.length) return '';
   const parts: string[] = [];
   for (const block of blocks) {
     if (block.type === 'paragraph') {
       const text = (block.children ?? [])
-        .map((child) => child.text || child.displayText || child.faceId || '')
+        .map((child) =>
+          child.type === 'text'
+            ? child.text
+            : `@${resolveMentionLabel(child.targetId, mentionLabels)}`,
+        )
         .join('');
       if (text.trim()) parts.push(text.trim());
-    } else if (block.type === 'reply' && block.preview?.textSnippet) {
-      parts.push(block.preview.textSnippet);
-    } else if (block.type === 'divider' && block.label?.trim()) {
-      parts.push(block.label.trim());
-    } else if (block.type === 'table' && block.caption?.trim()) {
-      parts.push(block.caption.trim());
+    } else if (block.type === 'image') {
+      parts.push(block.alt ? `[图片] ${block.alt}` : '[图片]');
+    } else if (block.type === 'audio') {
+      parts.push(block.title ? `[音频] ${block.title}` : '[音频]');
     }
   }
   return parts.join('\n');
 }
 
-export function messageExcerpt(message: RoomMessage): string {
-  if (message.deleted) return '此内容已删除';
-  if (message.type === 'command') return (message.raw ?? '').trim();
-  if (message.type === 'clue') return (message.clue?.title ?? '').trim();
-  if (message.type === 'forward') return (message.forward?.title ?? '').trim();
-  if (message.type === 'system') return blockPlainText(message.content);
-  return blockPlainText(message.content);
+export function messageExcerpt(
+  message: RoomMessage,
+  mentionLabels?: ReadonlyMap<string, string>,
+): string {
+  return blockPlainText(message.blocks, mentionLabels);
 }
 
-export function firstLine(text: string): string {
-  const line = text.split('\n').find((part) => part.trim()) ?? '';
-  return line.trim();
-}
-
-export function veilMarks(veil: RoomMessage['veil']): string[] {
-  const marks: string[] = [];
-  if (veil?.visibility === 'gm_only') marks.push('仅 GM');
-  if (veil?.visibility === 'custom') marks.push('指定可见');
-  if (veil?.visibility === 'gm_and_custom') marks.push('主持与指定成员');
-  if (veil?.revealOnSpaceClose) marks.push('结团后公开');
-  return marks;
+export function audienceBadgeLabel(
+  audience: MessageAudienceValue,
+  memberNames?: ReadonlyMap<string, string>,
+): string | null {
+  if (audience.kind === 'room') return null;
+  if (audience.kind === 'kp') return '仅 KP 可见';
+  if (audience.kind === 'members') {
+    if (!audience.memberIds.length) return '指定成员可见';
+    const names = audience.memberIds.map((id) => memberNames?.get(id) ?? id);
+    return `私语：${names.join('、')}`;
+  }
+  return null;
 }
 
 export function formatSendTime(value: string | undefined): string {
@@ -53,12 +63,4 @@ export function formatSendTime(value: string | undefined): string {
     hour: '2-digit',
     minute: '2-digit',
   }).format(date);
-}
-
-export function maskLabel(
-  maskNames: ReadonlyMap<string, string>,
-  maskId: string | undefined,
-): string {
-  if (!maskId) return '未知面具';
-  return maskNames.get(maskId) ?? maskId;
 }

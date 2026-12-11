@@ -19,6 +19,7 @@ export interface AppToolbarSearchContent {
 }
 
 export interface AppToolbarMessageInput {
+  scopeKey?: string;
   label: string;
   placeholder: string;
   value: string;
@@ -55,6 +56,7 @@ export function resolveAppToolbarMode(pathname: string): AppToolbarMode {
   if (
     pathname === '/login' ||
     pathname === '/register' ||
+    pathname.startsWith('/invites/') ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/')
   ) {

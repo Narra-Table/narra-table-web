@@ -12,4 +12,4 @@ export {
   type AppToolbarPlacement,
   type AppToolbarSearchContent,
 } from './model/toolbar';
-export { AppToolbar } from './ui/AppToolbar';
+export { AppToolbar, AppToolbarControls } from './ui/AppToolbar';

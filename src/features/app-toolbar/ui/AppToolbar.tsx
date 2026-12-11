@@ -46,16 +46,26 @@ function ToolButton({ label, children }: { label: string; children: ReactNode })
   );
 }
 
-function useComposingTextInput(value: string, onChange: (value: string) => void) {
+function useComposingTextInput(
+  value: string,
+  onChange: (value: string) => void,
+  scopeKey?: string,
+) {
   const [draft, setDraft] = useState(value);
   const composingRef = useRef(false);
   const committedRef = useRef(value);
+  const scopeRef = useRef(scopeKey);
 
   useEffect(() => {
-    if (composingRef.current) return;
+    const scopeChanged = scopeRef.current !== scopeKey;
+    if (scopeChanged) {
+      scopeRef.current = scopeKey;
+      composingRef.current = false;
+    }
+    if (!scopeChanged && composingRef.current) return;
     committedRef.current = value;
     setDraft(value);
-  }, [value]);
+  }, [scopeKey, value]);
 
   const commit = (next: string) => {
     if (committedRef.current === next) return;
@@ -182,7 +192,11 @@ function ChatSwitcher({ content }: { content: AppToolbarChatContent }) {
   const [mode, setMode] = useState<'message' | 'search'>('message');
   const messageRef = useRef<HTMLInputElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const messageInput = useComposingTextInput(content.message.value, content.message.onChange);
+  const messageInput = useComposingTextInput(
+    content.message.value,
+    content.message.onChange,
+    content.message.scopeKey,
+  );
 
   useEffect(() => {
     if (mode === 'message') messageRef.current?.focus();
@@ -207,6 +221,7 @@ function ChatSwitcher({ content }: { content: AppToolbarChatContent }) {
           ].join(' ')}
         >
           <input
+            key={content.message.scopeKey ?? 'default'}
             ref={messageRef}
             type="text"
             aria-label={content.message.label}

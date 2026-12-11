@@ -1,3 +1,2 @@
-export { ArchiveSpaceDialog } from './ArchiveSpaceDialog';
+export { AcceptInviteDialog } from './AcceptInviteDialog';
 export { CreateSpaceDialog } from './CreateSpaceDialog';
-export { EditSpaceDialog } from './EditSpaceDialog';

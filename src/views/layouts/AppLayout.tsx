@@ -1,9 +1,8 @@
 import { Outlet, useLocation } from '@tanstack/react-router';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useGetApiMe } from '@/api';
-import type { getApiMeResponseSuccess } from '@/api';
-import { Avatar, AvatarImage } from '@/components/ui/avatar';
+import { useMe, type meResponseSuccess } from '@/api';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { initTheme } from '@/lib/appTheme';
 import { MobileLink, mobileLinks, navLinks, RailIdentity, RailLink } from './navigation';
 
@@ -11,10 +10,13 @@ export function AppLayout() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const [isCollapsed, setIsCollapsed] = useState(false);
   const currentPageTitle =
-    navLinks.find((link) => pathname === link.to || pathname.startsWith(`${link.to}/`))?.label ??
-    'NarraTable';
-  const { data: user } = useGetApiMe({
-    query: { select: (res) => (res as getApiMeResponseSuccess).data },
+    navLinks.find((link) =>
+      link.to === '/'
+        ? pathname === '/'
+        : pathname === link.to || pathname.startsWith(`${link.to}/`),
+    )?.label ?? 'NarraTable';
+  const { data: user } = useMe({
+    query: { select: (res) => (res as meResponseSuccess).data },
   });
 
   useEffect(() => {
@@ -59,7 +61,10 @@ export function AppLayout() {
               <p className="text-sm font-medium">{currentPageTitle}</p>
             </div>
             <Avatar className="size-9">
-              <AvatarImage src={user?.avatar || '/avatar.webp'} alt="用户头像" />
+              <AvatarImage src="/avatar.webp" alt="用户头像" />
+              <AvatarFallback className="text-xs font-semibold">
+                {(user?.name || user?.username || '故').slice(0, 1)}
+              </AvatarFallback>
             </Avatar>
           </header>
 
@@ -68,7 +73,7 @@ export function AppLayout() {
           </main>
 
           <nav
-            className="grid grid-cols-5 border-t border-border-subtle bg-surface lg:hidden"
+            className="grid grid-cols-3 border-t border-border-subtle bg-surface lg:hidden"
             aria-label="移动端导航"
           >
             {mobileLinks.map((link) => (
