@@ -1,5 +1,12 @@
-import type { GithubComNarraTableBackendPkgProtocolInline } from '@/api/model/githubComNarraTableBackendPkgProtocolInline';
-import type { RoomBlock, TextRun } from './types';
+import type {
+  ComposerRun,
+  InlineChild,
+  InlineMark,
+  MentionRun,
+  RoomBlock,
+  StagedAttachment,
+  TextRun,
+} from './types';
 
 export interface ComposerMark {
   type: string;
@@ -9,6 +16,7 @@ export interface ComposerMark {
 export interface ComposerNode {
   type?: string;
   text?: string;
+  attrs?: { targetId?: string; label?: string };
   marks?: ComposerMark[];
   content?: ComposerNode[];
 }
@@ -46,8 +54,6 @@ export function normalizeColor(value: string | undefined | null): string | undef
   return `#${match[1].toLowerCase()}`;
 }
 
-export type StyledInline = GithubComNarraTableBackendPkgProtocolInline;
-
 function sameStyle(left: TextRun, right: TextRun): boolean {
   return (
     Boolean(left.bold) === Boolean(right.bold) &&
@@ -59,7 +65,7 @@ function sameStyle(left: TextRun, right: TextRun): boolean {
   );
 }
 
-function copyRun(node: TextRun): TextRun {
+function copyTextRun(node: TextRun): TextRun {
   const next: TextRun = { type: 'text', text: node.text };
   if (node.bold) next.bold = true;
   if (node.italic) next.italic = true;
@@ -71,6 +77,17 @@ function copyRun(node: TextRun): TextRun {
   return next;
 }
 
+function copyRun(node: ComposerRun): ComposerRun {
+  if (node.type === 'mention') {
+    return {
+      type: 'mention',
+      targetId: node.targetId,
+      ...(node.label ? { label: node.label } : {}),
+    };
+  }
+  return copyTextRun(node);
+}
+
 export function mergeTextNodes(nodes: readonly TextRun[]): TextRun[] {
   const merged: TextRun[] = [];
   for (const node of nodes) {
@@ -80,21 +97,48 @@ export function mergeTextNodes(nodes: readonly TextRun[]): TextRun[] {
       previous.text += node.text;
       continue;
     }
-    merged.push(copyRun(node));
+    merged.push(copyTextRun(node));
   }
   return merged;
 }
 
-export function trimTextNodes(nodes: readonly TextRun[]): TextRun[] {
+export function mergeRuns(nodes: readonly ComposerRun[]): ComposerRun[] {
+  const merged: ComposerRun[] = [];
+  for (const node of nodes) {
+    if (node.type === 'mention') {
+      if (node.targetId) merged.push(copyRun(node));
+      continue;
+    }
+    if (!node.text && !node.ruby) continue;
+    const previous = merged.at(-1);
+    if (
+      previous &&
+      previous.type === 'text' &&
+      !previous.ruby &&
+      !node.ruby &&
+      sameStyle(previous, node)
+    ) {
+      previous.text += node.text;
+      continue;
+    }
+    merged.push(copyTextRun(node));
+  }
+  return merged;
+}
+
+export function trimRuns(nodes: readonly ComposerRun[]): ComposerRun[] {
   const next = nodes.map((node) => copyRun(node));
-  const blank = (node: TextRun | undefined) => Boolean(node && !node.ruby && !node.text.trim());
+  const blank = (node: ComposerRun | undefined) =>
+    Boolean(node && node.type === 'text' && !node.ruby && !node.text.trim());
   while (blank(next[0])) next.shift();
   while (blank(next.at(-1))) next.pop();
   const first = next[0];
-  if (first) first.text = first.text.trimStart();
+  if (first && first.type === 'text') first.text = first.text.trimStart();
   const last = next.at(-1);
-  if (last) last.text = last.text.trimEnd();
-  return next.filter((node) => node.text.length > 0 || Boolean(node.ruby));
+  if (last && last.type === 'text') last.text = last.text.trimEnd();
+  return next.filter((node) =>
+    node.type === 'mention' ? Boolean(node.targetId) : node.text.length > 0 || Boolean(node.ruby),
+  );
 }
 
 function marksOf(node: ComposerNode): Partial<TextRun> {
@@ -117,21 +161,31 @@ function marksOf(node: ComposerNode): Partial<TextRun> {
       if (background) marks.background = background;
     }
     if (mark.type === 'ruby') {
-      const ruby = typeof mark.attrs?.ruby === 'string' ? mark.attrs.ruby.trim() : '';
+      const ruby = typeof mark.attrs?.ruby === 'string' ? mark.attrs.ruby.trim().slice(0, 32) : '';
       if (ruby) marks.ruby = ruby;
     }
   }
   return marks;
 }
 
-function pushText(nodes: TextRun[], text: string, marks: Partial<TextRun>) {
+function pushText(nodes: ComposerRun[], text: string, marks: Partial<TextRun>) {
   if (!text && !marks.ruby) return;
-  nodes.push(copyRun({ type: 'text', text, ...marks }));
+  nodes.push(copyTextRun({ type: 'text', text, ...marks }));
 }
 
-function collectInline(node: ComposerNode, nodes: TextRun[]) {
+function collectInline(node: ComposerNode, nodes: ComposerRun[]) {
   if (node.type === 'text') {
     pushText(nodes, node.text ?? '', marksOf(node));
+    return;
+  }
+  if (node.type === 'mention') {
+    const targetId = typeof node.attrs?.targetId === 'string' ? node.attrs.targetId.trim() : '';
+    const label = typeof node.attrs?.label === 'string' ? node.attrs.label.trim() : undefined;
+    if (targetId) {
+      const mention: MentionRun = { type: 'mention', targetId };
+      if (label) mention.label = label;
+      nodes.push(mention);
+    }
     return;
   }
   if (node.type === 'hardBreak') {
@@ -143,20 +197,20 @@ function collectInline(node: ComposerNode, nodes: TextRun[]) {
 
 export interface ComposerExport {
   plain: string;
-  nodes: TextRun[];
+  nodes: ComposerRun[];
   command: boolean;
 }
 
 export function exportComposerDoc(doc: ComposerNode): ComposerExport {
   const paragraphs = (doc.content ?? []).filter((node) => node.type === 'paragraph');
-  const collected: TextRun[] = [];
+  const collected: ComposerRun[] = [];
   paragraphs.forEach((paragraph, index) => {
     if (index > 0) pushText(collected, '\n', {});
     collectInline(paragraph, collected);
   });
-  const nodes = trimTextNodes(mergeTextNodes(collected));
+  const nodes = trimRuns(mergeRuns(collected));
   const plain = nodes
-    .map((node) => node.text)
+    .map((node) => (node.type === 'text' ? node.text : `@${node.label ?? node.targetId}`))
     .join('')
     .trim();
   return { plain, nodes, command: plain.startsWith('.') };
@@ -169,15 +223,23 @@ function marksFor(node: TextRun): ComposerMark[] | undefined {
   if (node.underline) marks.push({ type: 'underline' });
   if (node.strikethrough) marks.push({ type: 'strike' });
   if (node.color) marks.push({ type: 'textColor', attrs: { color: node.color } });
-  if (node.background)
+  if (node.background) {
     marks.push({ type: 'textBackground', attrs: { background: node.background } });
+  }
   if (node.ruby) marks.push({ type: 'ruby', attrs: { ruby: node.ruby } });
   return marks.length ? marks : undefined;
 }
 
-export function textNodesToDoc(nodes: readonly TextRun[]): ComposerNode {
+export function runsToDoc(nodes: readonly ComposerRun[]): ComposerNode {
   const content: ComposerNode[] = [];
   for (const node of nodes) {
+    if (node.type === 'mention') {
+      content.push({
+        type: 'mention',
+        attrs: { targetId: node.targetId, label: node.label ?? node.targetId },
+      });
+      continue;
+    }
     const parts = node.text.split('\n');
     parts.forEach((part, index) => {
       if (index > 0) content.push({ type: 'hardBreak' });
@@ -192,67 +254,136 @@ export function textNodesToDoc(nodes: readonly TextRun[]): ComposerNode {
   };
 }
 
-export function textNodesFromBlocks(blocks: RoomBlock[] | undefined): TextRun[] {
-  const nodes: TextRun[] = [];
-  for (const block of blocks ?? []) {
-    if (block.type !== 'paragraph') continue;
-    if (nodes.length) nodes.push({ type: 'text', text: '\n' });
-    for (const child of block.children ?? []) {
-      const styled = child as StyledInline;
-      if (styled.type !== 'text') continue;
-      const color = normalizeColor(styled.color);
-      const background = normalizeColor(styled.background);
-      const ruby = styled.ruby?.trim();
-      nodes.push(
-        copyRun({
-          type: 'text',
-          text: styled.text ?? '',
-          bold: styled.bold,
-          italic: styled.italic,
-          underline: styled.underline,
-          strikethrough: styled.strikethrough,
-          color,
-          background,
-          ruby: ruby || undefined,
-        }),
-      );
+export function textNodesToDoc(nodes: readonly TextRun[]): ComposerNode {
+  return runsToDoc(nodes);
+}
+
+export function inlineToRun(
+  child: InlineChild,
+  mentionLabels?: ReadonlyMap<string, string>,
+): ComposerRun | null {
+  if (child.type === 'mention') {
+    if (!child.targetId) return null;
+    return {
+      type: 'mention',
+      targetId: child.targetId,
+      label: mentionLabels?.get(child.targetId) ?? child.targetId,
+    };
+  }
+  if (!child.text) return null;
+  const run: TextRun = { type: 'text', text: child.text };
+  for (const mark of child.marks ?? []) {
+    if (mark.type === 'bold') run.bold = true;
+    else if (mark.type === 'italic') run.italic = true;
+    else if (mark.type === 'underline') run.underline = true;
+    else if (mark.type === 'strike') run.strikethrough = true;
+    else if (mark.type === 'color') {
+      const color = normalizeColor(mark.value);
+      if (color) run.color = color;
+    } else if (mark.type === 'background') {
+      const bg = normalizeColor(mark.value);
+      if (bg) run.background = bg;
+    } else if (mark.type === 'ruby') {
+      const ruby = mark.value.trim().slice(0, 32);
+      if (ruby) run.ruby = ruby;
     }
   }
-  return trimTextNodes(mergeTextNodes(nodes));
+  return copyTextRun(run);
 }
 
-export function serializeRun(node: TextRun): Record<string, unknown> {
-  const out: Record<string, unknown> = { type: 'text', text: node.text };
-  if (node.bold) out.bold = true;
-  if (node.italic) out.italic = true;
-  if (node.underline) out.underline = true;
-  if (node.strikethrough) out.strikethrough = true;
-  if (node.color) out.color = node.color;
-  if (node.background) out.background = node.background;
-  if (node.ruby) out.ruby = node.ruby;
-  return out;
-}
+export function extractDraftFromBlocks(
+  blocks: readonly RoomBlock[] | null | undefined,
+  mentionLabels?: ReadonlyMap<string, string>,
+): { runs: ComposerRun[]; attachments: StagedAttachment[] } {
+  const runs: ComposerRun[] = [];
+  const attachments: StagedAttachment[] = [];
+  let seenParagraph = false;
 
-export function replaceChatParagraph(
-  blocks: RoomBlock[] | undefined,
-  nodes: readonly TextRun[],
-): Record<string, unknown>[] {
-  const paragraph = {
-    type: 'paragraph',
-    children: mergeTextNodes(nodes).map((node) => serializeRun(node)),
-  };
-  const next: Record<string, unknown>[] = [];
-  let inserted = false;
   for (const block of blocks ?? []) {
     if (block.type === 'paragraph') {
-      if (!inserted) {
-        next.push(paragraph);
-        inserted = true;
+      if (seenParagraph && runs.length > 0) {
+        runs.push({ type: 'text', text: '\n' });
       }
-      continue;
+      seenParagraph = true;
+      for (const child of block.children ?? []) {
+        const converted = inlineToRun(child, mentionLabels);
+        if (converted) runs.push(converted);
+      }
+    } else if (block.type === 'image') {
+      attachments.push({
+        id: crypto.randomUUID(),
+        kind: 'image',
+        source: block.source,
+        label: block.alt || '图片',
+      });
+    } else if (block.type === 'audio') {
+      attachments.push({
+        id: crypto.randomUUID(),
+        kind: 'audio',
+        source: block.source,
+        label: block.title || '音频',
+      });
     }
-    next.push({ ...block });
   }
-  if (!inserted) next.push(paragraph);
-  return next;
+
+  return {
+    runs: trimRuns(mergeRuns(runs)),
+    attachments,
+  };
+}
+
+export function serializeRunToInline(node: ComposerRun): InlineChild | null {
+  if (node.type === 'mention') {
+    if (!node.targetId) return null;
+    return { type: 'mention', targetId: node.targetId };
+  }
+  if (!node.text) return null;
+  const marks: InlineMark[] = [];
+  if (node.bold) marks.push({ type: 'bold' });
+  if (node.italic) marks.push({ type: 'italic' });
+  if (node.underline) marks.push({ type: 'underline' });
+  if (node.strikethrough) marks.push({ type: 'strike' });
+  if (node.color) marks.push({ type: 'color', value: node.color });
+  if (node.background) marks.push({ type: 'background', value: node.background });
+  if (node.ruby) marks.push({ type: 'ruby', value: node.ruby.slice(0, 32) });
+
+  return marks.length > 0
+    ? { type: 'text', text: node.text, marks }
+    : { type: 'text', text: node.text };
+}
+
+export function buildMessageBlocks(
+  runs: readonly ComposerRun[],
+  attachments: readonly StagedAttachment[] = [],
+): RoomBlock[] {
+  const blocks: RoomBlock[] = [];
+  const merged = trimRuns(mergeRuns(runs));
+  const children = merged
+    .map((run) => serializeRunToInline(run))
+    .filter((item): item is InlineChild => item !== null);
+
+  if (children.length > 0) {
+    blocks.push({
+      type: 'paragraph',
+      children,
+    });
+  }
+
+  for (const att of attachments) {
+    if (att.kind === 'image') {
+      blocks.push({
+        type: 'image',
+        source: att.source,
+        ...(att.label ? { alt: att.label.slice(0, 320) } : {}),
+      });
+    } else {
+      blocks.push({
+        type: 'audio',
+        source: att.source,
+        ...(att.label ? { title: att.label.slice(0, 320) } : {}),
+      });
+    }
+  }
+
+  return blocks;
 }

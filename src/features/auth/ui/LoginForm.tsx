@@ -1,21 +1,27 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
-import { usePostAuthLogin } from '@/api';
-import type { postAuthLoginResponseSuccess } from '@/api';
+import { useLogin, type loginResponseSuccess } from '@/api';
 import { Button } from '@/components/ui/button';
 import { FieldError, TextField } from '@/components/ui/field';
 import { setAuthSession } from '@/lib/authSession';
+import { sanitizeRedirectPath } from '../model/redirect';
 
-export function LoginForm() {
+export function LoginForm({ redirectTo }: { redirectTo?: string } = {}) {
   const navigate = useNavigate();
+  const router = useRouter();
+  const safeRedirect = sanitizeRedirectPath(redirectTo);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
-  const { mutate: login, isPending } = usePostAuthLogin({
+  const { mutate: login, isPending } = useLogin({
     mutation: {
       onSuccess: (res) => {
-        setAuthSession((res as postAuthLoginResponseSuccess).data);
+        setAuthSession((res as loginResponseSuccess).data);
+        if (safeRedirect) {
+          router.history.replace(safeRedirect);
+          return;
+        }
         void navigate({ to: '/' });
       },
       onError: () => {
@@ -27,7 +33,7 @@ export function LoginForm() {
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    login({ data: { username, password } });
+    login({ data: { username: username.trim(), password } });
   }
 
   return (
@@ -53,14 +59,18 @@ export function LoginForm() {
             autoComplete="current-password"
             required
           />
-          {error && <FieldError>{error}</FieldError>}
+          {error ? <FieldError>{error}</FieldError> : null}
           <Button type="submit" disabled={isPending} className="mt-2">
             {isPending ? '登录中...' : '登录'}
           </Button>
         </form>
         <p className="mt-6 text-center text-sm text-text-muted">
-          没有账号？
-          <Link to="/register" className="text-accent hover:underline">
+          没有账号？{' '}
+          <Link
+            to="/register"
+            search={safeRedirect ? { redirect: safeRedirect } : undefined}
+            className="text-accent hover:underline"
+          >
             去注册
           </Link>
         </p>

@@ -1,90 +1,75 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/apiClient';
 import { CreateSpaceDialog } from './CreateSpaceDialog';
 
 const api = vi.hoisted(() => ({
-  getApiSpacesSpaceId: vi.fn(),
-  getApiSpacesSpaceIdRooms: vi.fn(),
-  getApiSpacesSpaceIdMasks: vi.fn(),
-  patchApiSpacesSpaceId: vi.fn(),
-  postApiSpaces: vi.fn(),
-  postApiSpacesSpaceIdRooms: vi.fn(),
-  postApiSpacesSpaceIdMasks: vi.fn(),
+  createSpace: vi.fn(),
+  useCapabilities: vi.fn(),
 }));
 const navigate = vi.hoisted(() => vi.fn());
 
-vi.mock('@/api', () => ({ ...api, getGetApiSpacesQueryKey: () => ['/api/spaces'] }));
+vi.mock('@/api', () => ({ ...api, getSpacesQueryKey: () => ['/api/v2/spaces'] }));
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 
 beforeEach(() => {
   vi.resetAllMocks();
-  api.postApiSpaces.mockResolvedValue({ status: 201, data: { spaceId: 'space-1' } });
-  api.getApiSpacesSpaceIdRooms.mockResolvedValue({ status: 200, data: { rooms: [] } });
-  api.getApiSpacesSpaceIdMasks.mockResolvedValue({ status: 200, data: { masks: [] } });
-  api.postApiSpacesSpaceIdRooms.mockResolvedValue({ status: 201, data: {} });
-  api.postApiSpacesSpaceIdMasks.mockResolvedValue({ status: 201, data: {} });
+  api.useCapabilities.mockReturnValue({
+    data: {
+      status: 200,
+      data: {
+        plugins: [{ pluginId: 'coc7', implementationVersion: '0.1.0' }],
+      },
+    },
+  });
+  api.createSpace.mockResolvedValue({
+    status: 200,
+    data: { spaceId: 'space-1', firstRoomId: 'room-1' },
+  });
 });
 
 afterEach(cleanup);
 
-function submitNewSpace() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const invalidate = vi.spyOn(client, 'invalidateQueries');
-  const onClose = vi.fn();
-  render(
-    <QueryClientProvider client={client}>
-      <CreateSpaceDialog onClose={onClose} />
-    </QueryClientProvider>,
-  );
-  fireEvent.change(screen.getByLabelText('名称'), { target: { value: '新空间' } });
-  fireEvent.click(screen.getByRole('button', { name: '创建并进入' }));
-  return { client, invalidate, onClose };
-}
+describe('CreateSpaceDialog v2 atomic creation', () => {
+  it('creates space atomically with selected rule plugin and navigates into it', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const onClose = vi.fn();
+    render(
+      <QueryClientProvider client={client}>
+        <CreateSpaceDialog onClose={onClose} />
+      </QueryClientProvider>,
+    );
 
-describe('space creation recovery', () => {
-  it('retries missing defaults in the same space after a partial failure', async () => {
-    api.getApiSpacesSpaceIdRooms
-      .mockResolvedValueOnce({ status: 200, data: { rooms: [] } })
-      .mockResolvedValue({ status: 200, data: { rooms: [{ type: 'session', roomId: 'room-1' }] } });
-    api.postApiSpacesSpaceIdMasks.mockRejectedValueOnce(new ApiError('面具服务暂不可用', 503));
-    const { invalidate } = submitNewSpace();
+    fireEvent.change(screen.getByLabelText('空间名称'), { target: { value: '新空间' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建并进入' }));
 
-    await screen.findByText('空间已创建，但初始化失败：面具服务暂不可用');
-    expect((screen.getByLabelText('名称') as HTMLInputElement).disabled).toBe(true);
-    expect(invalidate).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: '重试初始化' }));
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith({
         to: '/spaces/$spaceId',
         params: { spaceId: 'space-1' },
       }),
     );
-    expect(api.postApiSpaces).toHaveBeenCalledOnce();
-    expect(api.postApiSpacesSpaceIdRooms).toHaveBeenCalledOnce();
-    expect(api.postApiSpacesSpaceIdMasks).toHaveBeenCalledTimes(2);
+    expect(api.createSpace).toHaveBeenCalledWith({ name: '新空间', pluginId: 'coc7' });
+    expect(invalidate).toHaveBeenCalled();
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it('waits for all in-flight defaults before allowing a retry', async () => {
-    let finishRoom!: (value: unknown) => void;
-    api.postApiSpacesSpaceIdRooms.mockReturnValue(
-      new Promise((resolve) => {
-        finishRoom = resolve;
-      }),
+  it('displays server error when creation fails and preserves form for retry', async () => {
+    api.createSpace.mockRejectedValueOnce(new ApiError('rule_unavailable', 422));
+    const client = new QueryClient();
+    render(
+      <QueryClientProvider client={client}>
+        <CreateSpaceDialog onClose={vi.fn()} />
+      </QueryClientProvider>,
     );
-    api.postApiSpacesSpaceIdMasks.mockRejectedValueOnce(new ApiError('面具服务暂不可用', 503));
-    submitNewSpace();
 
-    await waitFor(() => expect(api.postApiSpacesSpaceIdMasks).toHaveBeenCalledOnce());
-    expect((screen.getByRole('button', { name: '处理中...' }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    await act(async () => {
-      finishRoom({ status: 201, data: {} });
-    });
-    await screen.findByRole('button', { name: '重试初始化' });
+    fireEvent.change(screen.getByLabelText('空间名称'), { target: { value: '异常空间' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建并进入' }));
+
+    await screen.findByText('rule_unavailable');
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -98,7 +83,7 @@ describe('space creation recovery', () => {
         <CreateSpaceDialog onClose={vi.fn()} />
       </QueryClientProvider>,
     );
-    const first = screen.getByLabelText('名称');
+    const first = screen.getByLabelText('空间名称');
     const last = screen.getByRole('button', { name: '创建并进入' });
 
     last.focus();

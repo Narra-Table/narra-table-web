@@ -10,13 +10,13 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 
 const space: SpaceListItem = {
-  createdAt: '2026-01-01T00:00:00Z',
-  lastActiveAt: '2026-01-02T00:00:00Z',
-  memberCount: 3,
+  firstRoomId: 'room-1',
+  frozen: false,
   name: '迷雾庄园',
   ownerId: 'user-1',
+  pluginId: 'coc7',
+  pluginVersion: '0.1.0',
   spaceId: 'space-1',
-  status: 'active',
 };
 
 beforeEach(() => vi.resetAllMocks());

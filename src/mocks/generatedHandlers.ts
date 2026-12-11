@@ -1,3 +1,3 @@
-import { getNarraTableAPIMock } from './index.msw';
+import { getNarraTableMock } from './index.msw';
 
-export const generatedHandlers = getNarraTableAPIMock();
+export const generatedHandlers = getNarraTableMock();

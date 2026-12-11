@@ -1,17 +1,17 @@
 import { useNavigate } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
-import { useGetApiMe, usePostAuthLogout, type getApiMeResponseSuccess } from '@/api';
-import { Avatar, AvatarImage } from '@/components/ui/avatar';
+import { useLogout, useMe, type meResponseSuccess } from '@/api';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { clearAuth } from '@/lib/authSession';
 import { queryClient } from '@/lib/queryClient';
 
 export function ProfileSettings() {
   const navigate = useNavigate();
-  const { data: user } = useGetApiMe({
-    query: { select: (res) => (res as getApiMeResponseSuccess).data },
+  const { data: user } = useMe({
+    query: { select: (res) => (res as meResponseSuccess).data },
   });
 
-  const { mutate: logout, isPending } = usePostAuthLogout({
+  const { mutate: logout, isPending } = useLogout({
     mutation: {
       onSettled: () => {
         clearAuth();
@@ -21,15 +21,23 @@ export function ProfileSettings() {
     },
   });
 
+  const displayName = user?.name || user?.username || '调查员';
+
   return (
     <section className="grid gap-8">
       <div className="flex items-center gap-4">
         <Avatar className="size-16 border border-border">
-          <AvatarImage src={user?.avatar || '/avatar.webp'} alt="用户头像" />
+          <AvatarImage src="/avatar.webp" alt="用户头像" />
+          <AvatarFallback className="text-lg font-semibold">
+            {displayName.slice(0, 1)}
+          </AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
-          <p className="text-base font-semibold">{user?.nickname}</p>
+          <p className="text-base font-semibold">{displayName}</p>
           <p className="mt-2 text-sm text-text-muted">@{user?.username}</p>
+          {user?.userId ? (
+            <p className="mt-1 truncate text-xs text-text-muted">ID: {user.userId}</p>
+          ) : null}
         </div>
         <button
           type="button"

@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 describe('space persistence', () => {
   it('restores the minimal window layout', () => {
     const runtime = createSpaceRuntime('space-a');
-    openKind(runtime.workspace, 'map');
+    openKind(runtime.workspace, 'rule');
     runtime.manager.actions.setScrollLeft(360);
     writeSpaceSnapshot('space-a', runtime.manager);
 
@@ -25,7 +25,7 @@ describe('space persistence', () => {
       'chat',
       'characters',
       'members',
-      'map',
+      'rule',
     ]);
     expect(restored.manager.getState().scrollLeft).toBe(360);
   });

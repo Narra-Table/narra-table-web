@@ -1,19 +1,11 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
-import { clearAdminSession } from './adminSession';
-import { clearAuth } from './authSession';
+import { clearAuth, getRefreshToken } from './authSession';
 import { HttpError } from './httpError';
 
 function handleUnauthorized(error: unknown) {
   if (!(error instanceof HttpError) || error.status !== 401) return;
 
-  if (error.authScope === 'admin') {
-    clearAdminSession();
-    queryClient.removeQueries({ predicate: (query) => query.queryKey[0] === 'admin' });
-    window.location.replace('/admin/login');
-    return;
-  }
-
-  if (error.authScope === 'user') {
+  if (error.authScope === 'user' && !getRefreshToken()) {
     clearAuth();
     queryClient.clear();
     window.location.replace('/login');

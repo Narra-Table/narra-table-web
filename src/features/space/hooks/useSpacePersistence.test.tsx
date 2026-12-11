@@ -30,7 +30,7 @@ describe('useSpacePersistence', () => {
 
     act(() => {
       store.actions.open({ appId: 'narratable', windowTypeId: 'chat', title: '聊天' });
-      store.actions.open({ appId: 'narratable', windowTypeId: 'clues', title: '线索' });
+      store.actions.open({ appId: 'narratable', windowTypeId: 'members', title: '房间与成员' });
       vi.advanceTimersByTime(119);
     });
     expect(setItem).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe('useSpacePersistence across tabs', () => {
     });
 
     const editing = createSpaceRuntime('shared-space');
-    openKind(editing.workspace, 'map');
+    openKind(editing.workspace, 'rule');
     writeSpaceSnapshot('shared-space', editing.manager);
     return { view, latestLayout: readSpaceSnapshot('shared-space') };
   }
@@ -103,7 +103,7 @@ describe('useSpacePersistence across tabs', () => {
     const saved = readSpaceSnapshot('shared-space');
 
     act(() => {
-      openKind(runtime.workspace, 'map');
+      openKind(runtime.workspace, 'rule');
     });
     view.unmount();
 

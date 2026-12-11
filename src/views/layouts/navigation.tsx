@@ -1,34 +1,30 @@
 import { Link } from '@tanstack/react-router';
-import { Book, Home, Image, MessageSquare, SlidersHorizontal, User } from 'lucide-react';
+import { Home, SlidersHorizontal, User } from 'lucide-react';
 import type { ComponentType } from 'react';
-import { Avatar, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 export type AppNavLink = {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
   label: string;
-  to: '/' | '/characters' | '/modules' | '/assets' | '/message' | '/settings';
+  to: '/' | '/characters' | '/settings';
 };
 
 export const navLinks: AppNavLink[] = [
-  { icon: Home, label: '主页', to: '/' },
-  { icon: Book, label: '我的模组', to: '/modules' },
+  { icon: Home, label: '空间大厅', to: '/' },
   { icon: User, label: '我的角色', to: '/characters' },
-  { icon: Image, label: '我的素材', to: '/assets' },
-  { icon: MessageSquare, label: '消息', to: '/message' },
   { icon: SlidersHorizontal, label: '设置', to: '/settings' },
 ];
 
-export const mobileLinks = navLinks.filter(({ to }) =>
-  ['/', '/characters', '/modules', '/assets', '/settings'].includes(to),
-);
+export const mobileLinks = navLinks;
 
 export function RailIdentity({
   compact,
   user,
 }: {
   compact: boolean;
-  user?: { nickname?: string; username?: string; avatar?: string };
+  user?: { name?: string; username?: string };
 }) {
+  const displayName = user?.name || user?.username || '调查员';
   return (
     <Link
       to="/settings"
@@ -43,17 +39,22 @@ export function RailIdentity({
     >
       <span className="grid size-11 place-items-center">
         <Avatar className="size-9 rounded-none border border-border">
-          <AvatarImage src={user?.avatar || '/avatar.webp'} alt="用户头像" />
+          <AvatarImage src="/avatar.webp" alt="用户头像" />
+          <AvatarFallback className="rounded-none text-xs font-semibold">
+            {displayName.slice(0, 1)}
+          </AvatarFallback>
         </Avatar>
       </span>
       <span
         className={[
           'overflow-hidden whitespace-nowrap text-left transition-opacity duration-150',
-          compact ? 'opacity-0 w-0' : 'opacity-100 delay-150 w-auto',
+          compact ? 'w-0 opacity-0' : 'w-auto opacity-100 delay-150',
         ].join(' ')}
       >
-        <span className="block truncate text-sm font-medium">{user?.nickname}</span>
-        <span className="block truncate text-xs text-text-muted">@{user?.username}</span>
+        <span className="block truncate text-sm font-medium">{displayName}</span>
+        {user?.username ? (
+          <span className="block truncate text-xs text-text-muted">@{user.username}</span>
+        ) : null}
       </span>
     </Link>
   );
@@ -82,7 +83,7 @@ export function RailLink({
       <span
         className={[
           'overflow-hidden whitespace-nowrap transition-opacity duration-150',
-          compact ? 'opacity-0 w-0' : 'opacity-100 delay-150 w-auto',
+          compact ? 'w-0 opacity-0' : 'w-auto opacity-100 delay-150',
         ].join(' ')}
       >
         {label}

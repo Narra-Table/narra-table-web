@@ -49,8 +49,8 @@ describe('SpaceTopbar', () => {
 
     fireEvent.click(add);
     expect(screen.getByRole('menu', { name: '新增窗口' })).toBeDefined();
-    fireEvent.click(screen.getByRole('menuitem', { name: '线索' }));
-    expect(onAddWindow).toHaveBeenCalledWith('clues');
+    fireEvent.click(screen.getByRole('menuitem', { name: '规则窗口' }));
+    expect(onAddWindow).toHaveBeenCalledWith('rule');
     expect(screen.queryByRole('menu', { name: '新增窗口' })).toBeNull();
   });
 
