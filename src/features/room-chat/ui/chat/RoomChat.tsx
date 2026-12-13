@@ -6,6 +6,7 @@ import {
   useMe,
   useRoomMembers,
 } from '@/api';
+import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
 import { ApiError, getApiErrorCode, unwrapApiResponse } from '@/lib/apiClient';
 import { useRoomRealtime } from '@/lib/realtimeClient';
 import { useMessageLocator } from '../../hooks/useMessageLocator';
@@ -372,7 +373,7 @@ export function RoomChat({
       ) : null}
 
       <div className="relative min-h-0 flex-1">
-        <div ref={scroll.scrollerRef} onScroll={scroll.onScroll} className="h-full overflow-y-auto">
+        <AutoHideScrollArea ref={scroll.scrollerRef} onScroll={scroll.onScroll} className="h-full">
           <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-5">
             {realtime.hasMoreHistory ? (
               <div className="text-center">
@@ -424,7 +425,7 @@ export function RoomChat({
               />
             ) : null}
           </div>
-        </div>
+        </AutoHideScrollArea>
 
         {scroll.newCount > 0 ? (
           <button

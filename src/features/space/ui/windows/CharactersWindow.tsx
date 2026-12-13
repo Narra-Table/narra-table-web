@@ -3,6 +3,7 @@ import { FileSpreadsheet, Plus, ShieldCheck, Trash2, UserCheck } from 'lucide-re
 import { useMemo, useState } from 'react';
 import { useCharacters, useImportCharacter, useRemoveRoomCharacter } from '@/api';
 import type { Room, RoomCharacter } from '@/api/model';
+import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
 import { useMediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { useRoomRealtime } from '@/lib/realtimeClient';
@@ -184,65 +185,67 @@ export function CharactersWindow({
         {notice ? <p className="text-xs text-danger">{notice}</p> : null}
       </div>
 
-      <ul className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
-        {visibleCharacters.length === 0 ? (
-          <li className="grid min-h-24 place-items-center text-xs text-text-muted">
-            {query.trim() ? '没有匹配的房间角色' : '房间内尚未导入角色副本'}
-          </li>
-        ) : (
-          visibleCharacters.map((char) => (
-            <li
-              key={char.roomCharacterId}
-              className="flex items-center gap-3 border border-border-subtle bg-surface p-3"
-            >
-              <CharacterAvatar char={char} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="truncate text-sm font-semibold text-text">
-                    {char.presentation.name}
-                  </span>
-                  <span className="border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-2xs text-text-muted">
-                    {char.ruleId} · rev {char.revision}
-                  </span>
-                  {char.canPresent ? (
-                    <span className="inline-flex items-center gap-0.5 bg-accent/15 px-1.5 py-0.5 text-2xs font-medium text-accent">
-                      <UserCheck className="icon-stroke size-3" />
-                      可扮演
+      <AutoHideScrollArea>
+        <ul className="flex flex-col gap-2 p-3">
+          {visibleCharacters.length === 0 ? (
+            <li className="grid min-h-24 place-items-center text-xs text-text-muted">
+              {query.trim() ? '没有匹配的房间角色' : '房间内尚未导入角色副本'}
+            </li>
+          ) : (
+            visibleCharacters.map((char) => (
+              <li
+                key={char.roomCharacterId}
+                className="flex items-center gap-3 border border-border-subtle bg-surface p-3"
+              >
+                <CharacterAvatar char={char} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-text">
+                      {char.presentation.name}
                     </span>
-                  ) : null}
-                  {char.canAct ? (
-                    <span className="inline-flex items-center gap-0.5 bg-success/15 px-1.5 py-0.5 text-2xs font-medium text-success">
-                      <ShieldCheck className="icon-stroke size-3" />
-                      可操控
+                    <span className="border border-border-subtle bg-surface-muted px-1.5 py-0.5 text-2xs text-text-muted">
+                      {char.ruleId} · rev {char.revision}
                     </span>
-                  ) : null}
+                    {char.canPresent ? (
+                      <span className="inline-flex items-center gap-0.5 bg-accent/15 px-1.5 py-0.5 text-2xs font-medium text-accent">
+                        <UserCheck className="icon-stroke size-3" />
+                        可扮演
+                      </span>
+                    ) : null}
+                    {char.canAct ? (
+                      <span className="inline-flex items-center gap-0.5 bg-success/15 px-1.5 py-0.5 text-2xs font-medium text-success">
+                        <ShieldCheck className="icon-stroke size-3" />
+                        可操控
+                      </span>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
 
-              <div className="flex shrink-0 items-center gap-1">
-                <button
-                  type="button"
-                  onClick={onOpenRuleWindow}
-                  className="cursor-pointer border border-border-subtle px-2 py-1 text-xs text-text hover:bg-surface-muted"
-                >
-                  人物卡
-                </button>
-                {char.canAct && !frozen ? (
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    aria-label={`移出角色 ${char.presentation.name}`}
-                    disabled={removeMutation.isPending}
-                    onClick={() => void handleRemove(char.roomCharacterId)}
-                    className="cursor-pointer p-1 text-text-muted hover:text-danger disabled:opacity-50"
+                    onClick={onOpenRuleWindow}
+                    className="cursor-pointer border border-border-subtle px-2 py-1 text-xs text-text hover:bg-surface-muted"
                   >
-                    <Trash2 className="icon-stroke size-4" />
+                    人物卡
                   </button>
-                ) : null}
-              </div>
-            </li>
-          ))
-        )}
-      </ul>
+                  {char.canAct && !frozen ? (
+                    <button
+                      type="button"
+                      aria-label={`移出角色 ${char.presentation.name}`}
+                      disabled={removeMutation.isPending}
+                      onClick={() => void handleRemove(char.roomCharacterId)}
+                      className="cursor-pointer p-1 text-text-muted hover:text-danger disabled:opacity-50"
+                    >
+                      <Trash2 className="icon-stroke size-4" />
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))
+          )}
+        </ul>
+      </AutoHideScrollArea>
     </div>
   );
 }

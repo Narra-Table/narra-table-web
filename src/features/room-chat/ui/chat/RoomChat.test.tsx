@@ -152,6 +152,14 @@ const sampleMessage: Message = {
 
 describe('RoomChat', () => {
   beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
     vi.clearAllMocks();
     roomDraftStore.clearAll();
     realtimeMocks.messages = [sampleMessage];
@@ -163,7 +171,10 @@ describe('RoomChat', () => {
     });
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllGlobals();
+  });
 
   it('does not sniff .rh regex to override audience — passes UI-selected audience directly', () => {
     render(<RoomChat roomId="room-1" joined />);
