@@ -5,9 +5,11 @@
  * OpenAPI spec version: 2.0.0-dev
  */
 import type { UpdateMessageBlocksItem } from './updateMessageBlocksItem.ts';
+import type { UpdateMessagePresentation } from './updateMessagePresentation.ts';
 
 export interface UpdateMessage {
   /** @nullable */
-  blocks: UpdateMessageBlocksItem[] | null;
+  blocks?: UpdateMessageBlocksItem[] | null;
   expectedRevision: string;
+  presentation?: UpdateMessagePresentation;
 }

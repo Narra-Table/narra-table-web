@@ -11,4 +11,5 @@ export interface Page {
   /** @nullable */
   items: Message[] | null;
   nextCursor: string;
+  orderRevision: string;
 }

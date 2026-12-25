@@ -30,6 +30,12 @@ export const MentionNode = Node.create({
         renderHTML: (attrs: { label?: string | null }) =>
           attrs.label ? { 'data-mention-label': attrs.label } : {},
       },
+      targetKind: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute('data-mention-kind'),
+        renderHTML: (attrs: { targetKind?: string | null }) =>
+          attrs.targetKind ? { 'data-mention-kind': attrs.targetKind } : {},
+      },
     };
   },
 
@@ -39,10 +45,14 @@ export const MentionNode = Node.create({
 
   renderHTML({ node, HTMLAttributes }) {
     const label = String(node.attrs.label || node.attrs.targetId || '提及');
+    const kind = typeof node.attrs.targetKind === 'string' ? node.attrs.targetKind : '';
+    const isOocPerson = kind === 'selfMask' || kind === 'account';
     return [
       'span',
       mergeAttributes(HTMLAttributes, {
-        class: 'mx-0.5 inline-block bg-surface px-1 font-medium text-accent',
+        class: isOocPerson
+          ? 'mx-0.5 inline-flex items-center rounded-full border border-info/35 bg-info/12 px-2 py-0.5 text-sm font-medium text-info'
+          : 'mx-0.5 inline-flex items-center rounded-control border border-accent/30 bg-accent/12 px-1.5 py-0.5 text-sm font-medium text-accent',
       }),
       `@${label}`,
     ];

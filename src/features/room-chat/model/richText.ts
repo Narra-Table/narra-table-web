@@ -2,7 +2,9 @@ import type {
   ComposerRun,
   InlineChild,
   InlineMark,
+  MentionMeta,
   MentionRun,
+  MentionTargetKind,
   RoomBlock,
   StagedAttachment,
   TextRun,
@@ -16,9 +18,23 @@ export interface ComposerMark {
 export interface ComposerNode {
   type?: string;
   text?: string;
-  attrs?: { targetId?: string; label?: string };
+  attrs?: { targetId?: string; label?: string; targetKind?: MentionTargetKind };
   marks?: ComposerMark[];
   content?: ComposerNode[];
+}
+
+const MENTION_TARGET_KINDS = new Set<MentionTargetKind>([
+  'selfMask',
+  'roleMask',
+  'account',
+  'roomCharacter',
+]);
+
+export function normalizeMentionTargetKind(value: unknown): MentionTargetKind | undefined {
+  if (typeof value !== 'string') return undefined;
+  return MENTION_TARGET_KINDS.has(value as MentionTargetKind)
+    ? (value as MentionTargetKind)
+    : undefined;
 }
 
 export const THEME_COLORS = ['accent', 'danger', 'warning', 'success', 'info'] as const;
@@ -82,6 +98,7 @@ function copyRun(node: ComposerRun): ComposerRun {
     return {
       type: 'mention',
       targetId: node.targetId,
+      ...(node.targetKind ? { targetKind: node.targetKind } : {}),
       ...(node.label ? { label: node.label } : {}),
     };
   }
@@ -181,8 +198,10 @@ function collectInline(node: ComposerNode, nodes: ComposerRun[]) {
   if (node.type === 'mention') {
     const targetId = typeof node.attrs?.targetId === 'string' ? node.attrs.targetId.trim() : '';
     const label = typeof node.attrs?.label === 'string' ? node.attrs.label.trim() : undefined;
+    const targetKind = normalizeMentionTargetKind(node.attrs?.targetKind);
     if (targetId) {
       const mention: MentionRun = { type: 'mention', targetId };
+      if (targetKind) mention.targetKind = targetKind;
       if (label) mention.label = label;
       nodes.push(mention);
     }
@@ -197,6 +216,7 @@ function collectInline(node: ComposerNode, nodes: ComposerRun[]) {
 
 export interface ComposerExport {
   plain: string;
+  rawPlain: string;
   nodes: ComposerRun[];
   command: boolean;
 }
@@ -208,12 +228,15 @@ export function exportComposerDoc(doc: ComposerNode): ComposerExport {
     if (index > 0) pushText(collected, '\n', {});
     collectInline(paragraph, collected);
   });
+  const rawPlain = collected
+    .map((node) => (node.type === 'text' ? node.text : `@${node.label ?? node.targetId}`))
+    .join('');
   const nodes = trimRuns(mergeRuns(collected));
   const plain = nodes
     .map((node) => (node.type === 'text' ? node.text : `@${node.label ?? node.targetId}`))
     .join('')
     .trim();
-  return { plain, nodes, command: plain.startsWith('.') };
+  return { plain, rawPlain, nodes, command: plain.startsWith('.') || plain.startsWith('。') };
 }
 
 function marksFor(node: TextRun): ComposerMark[] | undefined {
@@ -236,7 +259,11 @@ export function runsToDoc(nodes: readonly ComposerRun[]): ComposerNode {
     if (node.type === 'mention') {
       content.push({
         type: 'mention',
-        attrs: { targetId: node.targetId, label: node.label ?? node.targetId },
+        attrs: {
+          targetId: node.targetId,
+          label: node.label ?? node.targetId,
+          ...(node.targetKind ? { targetKind: node.targetKind } : {}),
+        },
       });
       continue;
     }
@@ -261,13 +288,17 @@ export function textNodesToDoc(nodes: readonly TextRun[]): ComposerNode {
 export function inlineToRun(
   child: InlineChild,
   mentionLabels?: ReadonlyMap<string, string>,
+  mentionMeta?: ReadonlyMap<string, MentionMeta>,
 ): ComposerRun | null {
   if (child.type === 'mention') {
     if (!child.targetId) return null;
+    const meta = mentionMeta?.get(child.targetId);
+    const targetKind = normalizeMentionTargetKind(child.targetKind) ?? meta?.kind;
     return {
       type: 'mention',
       targetId: child.targetId,
-      label: mentionLabels?.get(child.targetId) ?? child.targetId,
+      ...(targetKind ? { targetKind } : {}),
+      label: meta?.label ?? mentionLabels?.get(child.targetId) ?? child.targetId,
     };
   }
   if (!child.text) return null;
@@ -294,6 +325,7 @@ export function inlineToRun(
 export function extractDraftFromBlocks(
   blocks: readonly RoomBlock[] | null | undefined,
   mentionLabels?: ReadonlyMap<string, string>,
+  mentionMeta?: ReadonlyMap<string, MentionMeta>,
 ): { runs: ComposerRun[]; attachments: StagedAttachment[] } {
   const runs: ComposerRun[] = [];
   const attachments: StagedAttachment[] = [];
@@ -306,7 +338,7 @@ export function extractDraftFromBlocks(
       }
       seenParagraph = true;
       for (const child of block.children ?? []) {
-        const converted = inlineToRun(child, mentionLabels);
+        const converted = inlineToRun(child, mentionLabels, mentionMeta);
         if (converted) runs.push(converted);
       }
     } else if (block.type === 'image') {
@@ -335,7 +367,11 @@ export function extractDraftFromBlocks(
 export function serializeRunToInline(node: ComposerRun): InlineChild | null {
   if (node.type === 'mention') {
     if (!node.targetId) return null;
-    return { type: 'mention', targetId: node.targetId };
+    return {
+      type: 'mention',
+      targetId: node.targetId,
+      ...(node.targetKind ? { targetKind: node.targetKind } : {}),
+    };
   }
   if (!node.text) return null;
   const marks: InlineMark[] = [];

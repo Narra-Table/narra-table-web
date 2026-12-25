@@ -41,7 +41,7 @@ export function SpaceQuickActionsMenu({
         aria-label="更多"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className={`cursor-pointer rounded-thumb border border-border-subtle bg-surface/85 p-1.5 text-text-muted backdrop-blur-sm transition hover:text-text focus-visible:opacity-100 ${
+        className={`cursor-pointer rounded-control border border-border-subtle bg-surface/90 p-1.5 text-text-muted transition hover:bg-surface hover:text-text focus-visible:opacity-100 ${
           open ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
         }`}
       >
@@ -50,7 +50,7 @@ export function SpaceQuickActionsMenu({
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 top-9 z-30 w-36 rounded-overlay border border-border-subtle bg-surface p-1 shadow-xl"
+          className="absolute right-0 top-9 z-30 w-36 rounded-overlay border border-border bg-surface p-1 shadow-md"
         >
           <button
             type="button"

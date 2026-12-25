@@ -6,6 +6,7 @@
  */
 
 export interface InviteView {
+  defaultRole: string;
   expiresAt: number;
   inviteId: string;
   inviteToken: string;

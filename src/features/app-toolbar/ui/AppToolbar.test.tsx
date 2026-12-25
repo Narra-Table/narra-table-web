@@ -1,15 +1,35 @@
 /** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppToolbarProvider, useAppToolbar, useAppToolbarContext } from '../hooks/useAppToolbar';
 import { AppToolbarControls, AppToolbarSurface } from './AppToolbar';
+
+vi.mock('@tanstack/react-router', () => ({
+  useLocation: () => '/',
+  useNavigate: () => vi.fn(),
+}));
+
+function TestWrapper({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: { queries: { retry: false } },
+      }),
+  );
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
 
 afterEach(cleanup);
 
 describe('AppToolbarSurface', () => {
   it('renders route defaults and docked contextual content', () => {
-    const view = render(<AppToolbarSurface mode="home" />);
+    const view = render(
+      <TestWrapper>
+        <AppToolbarSurface mode="home" />
+      </TestWrapper>,
+    );
     const toolbar = screen.getByRole('contentinfo', { name: '页面工具栏' });
     expect(toolbar.className).toContain('fixed');
     expect(toolbar.classList.contains('hidden')).toBe(true);
@@ -18,13 +38,19 @@ describe('AppToolbarSurface', () => {
     expect(screen.getByRole('button', { name: '提醒' }).className).toContain('cursor-pointer');
     expect(screen.getByRole('button', { name: '快捷方式' }).className).toContain('cursor-pointer');
 
-    view.rerender(<AppToolbarSurface mode="chat" />);
+    view.rerender(
+      <TestWrapper>
+        <AppToolbarSurface mode="chat" />
+      </TestWrapper>,
+    );
     expect(screen.getByLabelText('聊天输入')).toBeDefined();
 
     view.rerender(
-      <AppToolbarSurface mode="chat" placement="docked">
-        <span>窗口工具</span>
-      </AppToolbarSurface>,
+      <TestWrapper>
+        <AppToolbarSurface mode="chat" placement="docked">
+          <span>窗口工具</span>
+        </AppToolbarSurface>
+      </TestWrapper>,
     );
     expect(toolbar.classList.contains('flex')).toBe(true);
     expect(toolbar.classList.contains('hidden')).toBe(false);

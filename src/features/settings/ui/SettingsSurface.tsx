@@ -34,7 +34,7 @@ export function SettingsSurface({
   return (
     <>
       <div className="scroll-subtle-native-hidden overflow-auto lg:hidden">
-        <div className="flex flex-col gap-10 px-6 py-8">
+        <div className="flex flex-col gap-10 px-6 pt-8 pb-24">
           {navItems.map(({ id, label }) => (
             <section key={id}>
               <h2 className="mb-6 text-2xl font-bold text-text">{label}</h2>
@@ -69,8 +69,8 @@ export function SettingsSurface({
                 onClick={() => onSectionChange(id)}
                 aria-current={section === id ? 'page' : undefined}
                 className={[
-                  'group grid h-10 w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)] items-center overflow-hidden rounded-card text-left text-base font-normal tracking-normal transition-colors duration-200 hover:bg-surface-muted hover:text-accent',
-                  section === id ? 'bg-surface-muted font-semibold text-accent' : 'text-text',
+                  'group grid h-10 w-full cursor-pointer grid-cols-[40px_minmax(0,1fr)] items-center overflow-hidden rounded-control text-left text-base font-normal tracking-normal transition-colors duration-200 hover:bg-surface-muted hover:text-accent',
+                  section === id ? 'bg-accent/15 font-semibold text-accent' : 'text-text',
                 ].join(' ')}
               >
                 <span className="grid size-10 place-items-center">
@@ -89,7 +89,7 @@ export function SettingsSurface({
             </h1>
           </header>
           <div className="scroll-subtle-native-hidden min-h-0 flex-1 overflow-auto">
-            <div className="mx-auto max-w-4xl px-20 py-8">
+            <div className="mx-auto max-w-4xl px-20 pt-6 pb-24">
               {section === 'appearance' && (
                 <AppearanceSettings
                   theme={theme}

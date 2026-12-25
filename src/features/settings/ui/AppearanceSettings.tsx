@@ -73,22 +73,22 @@ function LayoutOption({
       aria-pressed={active}
       onClick={onClick}
       className={[
-        'cursor-pointer rounded-control border p-3 text-left transition-colors',
+        'cursor-pointer rounded-card border p-3.5 text-left transition-colors',
         active
           ? 'border-accent bg-surface-muted'
-          : 'border-border-subtle hover:border-border hover:bg-surface-muted',
+          : 'border-border-subtle bg-surface hover:border-border hover:bg-surface-muted/60',
       ].join(' ')}
     >
       <div className="mb-3 flex h-14 items-start gap-2" aria-hidden="true">
-        <span className="h-14 w-8 border border-border bg-app-bg" />
+        <span className="h-14 w-8 rounded-xs border border-border bg-app-bg" />
         <span
           className={
             preview === 'mixed'
-              ? 'h-9 w-16 border border-border bg-app-bg'
-              : 'h-12 w-8 border border-border bg-app-bg'
+              ? 'h-9 w-16 rounded-xs border border-border bg-app-bg'
+              : 'h-12 w-8 rounded-xs border border-border bg-app-bg'
           }
         />
-        <span className="h-10 w-8 border border-border bg-app-bg" />
+        <span className="h-10 w-8 rounded-xs border border-border bg-app-bg" />
       </div>
       <span className="block text-sm font-semibold text-text">{label}</span>
     </button>
@@ -123,7 +123,7 @@ function ThemeOption({
         >
           <div className="relative h-14 overflow-hidden">
             <div className="absolute inset-0 bg-app-bg" data-theme={backgroundTheme} />
-            <div className="absolute bottom-2 inset-x-2.5  h-1.5 bg-accent" />
+            <div className="absolute bottom-2 inset-x-2.5 h-1.5 rounded-full bg-accent" />
           </div>
         </button>
       </TooltipTrigger>

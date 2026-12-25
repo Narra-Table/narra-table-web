@@ -30,6 +30,7 @@ export function useReadingScroll({
   loadingRef.current = loadingOlder;
   const [newCount, setNewCount] = useState(0);
   const [freshId, setFreshId] = useState<string | null>(null);
+  const [atBottom, setAtBottom] = useState(true);
 
   useLayoutEffect(() => {
     const element = scrollerRef.current;
@@ -61,6 +62,7 @@ export function useReadingScroll({
     ) {
       element.scrollTop = element.scrollHeight;
       setNewCount(0);
+      setAtBottom(true);
       if (appended) setFreshId(ids.at(-1) ?? null);
       return;
     }
@@ -78,6 +80,7 @@ export function useReadingScroll({
     if (!element || jumpingRef.current) return;
     const stuck = isStuckToBottom(element.scrollTop, element.scrollHeight, element.clientHeight);
     stuckRef.current = stuck;
+    setAtBottom(stuck);
     if (stuck) setNewCount(0);
     if (element.scrollTop < 48 && hasMore && !loadingRef.current) void loadOlderPreserving();
   }
@@ -85,6 +88,7 @@ export function useReadingScroll({
   function jumpToBottom() {
     const element = scrollerRef.current;
     stuckRef.current = true;
+    setAtBottom(true);
     setNewCount(0);
     if (element) element.scrollTop = element.scrollHeight;
   }
@@ -92,29 +96,30 @@ export function useReadingScroll({
   function stickNow() {
     forceStickRef.current = true;
     stuckRef.current = true;
+    setAtBottom(true);
     setNewCount(0);
   }
 
   function holdJump() {
     jumpingRef.current = true;
     stuckRef.current = false;
+    setAtBottom(false);
   }
 
   function releaseJump() {
     jumpingRef.current = false;
     const element = scrollerRef.current;
     if (!element) return;
-    stuckRef.current = isStuckToBottom(
-      element.scrollTop,
-      element.scrollHeight,
-      element.clientHeight,
-    );
+    const stuck = isStuckToBottom(element.scrollTop, element.scrollHeight, element.clientHeight);
+    stuckRef.current = stuck;
+    setAtBottom(stuck);
   }
 
   return {
     scrollerRef,
     newCount,
     freshId,
+    atBottom,
     onScroll,
     jumpToBottom,
     stickNow,

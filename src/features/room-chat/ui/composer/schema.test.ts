@@ -67,4 +67,44 @@ describe('composer keyboard behavior', () => {
 
     expect(submit).not.toHaveBeenCalled();
   });
+
+  it('renders distinct MentionNode styles and data-mention-kind for roleMask vs selfMask', () => {
+    const editor = new Editor({
+      element: document.createElement('div'),
+      extensions: createComposerExtensions(() => false),
+      content: {
+        type: 'doc',
+        content: [
+          {
+            type: 'paragraph',
+            content: [
+              {
+                type: 'mention',
+                attrs: { targetId: 'mask-role', label: '侦探周', targetKind: 'roleMask' },
+              },
+              { type: 'text', text: ' ' },
+              {
+                type: 'mention',
+                attrs: { targetId: 'mask-self', label: '苏晚', targetKind: 'selfMask' },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    editors.push(editor);
+
+    const roleEl = editor.view.dom.querySelector('[data-mention-id="mask-role"]');
+    const selfEl = editor.view.dom.querySelector('[data-mention-id="mask-self"]');
+
+    expect(roleEl?.getAttribute('data-mention-kind')).toBe('roleMask');
+    expect(roleEl?.className).toContain('text-accent');
+    expect(roleEl?.className).toContain('rounded-control');
+    expect(roleEl?.textContent).toBe('@侦探周');
+
+    expect(selfEl?.getAttribute('data-mention-kind')).toBe('selfMask');
+    expect(selfEl?.className).toContain('text-info');
+    expect(selfEl?.className).toContain('rounded-full');
+    expect(selfEl?.textContent).toBe('@苏晚');
+  });
 });

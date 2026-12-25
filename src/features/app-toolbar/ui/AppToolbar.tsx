@@ -1,7 +1,6 @@
 import { useLocation } from '@tanstack/react-router';
 import {
   ArrowLeft,
-  Bell,
   Bolt,
   MessageSquare,
   PanelsTopLeft,
@@ -23,6 +22,7 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { NotificationBell } from '@/features/notifications';
 import { useAppToolbarContext } from '../hooks/useAppToolbar';
 import {
   resolveAppToolbarMode,
@@ -140,9 +140,7 @@ function HomeTools() {
   return (
     <>
       <SearchField label="全局搜索" placeholder="搜索" value={query} onChange={setQuery} />
-      <ToolButton label="提醒">
-        <Bell className="icon-stroke size-5" aria-hidden="true" />
-      </ToolButton>
+      <NotificationBell variant="toolbar" />
       <ToolButton label="快捷方式">
         <Bolt className="icon-stroke size-5" aria-hidden="true" />
       </ToolButton>
@@ -321,7 +319,7 @@ export function AppToolbarControls({ definition }: { definition: AppToolbarDefin
         <div
           role="menu"
           aria-label={definition.menu.label}
-          className="absolute right-0 bottom-full mb-3 w-36 border border-border bg-surface p-1 shadow-lg"
+          className="absolute right-0 bottom-full mb-2 w-36 rounded-overlay border border-border bg-surface p-1 shadow-md"
         >
           {definition.menu.items.map((item) => (
             <button
@@ -329,7 +327,7 @@ export function AppToolbarControls({ definition }: { definition: AppToolbarDefin
               role="menuitem"
               key={item.id}
               className={[
-                'block w-full cursor-pointer px-3 py-2 text-left text-sm hover:bg-surface-muted',
+                'block w-full cursor-pointer rounded-control px-2.5 py-1.5 text-left text-sm hover:bg-surface-muted',
                 item.active ? 'text-accent' : 'text-text',
               ].join(' ')}
               onClick={() => {
@@ -402,7 +400,7 @@ export function AppToolbarSurface({
           'pointer-events-auto w-full bg-surface transition-all duration-300 ease-out starting:translate-y-full starting:opacity-0 motion-reduce:transition-none',
           placement === 'docked'
             ? 'h-13 max-w-none border-t border-border-subtle p-1'
-            : 'max-w-3xl border border-border-subtle p-1 shadow-lg',
+            : 'max-w-3xl rounded-overlay border border-border p-1 shadow-md',
         ].join(' ')}
       >
         <div className="mx-auto flex min-h-10 w-full max-w-3xl items-stretch divide-x divide-border-subtle">

@@ -6,10 +6,17 @@
  */
 import type { Message } from './message.ts';
 import type { RoomCharacter } from './roomCharacter.ts';
+import type { RoomState } from './roomState.ts';
+import type { RoomViewMember } from './roomViewMember.ts';
 
 export interface RoomView {
   /** @nullable */
   characters: RoomCharacter[] | null;
   /** @nullable */
+  members: RoomViewMember[] | null;
+  /** @nullable */
   messages: Message[] | null;
+  orderRevision: string;
+  /** @nullable */
+  roomStates: RoomState[] | null;
 }

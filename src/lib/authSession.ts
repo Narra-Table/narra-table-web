@@ -16,12 +16,30 @@ export type AuthSession = {
 };
 
 const clearListeners = new Set<() => void>();
+const changeListeners = new Set<() => void>();
 let authEpoch = 0;
+
+function notifyAuthChange(): void {
+  for (const listener of changeListeners) {
+    try {
+      listener();
+    } catch {
+      // Listener errors must never block auth state updates
+    }
+  }
+}
 
 export function onAuthCleared(listener: () => void): () => void {
   clearListeners.add(listener);
   return () => {
     clearListeners.delete(listener);
+  };
+}
+
+export function onAuthChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
   };
 }
 
@@ -31,6 +49,7 @@ export function getAccessToken(): string | null {
 
 export function setAccessToken(token: string): void {
   localStorage.setItem(ACCESS_TOKEN_KEY, token);
+  notifyAuthChange();
 }
 
 export function getRefreshToken(): string | null {
@@ -50,7 +69,7 @@ export function getStoredUser(): AuthUser | null {
       };
     }
   } catch {
-    // Ignore malformed local storage
+    // Ignore malformed storage
   }
   return null;
 }
@@ -68,6 +87,7 @@ export function setAuthSession(
   if (session.user && typeof session.user === 'object' && 'userId' in session.user) {
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(session.user));
   }
+  notifyAuthChange();
 }
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -129,4 +149,5 @@ export function clearAuth(): void {
       // Listener errors must never block logout cleanup
     }
   }
+  notifyAuthChange();
 }

@@ -166,7 +166,7 @@ export function releaseAssetObjectUrl(assetId: string, expectedObjectUrl?: strin
 async function fetchAssetBlob(assetId: string): Promise<Blob> {
   const response = await authorizedFetch(`/api/v2/media/${encodeURIComponent(assetId)}`);
   if (!response.ok) {
-    throw new ApiError('无法读取受权媒体资源', response.status);
+    throw new ApiError('无法读取授权媒体资源', response.status);
   }
   return response.blob();
 }

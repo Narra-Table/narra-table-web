@@ -15,6 +15,19 @@ vi.mock('@/features/resources', () => ({
 }));
 
 beforeEach(() => {
+  const storageValues = new Map<string, string>();
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => storageValues.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      storageValues.set(key, value);
+    },
+    removeItem: (key: string) => {
+      storageValues.delete(key);
+    },
+    clear: () => {
+      storageValues.clear();
+    },
+  });
   if (!Range.prototype.getClientRects) {
     Range.prototype.getClientRects = () =>
       ({
@@ -33,6 +46,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   roomDraftStore.clearAll();
+  vi.unstubAllGlobals();
 });
 
 function QuickToolbarHarness({
@@ -145,7 +159,7 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
 
     // 3. Insert different text in room-b and send -> only room-b text is sent to room-b (no image!)
     fireEvent.click(screen.getByRole('button', { name: '快捷检定指令' }));
-    fireEvent.click(screen.getByRole('button', { name: '公开暗骰 d100' }));
+    fireEvent.click(screen.getByRole('button', { name: '掷骰 d100' }));
     expect(sendBtnB.disabled).toBe(false);
     fireEvent.click(sendBtnB);
 
@@ -302,5 +316,156 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
       clearAuth();
     });
     expect((screen.getByLabelText('聊天输入') as HTMLInputElement).value).toBe('');
+  });
+
+  it('shows fixed quick dice entries without .rh and displays audience hint', () => {
+    render(
+      <Composer
+        roomId="room-dice"
+        currentUserName="调查员"
+        currentUserId="u-1"
+        presentableCharacters={[]}
+        roomMembers={[]}
+        mentionCandidates={[]}
+        canSend
+        frozen={false}
+        loading={false}
+        editing={null}
+        onCancelEdit={() => {}}
+        onSubmit={() => {}}
+        onSaveEdit={() => {}}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '快捷检定指令' }));
+    expect(screen.getByRole('button', { name: '掷骰 d100' })).toBeDefined();
+    expect(screen.queryByRole('button', { name: /公开暗骰/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /\.rh/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '检定 .rc' })).toBeDefined();
+    expect(screen.getByText('暗骰请切换上方受众帷幕为仅 KP 或指定成员')).toBeDefined();
+
+    // Selecting '.rc ' preserves the trailing space in rawPlain for stage-2 command autocomplete
+    fireEvent.click(screen.getByRole('button', { name: '检定 .rc' }));
+    expect(roomDraftStore.getDraft('room-dice').exported.plain).toBe('.rc');
+    expect(roomDraftStore.getDraft('room-dice').exported.rawPlain).toBe('.rc ');
+  });
+
+  it('supports multiple file input, clipboard image paste, drag-and-drop upload, and OOC bracket toggle', async () => {
+    uploadMediaFileMock
+      .mockResolvedValueOnce({ assetId: 'asset-1', mimeType: 'image/png', size: 10 })
+      .mockResolvedValueOnce({ assetId: 'asset-2', mimeType: 'audio/mpeg', size: 20 })
+      .mockResolvedValueOnce({ assetId: 'asset-3', mimeType: 'image/png', size: 30 })
+      .mockResolvedValueOnce({ assetId: 'asset-4', mimeType: 'image/webp', size: 40 });
+
+    const submitted: ComposerSubmitPayload[] = [];
+    const { container } = render(
+      <Composer
+        roomId="room-media"
+        currentUserName="调查员"
+        currentUserId="u-1"
+        presentableCharacters={[]}
+        roomMembers={[]}
+        mentionCandidates={[]}
+        canSend
+        frozen={false}
+        loading={false}
+        editing={null}
+        onCancelEdit={() => {}}
+        onSubmit={(payload) => submitted.push(payload)}
+        onSaveEdit={() => {}}
+      />,
+    );
+
+    // 1. Multiple file selection via input[multiple]
+    const mediaInput = container.querySelector(
+      'input[type="file"][accept*="audio"]',
+    ) as HTMLInputElement;
+    expect(mediaInput.multiple).toBe(true);
+
+    const imgFile = new File([new Uint8Array([1])], 'map.png', { type: 'image/png' });
+    const audioFile = new File([new Uint8Array([2])], 'bgm.mp3', { type: 'audio/mpeg' });
+    fireEvent.change(mediaInput, { target: { files: [imgFile, audioFile] } });
+
+    await screen.findByText('map.png');
+    await screen.findByText('bgm.mp3');
+
+    // 2. Clipboard paste image
+    const pastedFile = new File([new Uint8Array([3])], 'clip.png', { type: 'image/png' });
+    fireEvent.paste(container.firstElementChild as HTMLElement, {
+      clipboardData: {
+        items: [
+          {
+            kind: 'file',
+            type: 'image/png',
+            getAsFile: () => pastedFile,
+          },
+        ],
+        files: [pastedFile],
+      },
+    });
+    await screen.findByText('clip.png');
+
+    // 3. Drag-and-drop image
+    const droppedFile = new File([new Uint8Array([4])], 'drop.webp', { type: 'image/webp' });
+    const root = container.firstElementChild as HTMLElement;
+    fireEvent.dragEnter(root, { dataTransfer: { types: ['Files'] } });
+    expect(screen.getByText('松开鼠标即可上传图片或音频文件')).toBeDefined();
+    fireEvent.drop(root, { dataTransfer: { types: ['Files'], files: [droppedFile] } });
+    await screen.findByText('drop.webp');
+    expect(screen.queryByText('松开鼠标即可上传图片或音频文件')).toBeNull();
+
+    // 4. OOC bracket button inserts （） when empty and wraps/toggles cleanly
+    fireEvent.click(screen.getByRole('button', { name: '括号 OOC' }));
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(submitted).toHaveLength(1);
+    expect(submitted[0]?.draft.plain).toBe('（）');
+    expect(submitted[0]?.attachments).toHaveLength(4);
+  });
+
+  it('blocks non-file HTML image drops onto RichField so dragged avatars are never inserted', () => {
+    const { container } = render(
+      <Composer
+        roomId="room-drop-guard"
+        currentUserName="调查员"
+        currentUserId="u-1"
+        presentableCharacters={[]}
+        roomMembers={[]}
+        mentionCandidates={[]}
+        canSend
+        frozen={false}
+        loading={false}
+        editing={null}
+        onCancelEdit={() => {}}
+        onSubmit={() => {}}
+        onSaveEdit={() => {}}
+      />,
+    );
+
+    const editorEl = container.querySelector('.ProseMirror') as HTMLElement;
+    expect(editorEl).not.toBeNull();
+
+    const dropEvent = new Event('drop', { bubbles: true, cancelable: true });
+    Object.defineProperty(dropEvent, 'dataTransfer', {
+      value: {
+        types: ['text/html', 'text/uri-list'],
+        files: [],
+        getData: (type: string) =>
+          type === 'text/html'
+            ? '<img src="https://example.com/avatar.png" />'
+            : 'https://example.com/avatar.png',
+      },
+    });
+    editorEl.dispatchEvent(dropEvent);
+
+    expect(dropEvent.defaultPrevented).toBe(true);
+    expect(roomDraftStore.getDraft('room-drop-guard').exported.plain).toBe('');
+    expect(uploadMediaFileMock).not.toHaveBeenCalled();
+
+    // Internal message reorder drag must also NOT activate file-drop overlay
+    const root = container.firstElementChild as HTMLElement;
+    fireEvent.dragEnter(root, {
+      dataTransfer: { types: ['application/x-narratable-message-ids', 'Files'] },
+    });
+    expect(screen.queryByText('松开鼠标即可上传图片或音频文件')).toBeNull();
   });
 });

@@ -9,6 +9,8 @@ import type {
 } from '@/api/model';
 import type { PendingRoomOperation } from '@/lib/realtimeClient';
 
+export const MESSAGE_DRAG_MIME = 'application/x-narratable-message-ids';
+
 export type RoomMessage = Message;
 export type RoomBlock = MessageBlocksItem;
 export type MediaSourceValue = SenderSnapshotAvatarMedia;
@@ -27,9 +29,23 @@ export interface TextRun {
   ruby?: string;
 }
 
+export type MentionTargetKind = 'selfMask' | 'roleMask' | 'account' | 'roomCharacter';
+
+export interface MentionMeta {
+  id: string;
+  label: string;
+  kind: MentionTargetKind;
+  ownerUserId?: string;
+  activeCardName?: string;
+  avatarSource?: MediaSourceValue;
+}
+
+export type MentionLookup = ReadonlyMap<string, MentionMeta>;
+
 export interface MentionRun {
   type: 'mention';
   targetId: string;
+  targetKind?: MentionTargetKind;
   label?: string;
 }
 
@@ -64,7 +80,10 @@ export interface EditingDraft {
 export interface MentionCandidate {
   id: string;
   label: string;
+  targetKind: MentionTargetKind;
   subtitle?: string;
+  avatarSource?: MediaSourceValue;
+  isSelf?: boolean;
 }
 
 export interface MessageGroup {

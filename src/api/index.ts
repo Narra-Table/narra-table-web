@@ -24,37 +24,85 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  ArchiveSpace,
   Asset,
+  Avatar,
+  BindMaskCharacter,
+  BindRoomMaskCharacter,
   BridgeContext,
   Capabilities,
+  ChangePassword,
   Character,
   CharacterInput,
   ChatCommandSubmit,
+  ClueFolder,
+  CreateClueFolder,
+  CreateMask,
+  CreateRoom,
+  CreateSavedClue,
   CreateSpace,
+  CreateSpaceClue,
   DeleteMessage,
   ErrorResponse,
   ImportCharacter,
   InviteInput,
+  InviteSummary,
   InviteView,
   InvocationStatusView,
   Login,
+  MarkRoomRead,
+  Mask,
+  MaskAvatarInput,
   Member,
+  MessageSearchResult,
   MessageSubmit,
   MessagesParams,
-  Name,
+  NotificationList,
+  NotificationReadResult,
+  NotificationsParams,
   Ok,
   Page,
+  PersonaPreferenceInput,
   PluginWindowAssetParams,
+  Preference,
+  PublishSpaceClue,
+  PublishSpaceClueResult,
   QueryInput,
+  RecallMessage,
   Receipt,
   Refresh,
   Register,
+  ReorderMessages,
+  ReorderMessagesResult,
+  RestoreMessage,
   Room,
   RoomCharacter,
+  RoomMaskInput,
+  RoomMaskView,
+  RoomMemberInput,
+  RoomReadResult,
+  RoomState,
+  SavedClue,
+  SearchMessagesParams,
+  SetRoomMaskActiveCharacter,
   Space,
+  SpaceClue,
   Tokens,
+  ToolPlugin,
+  TransferSpace,
   UpdateCharacter,
+  UpdateClueFolder,
+  UpdateMask,
+  UpdateMaskAvatar,
+  UpdateMe,
   UpdateMessage,
+  UpdateRoom,
+  UpdateRoomCharacterPresentation,
+  UpdateRoomState,
+  UpdateSavedClue,
+  UpdateSpace,
+  UpdateSpaceClue,
+  UpdateSpaceMemberRole,
   User
 } from './model';
 
@@ -1634,6 +1682,1154 @@ export function useInvocation<TData = Awaited<ReturnType<typeof invocation>>, TE
 
 
 
+export type listMasksResponse200 = {
+  data: Mask[] | null
+  status: 200
+}
+
+export type listMasksResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listMasksResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listMasksResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listMasksResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listMasksResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listMasksResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listMasksResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listMasksResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listMasksResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listMasksResponseSuccess = (listMasksResponse200) & {
+  headers: Headers;
+};
+export type listMasksResponseError = (listMasksResponse400 | listMasksResponse401 | listMasksResponse403 | listMasksResponse404 | listMasksResponse409 | listMasksResponse413 | listMasksResponse422 | listMasksResponse429 | listMasksResponse500) & {
+  headers: Headers;
+};
+
+export type listMasksResponse = (listMasksResponseSuccess | listMasksResponseError)
+
+export const getListMasksUrl = () => {
+
+
+
+
+  return `/api/v2/masks`
+}
+
+export const listMasks = async ( options?: RequestInit): Promise<listMasksResponse> => {
+
+  return orvalFetch<listMasksResponse>(getListMasksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMasksQueryKey = () => {
+    return [
+    `/api/v2/masks`
+    ] as const;
+    }
+
+
+export const getListMasksQueryOptions = <TData = Awaited<ReturnType<typeof listMasks>>, TError = ErrorResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMasksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMasks>>> = ({ signal }) => listMasks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListMasksQueryResult = NonNullable<Awaited<ReturnType<typeof listMasks>>>
+export type ListMasksQueryError = ErrorResponse
+
+
+export function useListMasks<TData = Awaited<ReturnType<typeof listMasks>>, TError = ErrorResponse>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMasks>>,
+          TError,
+          Awaited<ReturnType<typeof listMasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMasks<TData = Awaited<ReturnType<typeof listMasks>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMasks>>,
+          TError,
+          Awaited<ReturnType<typeof listMasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListMasks<TData = Awaited<ReturnType<typeof listMasks>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListMasks<TData = Awaited<ReturnType<typeof listMasks>>, TError = ErrorResponse>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListMasksQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type createMaskResponse200 = {
+  data: Mask
+  status: 200
+}
+
+export type createMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type createMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type createMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type createMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type createMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type createMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type createMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type createMaskResponseSuccess = (createMaskResponse200) & {
+  headers: Headers;
+};
+export type createMaskResponseError = (createMaskResponse400 | createMaskResponse401 | createMaskResponse403 | createMaskResponse404 | createMaskResponse409 | createMaskResponse413 | createMaskResponse422 | createMaskResponse429 | createMaskResponse500) & {
+  headers: Headers;
+};
+
+export type createMaskResponse = (createMaskResponseSuccess | createMaskResponseError)
+
+export const getCreateMaskUrl = () => {
+
+
+
+
+  return `/api/v2/masks`
+}
+
+export const createMask = async (createMask: CreateMask, options?: RequestInit): Promise<createMaskResponse> => {
+
+  return orvalFetch<createMaskResponse>(getCreateMaskUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createMask)
+  }
+);}
+
+
+
+
+export const getCreateMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMask>>, TError,{data: CreateMask}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMask>>, TError,{data: CreateMask}, TContext> => {
+
+const mutationKey = ['createMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMask>>, {data: CreateMask}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMask(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMaskMutationResult = NonNullable<Awaited<ReturnType<typeof createMask>>>
+    export type CreateMaskMutationBody = CreateMask
+    export type CreateMaskMutationError = ErrorResponse
+
+    export const useCreateMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMask>>, TError,{data: CreateMask}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createMask>>,
+        TError,
+        {data: CreateMask},
+        TContext
+      > => {
+      return useMutation(getCreateMaskMutationOptions(options), queryClient);
+    }
+
+export type deleteMaskResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteMaskResponseSuccess = (deleteMaskResponse200) & {
+  headers: Headers;
+};
+export type deleteMaskResponseError = (deleteMaskResponse400 | deleteMaskResponse401 | deleteMaskResponse403 | deleteMaskResponse404 | deleteMaskResponse409 | deleteMaskResponse413 | deleteMaskResponse422 | deleteMaskResponse429 | deleteMaskResponse500) & {
+  headers: Headers;
+};
+
+export type deleteMaskResponse = (deleteMaskResponseSuccess | deleteMaskResponseError)
+
+export const getDeleteMaskUrl = (maskId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}`
+}
+
+export const deleteMask = async (maskId: string, options?: RequestInit): Promise<deleteMaskResponse> => {
+
+  return orvalFetch<deleteMaskResponse>(getDeleteMaskUrl(maskId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMask>>, TError,{maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMask>>, TError,{maskId: string}, TContext> => {
+
+const mutationKey = ['deleteMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMask>>, {maskId: string}> = (props) => {
+          const {maskId} = props ?? {};
+
+          return  deleteMask(maskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMaskMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMask>>>
+
+    export type DeleteMaskMutationError = ErrorResponse
+
+    export const useDeleteMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMask>>, TError,{maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMask>>,
+        TError,
+        {maskId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteMaskMutationOptions(options), queryClient);
+    }
+
+export type updateMaskResponse200 = {
+  data: Mask
+  status: 200
+}
+
+export type updateMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateMaskResponseSuccess = (updateMaskResponse200) & {
+  headers: Headers;
+};
+export type updateMaskResponseError = (updateMaskResponse400 | updateMaskResponse401 | updateMaskResponse403 | updateMaskResponse404 | updateMaskResponse409 | updateMaskResponse413 | updateMaskResponse422 | updateMaskResponse429 | updateMaskResponse500) & {
+  headers: Headers;
+};
+
+export type updateMaskResponse = (updateMaskResponseSuccess | updateMaskResponseError)
+
+export const getUpdateMaskUrl = (maskId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}`
+}
+
+export const updateMask = async (maskId: string,
+    updateMask: UpdateMask, options?: RequestInit): Promise<updateMaskResponse> => {
+
+  return orvalFetch<updateMaskResponse>(getUpdateMaskUrl(maskId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateMask)
+  }
+);}
+
+
+
+
+export const getUpdateMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMask>>, TError,{maskId: string;data: UpdateMask}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMask>>, TError,{maskId: string;data: UpdateMask}, TContext> => {
+
+const mutationKey = ['updateMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMask>>, {maskId: string;data: UpdateMask}> = (props) => {
+          const {maskId,data} = props ?? {};
+
+          return  updateMask(maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMaskMutationResult = NonNullable<Awaited<ReturnType<typeof updateMask>>>
+    export type UpdateMaskMutationBody = UpdateMask
+    export type UpdateMaskMutationError = ErrorResponse
+
+    export const useUpdateMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMask>>, TError,{maskId: string;data: UpdateMask}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMask>>,
+        TError,
+        {maskId: string;data: UpdateMask},
+        TContext
+      > => {
+      return useMutation(getUpdateMaskMutationOptions(options), queryClient);
+    }
+
+export type addMaskAvatarResponse200 = {
+  data: Avatar
+  status: 200
+}
+
+export type addMaskAvatarResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type addMaskAvatarResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type addMaskAvatarResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type addMaskAvatarResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type addMaskAvatarResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type addMaskAvatarResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type addMaskAvatarResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type addMaskAvatarResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type addMaskAvatarResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type addMaskAvatarResponseSuccess = (addMaskAvatarResponse200) & {
+  headers: Headers;
+};
+export type addMaskAvatarResponseError = (addMaskAvatarResponse400 | addMaskAvatarResponse401 | addMaskAvatarResponse403 | addMaskAvatarResponse404 | addMaskAvatarResponse409 | addMaskAvatarResponse413 | addMaskAvatarResponse422 | addMaskAvatarResponse429 | addMaskAvatarResponse500) & {
+  headers: Headers;
+};
+
+export type addMaskAvatarResponse = (addMaskAvatarResponseSuccess | addMaskAvatarResponseError)
+
+export const getAddMaskAvatarUrl = (maskId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}/avatars`
+}
+
+export const addMaskAvatar = async (maskId: string,
+    maskAvatarInput: MaskAvatarInput, options?: RequestInit): Promise<addMaskAvatarResponse> => {
+
+  return orvalFetch<addMaskAvatarResponse>(getAddMaskAvatarUrl(maskId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(maskAvatarInput)
+  }
+);}
+
+
+
+
+export const getAddMaskAvatarMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMaskAvatar>>, TError,{maskId: string;data: MaskAvatarInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addMaskAvatar>>, TError,{maskId: string;data: MaskAvatarInput}, TContext> => {
+
+const mutationKey = ['addMaskAvatar'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addMaskAvatar>>, {maskId: string;data: MaskAvatarInput}> = (props) => {
+          const {maskId,data} = props ?? {};
+
+          return  addMaskAvatar(maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddMaskAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof addMaskAvatar>>>
+    export type AddMaskAvatarMutationBody = MaskAvatarInput
+    export type AddMaskAvatarMutationError = ErrorResponse
+
+    export const useAddMaskAvatar = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addMaskAvatar>>, TError,{maskId: string;data: MaskAvatarInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addMaskAvatar>>,
+        TError,
+        {maskId: string;data: MaskAvatarInput},
+        TContext
+      > => {
+      return useMutation(getAddMaskAvatarMutationOptions(options), queryClient);
+    }
+
+export type deleteMaskAvatarResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteMaskAvatarResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteMaskAvatarResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteMaskAvatarResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteMaskAvatarResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteMaskAvatarResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteMaskAvatarResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteMaskAvatarResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteMaskAvatarResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteMaskAvatarResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteMaskAvatarResponseSuccess = (deleteMaskAvatarResponse200) & {
+  headers: Headers;
+};
+export type deleteMaskAvatarResponseError = (deleteMaskAvatarResponse400 | deleteMaskAvatarResponse401 | deleteMaskAvatarResponse403 | deleteMaskAvatarResponse404 | deleteMaskAvatarResponse409 | deleteMaskAvatarResponse413 | deleteMaskAvatarResponse422 | deleteMaskAvatarResponse429 | deleteMaskAvatarResponse500) & {
+  headers: Headers;
+};
+
+export type deleteMaskAvatarResponse = (deleteMaskAvatarResponseSuccess | deleteMaskAvatarResponseError)
+
+export const getDeleteMaskAvatarUrl = (maskId: string,
+    avatarId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}/avatars/${avatarId}`
+}
+
+export const deleteMaskAvatar = async (maskId: string,
+    avatarId: string, options?: RequestInit): Promise<deleteMaskAvatarResponse> => {
+
+  return orvalFetch<deleteMaskAvatarResponse>(getDeleteMaskAvatarUrl(maskId,avatarId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteMaskAvatarMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMaskAvatar>>, TError,{maskId: string;avatarId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteMaskAvatar>>, TError,{maskId: string;avatarId: string}, TContext> => {
+
+const mutationKey = ['deleteMaskAvatar'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteMaskAvatar>>, {maskId: string;avatarId: string}> = (props) => {
+          const {maskId,avatarId} = props ?? {};
+
+          return  deleteMaskAvatar(maskId,avatarId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteMaskAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof deleteMaskAvatar>>>
+
+    export type DeleteMaskAvatarMutationError = ErrorResponse
+
+    export const useDeleteMaskAvatar = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteMaskAvatar>>, TError,{maskId: string;avatarId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteMaskAvatar>>,
+        TError,
+        {maskId: string;avatarId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteMaskAvatarMutationOptions(options), queryClient);
+    }
+
+export type updateMaskAvatarResponse200 = {
+  data: Avatar
+  status: 200
+}
+
+export type updateMaskAvatarResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateMaskAvatarResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateMaskAvatarResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateMaskAvatarResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateMaskAvatarResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateMaskAvatarResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateMaskAvatarResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateMaskAvatarResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateMaskAvatarResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateMaskAvatarResponseSuccess = (updateMaskAvatarResponse200) & {
+  headers: Headers;
+};
+export type updateMaskAvatarResponseError = (updateMaskAvatarResponse400 | updateMaskAvatarResponse401 | updateMaskAvatarResponse403 | updateMaskAvatarResponse404 | updateMaskAvatarResponse409 | updateMaskAvatarResponse413 | updateMaskAvatarResponse422 | updateMaskAvatarResponse429 | updateMaskAvatarResponse500) & {
+  headers: Headers;
+};
+
+export type updateMaskAvatarResponse = (updateMaskAvatarResponseSuccess | updateMaskAvatarResponseError)
+
+export const getUpdateMaskAvatarUrl = (maskId: string,
+    avatarId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}/avatars/${avatarId}`
+}
+
+export const updateMaskAvatar = async (maskId: string,
+    avatarId: string,
+    updateMaskAvatar: UpdateMaskAvatar, options?: RequestInit): Promise<updateMaskAvatarResponse> => {
+
+  return orvalFetch<updateMaskAvatarResponse>(getUpdateMaskAvatarUrl(maskId,avatarId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateMaskAvatar)
+  }
+);}
+
+
+
+
+export const getUpdateMaskAvatarMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMaskAvatar>>, TError,{maskId: string;avatarId: string;data: UpdateMaskAvatar}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMaskAvatar>>, TError,{maskId: string;avatarId: string;data: UpdateMaskAvatar}, TContext> => {
+
+const mutationKey = ['updateMaskAvatar'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMaskAvatar>>, {maskId: string;avatarId: string;data: UpdateMaskAvatar}> = (props) => {
+          const {maskId,avatarId,data} = props ?? {};
+
+          return  updateMaskAvatar(maskId,avatarId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMaskAvatarMutationResult = NonNullable<Awaited<ReturnType<typeof updateMaskAvatar>>>
+    export type UpdateMaskAvatarMutationBody = UpdateMaskAvatar
+    export type UpdateMaskAvatarMutationError = ErrorResponse
+
+    export const useUpdateMaskAvatar = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMaskAvatar>>, TError,{maskId: string;avatarId: string;data: UpdateMaskAvatar}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMaskAvatar>>,
+        TError,
+        {maskId: string;avatarId: string;data: UpdateMaskAvatar},
+        TContext
+      > => {
+      return useMutation(getUpdateMaskAvatarMutationOptions(options), queryClient);
+    }
+
+export type bindMaskCharacterResponse200 = {
+  data: Mask
+  status: 200
+}
+
+export type bindMaskCharacterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type bindMaskCharacterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type bindMaskCharacterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type bindMaskCharacterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type bindMaskCharacterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type bindMaskCharacterResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type bindMaskCharacterResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type bindMaskCharacterResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type bindMaskCharacterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type bindMaskCharacterResponseSuccess = (bindMaskCharacterResponse200) & {
+  headers: Headers;
+};
+export type bindMaskCharacterResponseError = (bindMaskCharacterResponse400 | bindMaskCharacterResponse401 | bindMaskCharacterResponse403 | bindMaskCharacterResponse404 | bindMaskCharacterResponse409 | bindMaskCharacterResponse413 | bindMaskCharacterResponse422 | bindMaskCharacterResponse429 | bindMaskCharacterResponse500) & {
+  headers: Headers;
+};
+
+export type bindMaskCharacterResponse = (bindMaskCharacterResponseSuccess | bindMaskCharacterResponseError)
+
+export const getBindMaskCharacterUrl = (maskId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}/characters`
+}
+
+export const bindMaskCharacter = async (maskId: string,
+    bindMaskCharacter: BindMaskCharacter, options?: RequestInit): Promise<bindMaskCharacterResponse> => {
+
+  return orvalFetch<bindMaskCharacterResponse>(getBindMaskCharacterUrl(maskId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bindMaskCharacter)
+  }
+);}
+
+
+
+
+export const getBindMaskCharacterMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindMaskCharacter>>, TError,{maskId: string;data: BindMaskCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bindMaskCharacter>>, TError,{maskId: string;data: BindMaskCharacter}, TContext> => {
+
+const mutationKey = ['bindMaskCharacter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bindMaskCharacter>>, {maskId: string;data: BindMaskCharacter}> = (props) => {
+          const {maskId,data} = props ?? {};
+
+          return  bindMaskCharacter(maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BindMaskCharacterMutationResult = NonNullable<Awaited<ReturnType<typeof bindMaskCharacter>>>
+    export type BindMaskCharacterMutationBody = BindMaskCharacter
+    export type BindMaskCharacterMutationError = ErrorResponse
+
+    export const useBindMaskCharacter = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindMaskCharacter>>, TError,{maskId: string;data: BindMaskCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bindMaskCharacter>>,
+        TError,
+        {maskId: string;data: BindMaskCharacter},
+        TContext
+      > => {
+      return useMutation(getBindMaskCharacterMutationOptions(options), queryClient);
+    }
+
+export type unbindMaskCharacterResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type unbindMaskCharacterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type unbindMaskCharacterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type unbindMaskCharacterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type unbindMaskCharacterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type unbindMaskCharacterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type unbindMaskCharacterResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type unbindMaskCharacterResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type unbindMaskCharacterResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type unbindMaskCharacterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type unbindMaskCharacterResponseSuccess = (unbindMaskCharacterResponse200) & {
+  headers: Headers;
+};
+export type unbindMaskCharacterResponseError = (unbindMaskCharacterResponse400 | unbindMaskCharacterResponse401 | unbindMaskCharacterResponse403 | unbindMaskCharacterResponse404 | unbindMaskCharacterResponse409 | unbindMaskCharacterResponse413 | unbindMaskCharacterResponse422 | unbindMaskCharacterResponse429 | unbindMaskCharacterResponse500) & {
+  headers: Headers;
+};
+
+export type unbindMaskCharacterResponse = (unbindMaskCharacterResponseSuccess | unbindMaskCharacterResponseError)
+
+export const getUnbindMaskCharacterUrl = (maskId: string,
+    characterId: string,) => {
+
+
+
+
+  return `/api/v2/masks/${maskId}/characters/${characterId}`
+}
+
+export const unbindMaskCharacter = async (maskId: string,
+    characterId: string, options?: RequestInit): Promise<unbindMaskCharacterResponse> => {
+
+  return orvalFetch<unbindMaskCharacterResponse>(getUnbindMaskCharacterUrl(maskId,characterId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnbindMaskCharacterMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindMaskCharacter>>, TError,{maskId: string;characterId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unbindMaskCharacter>>, TError,{maskId: string;characterId: string}, TContext> => {
+
+const mutationKey = ['unbindMaskCharacter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unbindMaskCharacter>>, {maskId: string;characterId: string}> = (props) => {
+          const {maskId,characterId} = props ?? {};
+
+          return  unbindMaskCharacter(maskId,characterId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnbindMaskCharacterMutationResult = NonNullable<Awaited<ReturnType<typeof unbindMaskCharacter>>>
+
+    export type UnbindMaskCharacterMutationError = ErrorResponse
+
+    export const useUnbindMaskCharacter = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindMaskCharacter>>, TError,{maskId: string;characterId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unbindMaskCharacter>>,
+        TError,
+        {maskId: string;characterId: string},
+        TContext
+      > => {
+      return useMutation(getUnbindMaskCharacterMutationOptions(options), queryClient);
+    }
+
 export type meResponse200 = {
   data: User
   status: 200
@@ -1787,6 +2983,252 @@ export function useMe<TData = Awaited<ReturnType<typeof me>>, TError = ErrorResp
 
 
 
+
+export type updateMeResponse200 = {
+  data: User
+  status: 200
+}
+
+export type updateMeResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateMeResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateMeResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateMeResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateMeResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateMeResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateMeResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateMeResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateMeResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateMeResponseSuccess = (updateMeResponse200) & {
+  headers: Headers;
+};
+export type updateMeResponseError = (updateMeResponse400 | updateMeResponse401 | updateMeResponse403 | updateMeResponse404 | updateMeResponse409 | updateMeResponse413 | updateMeResponse422 | updateMeResponse429 | updateMeResponse500) & {
+  headers: Headers;
+};
+
+export type updateMeResponse = (updateMeResponseSuccess | updateMeResponseError)
+
+export const getUpdateMeUrl = () => {
+
+
+
+
+  return `/api/v2/me`
+}
+
+export const updateMe = async (updateMe: UpdateMe, options?: RequestInit): Promise<updateMeResponse> => {
+
+  return orvalFetch<updateMeResponse>(getUpdateMeUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateMe)
+  }
+);}
+
+
+
+
+export const getUpdateMeMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,{data: UpdateMe}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,{data: UpdateMe}, TContext> => {
+
+const mutationKey = ['updateMe'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMe>>, {data: UpdateMe}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateMe(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMeMutationResult = NonNullable<Awaited<ReturnType<typeof updateMe>>>
+    export type UpdateMeMutationBody = UpdateMe
+    export type UpdateMeMutationError = ErrorResponse
+
+    export const useUpdateMe = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMe>>, TError,{data: UpdateMe}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateMe>>,
+        TError,
+        {data: UpdateMe},
+        TContext
+      > => {
+      return useMutation(getUpdateMeMutationOptions(options), queryClient);
+    }
+
+export type changePasswordResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type changePasswordResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type changePasswordResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type changePasswordResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type changePasswordResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type changePasswordResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type changePasswordResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type changePasswordResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type changePasswordResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type changePasswordResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type changePasswordResponseSuccess = (changePasswordResponse200) & {
+  headers: Headers;
+};
+export type changePasswordResponseError = (changePasswordResponse400 | changePasswordResponse401 | changePasswordResponse403 | changePasswordResponse404 | changePasswordResponse409 | changePasswordResponse413 | changePasswordResponse422 | changePasswordResponse429 | changePasswordResponse500) & {
+  headers: Headers;
+};
+
+export type changePasswordResponse = (changePasswordResponseSuccess | changePasswordResponseError)
+
+export const getChangePasswordUrl = () => {
+
+
+
+
+  return `/api/v2/me/password`
+}
+
+export const changePassword = async (changePassword: ChangePassword, options?: RequestInit): Promise<changePasswordResponse> => {
+
+  return orvalFetch<changePasswordResponse>(getChangePasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(changePassword)
+  }
+);}
+
+
+
+
+export const getChangePasswordMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,{data: ChangePassword}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,{data: ChangePassword}, TContext> => {
+
+const mutationKey = ['changePassword'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof changePassword>>, {data: ChangePassword}> = (props) => {
+          const {data} = props ?? {};
+
+          return  changePassword(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ChangePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>
+    export type ChangePasswordMutationBody = ChangePassword
+    export type ChangePasswordMutationError = ErrorResponse
+
+    export const useChangePassword = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof changePassword>>, TError,{data: ChangePassword}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof changePassword>>,
+        TError,
+        {data: ChangePassword},
+        TContext
+      > => {
+      return useMutation(getChangePasswordMutationOptions(options), queryClient);
+    }
 
 export type uploadMediaResponse200 = {
   data: Asset
@@ -2461,6 +3903,661 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getEditMessageMutationOptions(options), queryClient);
     }
 
+export type recallMessageResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type recallMessageResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type recallMessageResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type recallMessageResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type recallMessageResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type recallMessageResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type recallMessageResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type recallMessageResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type recallMessageResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type recallMessageResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type recallMessageResponseSuccess = (recallMessageResponse200) & {
+  headers: Headers;
+};
+export type recallMessageResponseError = (recallMessageResponse400 | recallMessageResponse401 | recallMessageResponse403 | recallMessageResponse404 | recallMessageResponse409 | recallMessageResponse413 | recallMessageResponse422 | recallMessageResponse429 | recallMessageResponse500) & {
+  headers: Headers;
+};
+
+export type recallMessageResponse = (recallMessageResponseSuccess | recallMessageResponseError)
+
+export const getRecallMessageUrl = (messageId: string,) => {
+
+
+
+
+  return `/api/v2/messages/${messageId}/recall`
+}
+
+export const recallMessage = async (messageId: string,
+    recallMessage: RecallMessage, options?: RequestInit): Promise<recallMessageResponse> => {
+
+  return orvalFetch<recallMessageResponse>(getRecallMessageUrl(messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(recallMessage)
+  }
+);}
+
+
+
+
+export const getRecallMessageMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recallMessage>>, TError,{messageId: string;data: RecallMessage}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recallMessage>>, TError,{messageId: string;data: RecallMessage}, TContext> => {
+
+const mutationKey = ['recallMessage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recallMessage>>, {messageId: string;data: RecallMessage}> = (props) => {
+          const {messageId,data} = props ?? {};
+
+          return  recallMessage(messageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecallMessageMutationResult = NonNullable<Awaited<ReturnType<typeof recallMessage>>>
+    export type RecallMessageMutationBody = RecallMessage
+    export type RecallMessageMutationError = ErrorResponse
+
+    export const useRecallMessage = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recallMessage>>, TError,{messageId: string;data: RecallMessage}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recallMessage>>,
+        TError,
+        {messageId: string;data: RecallMessage},
+        TContext
+      > => {
+      return useMutation(getRecallMessageMutationOptions(options), queryClient);
+    }
+
+export type restoreMessageResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type restoreMessageResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type restoreMessageResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type restoreMessageResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type restoreMessageResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type restoreMessageResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type restoreMessageResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type restoreMessageResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type restoreMessageResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type restoreMessageResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type restoreMessageResponseSuccess = (restoreMessageResponse200) & {
+  headers: Headers;
+};
+export type restoreMessageResponseError = (restoreMessageResponse400 | restoreMessageResponse401 | restoreMessageResponse403 | restoreMessageResponse404 | restoreMessageResponse409 | restoreMessageResponse413 | restoreMessageResponse422 | restoreMessageResponse429 | restoreMessageResponse500) & {
+  headers: Headers;
+};
+
+export type restoreMessageResponse = (restoreMessageResponseSuccess | restoreMessageResponseError)
+
+export const getRestoreMessageUrl = (messageId: string,) => {
+
+
+
+
+  return `/api/v2/messages/${messageId}/restore`
+}
+
+export const restoreMessage = async (messageId: string,
+    restoreMessage: RestoreMessage, options?: RequestInit): Promise<restoreMessageResponse> => {
+
+  return orvalFetch<restoreMessageResponse>(getRestoreMessageUrl(messageId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(restoreMessage)
+  }
+);}
+
+
+
+
+export const getRestoreMessageMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreMessage>>, TError,{messageId: string;data: RestoreMessage}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restoreMessage>>, TError,{messageId: string;data: RestoreMessage}, TContext> => {
+
+const mutationKey = ['restoreMessage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restoreMessage>>, {messageId: string;data: RestoreMessage}> = (props) => {
+          const {messageId,data} = props ?? {};
+
+          return  restoreMessage(messageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RestoreMessageMutationResult = NonNullable<Awaited<ReturnType<typeof restoreMessage>>>
+    export type RestoreMessageMutationBody = RestoreMessage
+    export type RestoreMessageMutationError = ErrorResponse
+
+    export const useRestoreMessage = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restoreMessage>>, TError,{messageId: string;data: RestoreMessage}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof restoreMessage>>,
+        TError,
+        {messageId: string;data: RestoreMessage},
+        TContext
+      > => {
+      return useMutation(getRestoreMessageMutationOptions(options), queryClient);
+    }
+
+export type notificationsResponse200 = {
+  data: NotificationList
+  status: 200
+}
+
+export type notificationsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type notificationsResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type notificationsResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type notificationsResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type notificationsResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type notificationsResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type notificationsResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type notificationsResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type notificationsResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type notificationsResponseSuccess = (notificationsResponse200) & {
+  headers: Headers;
+};
+export type notificationsResponseError = (notificationsResponse400 | notificationsResponse401 | notificationsResponse403 | notificationsResponse404 | notificationsResponse409 | notificationsResponse413 | notificationsResponse422 | notificationsResponse429 | notificationsResponse500) & {
+  headers: Headers;
+};
+
+export type notificationsResponse = (notificationsResponseSuccess | notificationsResponseError)
+
+export const getNotificationsUrl = (params?: NotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/notifications?${stringifiedParams}` : `/api/v2/notifications`
+}
+
+export const notifications = async (params?: NotificationsParams, options?: RequestInit): Promise<notificationsResponse> => {
+
+  return orvalFetch<notificationsResponse>(getNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNotificationsQueryKey = (params?: NotificationsParams,) => {
+    return [
+    `/api/v2/notifications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getNotificationsQueryOptions = <TData = Awaited<ReturnType<typeof notifications>>, TError = ErrorResponse>(params?: NotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNotificationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof notifications>>> = ({ signal }) => notifications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NotificationsQueryResult = NonNullable<Awaited<ReturnType<typeof notifications>>>
+export type NotificationsQueryError = ErrorResponse
+
+
+export function useNotifications<TData = Awaited<ReturnType<typeof notifications>>, TError = ErrorResponse>(
+ params: undefined |  NotificationsParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notifications>>,
+          TError,
+          Awaited<ReturnType<typeof notifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotifications<TData = Awaited<ReturnType<typeof notifications>>, TError = ErrorResponse>(
+ params?: NotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof notifications>>,
+          TError,
+          Awaited<ReturnType<typeof notifications>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useNotifications<TData = Awaited<ReturnType<typeof notifications>>, TError = ErrorResponse>(
+ params?: NotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useNotifications<TData = Awaited<ReturnType<typeof notifications>>, TError = ErrorResponse>(
+ params?: NotificationsParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof notifications>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNotificationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type markAllNotificationsReadResponse200 = {
+  data: NotificationReadResult
+  status: 200
+}
+
+export type markAllNotificationsReadResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type markAllNotificationsReadResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type markAllNotificationsReadResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type markAllNotificationsReadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type markAllNotificationsReadResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type markAllNotificationsReadResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type markAllNotificationsReadResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type markAllNotificationsReadResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type markAllNotificationsReadResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type markAllNotificationsReadResponseSuccess = (markAllNotificationsReadResponse200) & {
+  headers: Headers;
+};
+export type markAllNotificationsReadResponseError = (markAllNotificationsReadResponse400 | markAllNotificationsReadResponse401 | markAllNotificationsReadResponse403 | markAllNotificationsReadResponse404 | markAllNotificationsReadResponse409 | markAllNotificationsReadResponse413 | markAllNotificationsReadResponse422 | markAllNotificationsReadResponse429 | markAllNotificationsReadResponse500) & {
+  headers: Headers;
+};
+
+export type markAllNotificationsReadResponse = (markAllNotificationsReadResponseSuccess | markAllNotificationsReadResponseError)
+
+export const getMarkAllNotificationsReadUrl = () => {
+
+
+
+
+  return `/api/v2/notifications/read-all`
+}
+
+export const markAllNotificationsRead = async ( options?: RequestInit): Promise<markAllNotificationsReadResponse> => {
+
+  return orvalFetch<markAllNotificationsReadResponse>(getMarkAllNotificationsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMarkAllNotificationsReadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext> => {
+
+const mutationKey = ['markAllNotificationsRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markAllNotificationsRead>>, void> = () => {
+
+
+          return  markAllNotificationsRead(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkAllNotificationsReadMutationResult = NonNullable<Awaited<ReturnType<typeof markAllNotificationsRead>>>
+
+    export type MarkAllNotificationsReadMutationError = ErrorResponse
+
+    export const useMarkAllNotificationsRead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markAllNotificationsRead>>, TError,void, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markAllNotificationsRead>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getMarkAllNotificationsReadMutationOptions(options), queryClient);
+    }
+
+export type markNotificationReadResponse200 = {
+  data: NotificationReadResult
+  status: 200
+}
+
+export type markNotificationReadResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type markNotificationReadResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type markNotificationReadResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type markNotificationReadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type markNotificationReadResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type markNotificationReadResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type markNotificationReadResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type markNotificationReadResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type markNotificationReadResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type markNotificationReadResponseSuccess = (markNotificationReadResponse200) & {
+  headers: Headers;
+};
+export type markNotificationReadResponseError = (markNotificationReadResponse400 | markNotificationReadResponse401 | markNotificationReadResponse403 | markNotificationReadResponse404 | markNotificationReadResponse409 | markNotificationReadResponse413 | markNotificationReadResponse422 | markNotificationReadResponse429 | markNotificationReadResponse500) & {
+  headers: Headers;
+};
+
+export type markNotificationReadResponse = (markNotificationReadResponseSuccess | markNotificationReadResponseError)
+
+export const getMarkNotificationReadUrl = (notificationId: string,) => {
+
+
+
+
+  return `/api/v2/notifications/${notificationId}/read`
+}
+
+export const markNotificationRead = async (notificationId: string, options?: RequestInit): Promise<markNotificationReadResponse> => {
+
+  return orvalFetch<markNotificationReadResponse>(getMarkNotificationReadUrl(notificationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMarkNotificationReadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{notificationId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{notificationId: string}, TContext> => {
+
+const mutationKey = ['markNotificationRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markNotificationRead>>, {notificationId: string}> = (props) => {
+          const {notificationId} = props ?? {};
+
+          return  markNotificationRead(notificationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkNotificationReadMutationResult = NonNullable<Awaited<ReturnType<typeof markNotificationRead>>>
+
+    export type MarkNotificationReadMutationError = ErrorResponse
+
+    export const useMarkNotificationRead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markNotificationRead>>, TError,{notificationId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markNotificationRead>>,
+        TError,
+        {notificationId: string},
+        TContext
+      > => {
+      return useMutation(getMarkNotificationReadMutationOptions(options), queryClient);
+    }
+
 export type pluginWindowAssetResponse200TextCssCharsetUtf8 = {
   data: string
   status: 200
@@ -2640,6 +4737,253 @@ export function usePluginWindowAsset<TData = Awaited<ReturnType<typeof pluginWin
 
 
 
+
+export type deleteRoomResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteRoomResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteRoomResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteRoomResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteRoomResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteRoomResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteRoomResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteRoomResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteRoomResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteRoomResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteRoomResponseSuccess = (deleteRoomResponse200) & {
+  headers: Headers;
+};
+export type deleteRoomResponseError = (deleteRoomResponse400 | deleteRoomResponse401 | deleteRoomResponse403 | deleteRoomResponse404 | deleteRoomResponse409 | deleteRoomResponse413 | deleteRoomResponse422 | deleteRoomResponse429 | deleteRoomResponse500) & {
+  headers: Headers;
+};
+
+export type deleteRoomResponse = (deleteRoomResponseSuccess | deleteRoomResponseError)
+
+export const getDeleteRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}`
+}
+
+export const deleteRoom = async (roomId: string, options?: RequestInit): Promise<deleteRoomResponse> => {
+
+  return orvalFetch<deleteRoomResponse>(getDeleteRoomUrl(roomId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteRoomMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteRoom>>, TError,{roomId: string}, TContext> => {
+
+const mutationKey = ['deleteRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRoom>>, {roomId: string}> = (props) => {
+          const {roomId} = props ?? {};
+
+          return  deleteRoom(roomId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteRoomMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRoom>>>
+
+    export type DeleteRoomMutationError = ErrorResponse
+
+    export const useDeleteRoom = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRoom>>, TError,{roomId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteRoom>>,
+        TError,
+        {roomId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteRoomMutationOptions(options), queryClient);
+    }
+
+export type updateRoomResponse200 = {
+  data: Room
+  status: 200
+}
+
+export type updateRoomResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateRoomResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateRoomResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateRoomResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateRoomResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateRoomResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateRoomResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateRoomResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateRoomResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateRoomResponseSuccess = (updateRoomResponse200) & {
+  headers: Headers;
+};
+export type updateRoomResponseError = (updateRoomResponse400 | updateRoomResponse401 | updateRoomResponse403 | updateRoomResponse404 | updateRoomResponse409 | updateRoomResponse413 | updateRoomResponse422 | updateRoomResponse429 | updateRoomResponse500) & {
+  headers: Headers;
+};
+
+export type updateRoomResponse = (updateRoomResponseSuccess | updateRoomResponseError)
+
+export const getUpdateRoomUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}`
+}
+
+export const updateRoom = async (roomId: string,
+    updateRoom: UpdateRoom, options?: RequestInit): Promise<updateRoomResponse> => {
+
+  return orvalFetch<updateRoomResponse>(getUpdateRoomUrl(roomId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateRoom)
+  }
+);}
+
+
+
+
+export const getUpdateRoomMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoom>>, TError,{roomId: string;data: UpdateRoom}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRoom>>, TError,{roomId: string;data: UpdateRoom}, TContext> => {
+
+const mutationKey = ['updateRoom'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRoom>>, {roomId: string;data: UpdateRoom}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  updateRoom(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRoomMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoom>>>
+    export type UpdateRoomMutationBody = UpdateRoom
+    export type UpdateRoomMutationError = ErrorResponse
+
+    export const useUpdateRoom = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoom>>, TError,{roomId: string;data: UpdateRoom}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRoom>>,
+        TError,
+        {roomId: string;data: UpdateRoom},
+        TContext
+      > => {
+      return useMutation(getUpdateRoomMutationOptions(options), queryClient);
+    }
 
 export type roomCharactersResponse200 = {
   data: RoomCharacter[] | null
@@ -3044,6 +5388,132 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getRemoveRoomCharacterMutationOptions(options), queryClient);
     }
 
+export type updateRoomCharacterPresentationResponse200 = {
+  data: RoomCharacter
+  status: 200
+}
+
+export type updateRoomCharacterPresentationResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateRoomCharacterPresentationResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateRoomCharacterPresentationResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateRoomCharacterPresentationResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateRoomCharacterPresentationResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateRoomCharacterPresentationResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateRoomCharacterPresentationResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateRoomCharacterPresentationResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateRoomCharacterPresentationResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateRoomCharacterPresentationResponseSuccess = (updateRoomCharacterPresentationResponse200) & {
+  headers: Headers;
+};
+export type updateRoomCharacterPresentationResponseError = (updateRoomCharacterPresentationResponse400 | updateRoomCharacterPresentationResponse401 | updateRoomCharacterPresentationResponse403 | updateRoomCharacterPresentationResponse404 | updateRoomCharacterPresentationResponse409 | updateRoomCharacterPresentationResponse413 | updateRoomCharacterPresentationResponse422 | updateRoomCharacterPresentationResponse429 | updateRoomCharacterPresentationResponse500) & {
+  headers: Headers;
+};
+
+export type updateRoomCharacterPresentationResponse = (updateRoomCharacterPresentationResponseSuccess | updateRoomCharacterPresentationResponseError)
+
+export const getUpdateRoomCharacterPresentationUrl = (roomId: string,
+    roomCharacterId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/characters/${roomCharacterId}`
+}
+
+export const updateRoomCharacterPresentation = async (roomId: string,
+    roomCharacterId: string,
+    updateRoomCharacterPresentation: UpdateRoomCharacterPresentation, options?: RequestInit): Promise<updateRoomCharacterPresentationResponse> => {
+
+  return orvalFetch<updateRoomCharacterPresentationResponse>(getUpdateRoomCharacterPresentationUrl(roomId,roomCharacterId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateRoomCharacterPresentation)
+  }
+);}
+
+
+
+
+export const getUpdateRoomCharacterPresentationMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoomCharacterPresentation>>, TError,{roomId: string;roomCharacterId: string;data: UpdateRoomCharacterPresentation}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRoomCharacterPresentation>>, TError,{roomId: string;roomCharacterId: string;data: UpdateRoomCharacterPresentation}, TContext> => {
+
+const mutationKey = ['updateRoomCharacterPresentation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRoomCharacterPresentation>>, {roomId: string;roomCharacterId: string;data: UpdateRoomCharacterPresentation}> = (props) => {
+          const {roomId,roomCharacterId,data} = props ?? {};
+
+          return  updateRoomCharacterPresentation(roomId,roomCharacterId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRoomCharacterPresentationMutationResult = NonNullable<Awaited<ReturnType<typeof updateRoomCharacterPresentation>>>
+    export type UpdateRoomCharacterPresentationMutationBody = UpdateRoomCharacterPresentation
+    export type UpdateRoomCharacterPresentationMutationError = ErrorResponse
+
+    export const useUpdateRoomCharacterPresentation = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRoomCharacterPresentation>>, TError,{roomId: string;roomCharacterId: string;data: UpdateRoomCharacterPresentation}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateRoomCharacterPresentation>>,
+        TError,
+        {roomId: string;roomCharacterId: string;data: UpdateRoomCharacterPresentation},
+        TContext
+      > => {
+      return useMutation(getUpdateRoomCharacterPresentationMutationOptions(options), queryClient);
+    }
+
 export type joinResponse200 = {
   data: Ok
   status: 200
@@ -3290,6 +5760,1293 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getLeaveMutationOptions(options), queryClient);
     }
 
+export type roomMasksResponse200 = {
+  data: RoomMaskView[] | null
+  status: 200
+}
+
+export type roomMasksResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type roomMasksResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type roomMasksResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type roomMasksResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type roomMasksResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type roomMasksResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type roomMasksResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type roomMasksResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type roomMasksResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type roomMasksResponseSuccess = (roomMasksResponse200) & {
+  headers: Headers;
+};
+export type roomMasksResponseError = (roomMasksResponse400 | roomMasksResponse401 | roomMasksResponse403 | roomMasksResponse404 | roomMasksResponse409 | roomMasksResponse413 | roomMasksResponse422 | roomMasksResponse429 | roomMasksResponse500) & {
+  headers: Headers;
+};
+
+export type roomMasksResponse = (roomMasksResponseSuccess | roomMasksResponseError)
+
+export const getRoomMasksUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks`
+}
+
+export const roomMasks = async (roomId: string, options?: RequestInit): Promise<roomMasksResponse> => {
+
+  return orvalFetch<roomMasksResponse>(getRoomMasksUrl(roomId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getRoomMasksQueryKey = (roomId: string,) => {
+    return [
+    `/api/v2/rooms/${roomId}/masks`
+    ] as const;
+    }
+
+
+export const getRoomMasksQueryOptions = <TData = Awaited<ReturnType<typeof roomMasks>>, TError = ErrorResponse>(roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getRoomMasksQueryKey(roomId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof roomMasks>>> = ({ signal }) => roomMasks(roomId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type RoomMasksQueryResult = NonNullable<Awaited<ReturnType<typeof roomMasks>>>
+export type RoomMasksQueryError = ErrorResponse
+
+
+export function useRoomMasks<TData = Awaited<ReturnType<typeof roomMasks>>, TError = ErrorResponse>(
+ roomId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof roomMasks>>,
+          TError,
+          Awaited<ReturnType<typeof roomMasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRoomMasks<TData = Awaited<ReturnType<typeof roomMasks>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof roomMasks>>,
+          TError,
+          Awaited<ReturnType<typeof roomMasks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useRoomMasks<TData = Awaited<ReturnType<typeof roomMasks>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useRoomMasks<TData = Awaited<ReturnType<typeof roomMasks>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof roomMasks>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getRoomMasksQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type addRoomMaskResponse200 = {
+  data: RoomMaskView
+  status: 200
+}
+
+export type addRoomMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type addRoomMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type addRoomMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type addRoomMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type addRoomMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type addRoomMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type addRoomMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type addRoomMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type addRoomMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type addRoomMaskResponseSuccess = (addRoomMaskResponse200) & {
+  headers: Headers;
+};
+export type addRoomMaskResponseError = (addRoomMaskResponse400 | addRoomMaskResponse401 | addRoomMaskResponse403 | addRoomMaskResponse404 | addRoomMaskResponse409 | addRoomMaskResponse413 | addRoomMaskResponse422 | addRoomMaskResponse429 | addRoomMaskResponse500) & {
+  headers: Headers;
+};
+
+export type addRoomMaskResponse = (addRoomMaskResponseSuccess | addRoomMaskResponseError)
+
+export const getAddRoomMaskUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks`
+}
+
+export const addRoomMask = async (roomId: string,
+    roomMaskInput: RoomMaskInput, options?: RequestInit): Promise<addRoomMaskResponse> => {
+
+  return orvalFetch<addRoomMaskResponse>(getAddRoomMaskUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(roomMaskInput)
+  }
+);}
+
+
+
+
+export const getAddRoomMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addRoomMask>>, TError,{roomId: string;data: RoomMaskInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addRoomMask>>, TError,{roomId: string;data: RoomMaskInput}, TContext> => {
+
+const mutationKey = ['addRoomMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addRoomMask>>, {roomId: string;data: RoomMaskInput}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  addRoomMask(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddRoomMaskMutationResult = NonNullable<Awaited<ReturnType<typeof addRoomMask>>>
+    export type AddRoomMaskMutationBody = RoomMaskInput
+    export type AddRoomMaskMutationError = ErrorResponse
+
+    export const useAddRoomMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addRoomMask>>, TError,{roomId: string;data: RoomMaskInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addRoomMask>>,
+        TError,
+        {roomId: string;data: RoomMaskInput},
+        TContext
+      > => {
+      return useMutation(getAddRoomMaskMutationOptions(options), queryClient);
+    }
+
+export type removeRoomMaskResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type removeRoomMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type removeRoomMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type removeRoomMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type removeRoomMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type removeRoomMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type removeRoomMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type removeRoomMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type removeRoomMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type removeRoomMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type removeRoomMaskResponseSuccess = (removeRoomMaskResponse200) & {
+  headers: Headers;
+};
+export type removeRoomMaskResponseError = (removeRoomMaskResponse400 | removeRoomMaskResponse401 | removeRoomMaskResponse403 | removeRoomMaskResponse404 | removeRoomMaskResponse409 | removeRoomMaskResponse413 | removeRoomMaskResponse422 | removeRoomMaskResponse429 | removeRoomMaskResponse500) & {
+  headers: Headers;
+};
+
+export type removeRoomMaskResponse = (removeRoomMaskResponseSuccess | removeRoomMaskResponseError)
+
+export const getRemoveRoomMaskUrl = (roomId: string,
+    maskId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}`
+}
+
+export const removeRoomMask = async (roomId: string,
+    maskId: string, options?: RequestInit): Promise<removeRoomMaskResponse> => {
+
+  return orvalFetch<removeRoomMaskResponse>(getRemoveRoomMaskUrl(roomId,maskId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRemoveRoomMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeRoomMask>>, TError,{roomId: string;maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeRoomMask>>, TError,{roomId: string;maskId: string}, TContext> => {
+
+const mutationKey = ['removeRoomMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeRoomMask>>, {roomId: string;maskId: string}> = (props) => {
+          const {roomId,maskId} = props ?? {};
+
+          return  removeRoomMask(roomId,maskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveRoomMaskMutationResult = NonNullable<Awaited<ReturnType<typeof removeRoomMask>>>
+
+    export type RemoveRoomMaskMutationError = ErrorResponse
+
+    export const useRemoveRoomMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeRoomMask>>, TError,{roomId: string;maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeRoomMask>>,
+        TError,
+        {roomId: string;maskId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveRoomMaskMutationOptions(options), queryClient);
+    }
+
+export type setRoomMaskActiveCharacterResponse200 = {
+  data: RoomMaskView
+  status: 200
+}
+
+export type setRoomMaskActiveCharacterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type setRoomMaskActiveCharacterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type setRoomMaskActiveCharacterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type setRoomMaskActiveCharacterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type setRoomMaskActiveCharacterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type setRoomMaskActiveCharacterResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type setRoomMaskActiveCharacterResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type setRoomMaskActiveCharacterResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type setRoomMaskActiveCharacterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type setRoomMaskActiveCharacterResponseSuccess = (setRoomMaskActiveCharacterResponse200) & {
+  headers: Headers;
+};
+export type setRoomMaskActiveCharacterResponseError = (setRoomMaskActiveCharacterResponse400 | setRoomMaskActiveCharacterResponse401 | setRoomMaskActiveCharacterResponse403 | setRoomMaskActiveCharacterResponse404 | setRoomMaskActiveCharacterResponse409 | setRoomMaskActiveCharacterResponse413 | setRoomMaskActiveCharacterResponse422 | setRoomMaskActiveCharacterResponse429 | setRoomMaskActiveCharacterResponse500) & {
+  headers: Headers;
+};
+
+export type setRoomMaskActiveCharacterResponse = (setRoomMaskActiveCharacterResponseSuccess | setRoomMaskActiveCharacterResponseError)
+
+export const getSetRoomMaskActiveCharacterUrl = (roomId: string,
+    maskId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/active-character`
+}
+
+export const setRoomMaskActiveCharacter = async (roomId: string,
+    maskId: string,
+    setRoomMaskActiveCharacter: SetRoomMaskActiveCharacter, options?: RequestInit): Promise<setRoomMaskActiveCharacterResponse> => {
+
+  return orvalFetch<setRoomMaskActiveCharacterResponse>(getSetRoomMaskActiveCharacterUrl(roomId,maskId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(setRoomMaskActiveCharacter)
+  }
+);}
+
+
+
+
+export const getSetRoomMaskActiveCharacterMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>, TError,{roomId: string;maskId: string;data: SetRoomMaskActiveCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>, TError,{roomId: string;maskId: string;data: SetRoomMaskActiveCharacter}, TContext> => {
+
+const mutationKey = ['setRoomMaskActiveCharacter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>, {roomId: string;maskId: string;data: SetRoomMaskActiveCharacter}> = (props) => {
+          const {roomId,maskId,data} = props ?? {};
+
+          return  setRoomMaskActiveCharacter(roomId,maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetRoomMaskActiveCharacterMutationResult = NonNullable<Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>>
+    export type SetRoomMaskActiveCharacterMutationBody = SetRoomMaskActiveCharacter
+    export type SetRoomMaskActiveCharacterMutationError = ErrorResponse
+
+    export const useSetRoomMaskActiveCharacter = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>, TError,{roomId: string;maskId: string;data: SetRoomMaskActiveCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setRoomMaskActiveCharacter>>,
+        TError,
+        {roomId: string;maskId: string;data: SetRoomMaskActiveCharacter},
+        TContext
+      > => {
+      return useMutation(getSetRoomMaskActiveCharacterMutationOptions(options), queryClient);
+    }
+
+export type bindRoomMaskCharacterResponse200 = {
+  data: RoomMaskView
+  status: 200
+}
+
+export type bindRoomMaskCharacterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type bindRoomMaskCharacterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type bindRoomMaskCharacterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type bindRoomMaskCharacterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type bindRoomMaskCharacterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type bindRoomMaskCharacterResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type bindRoomMaskCharacterResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type bindRoomMaskCharacterResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type bindRoomMaskCharacterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type bindRoomMaskCharacterResponseSuccess = (bindRoomMaskCharacterResponse200) & {
+  headers: Headers;
+};
+export type bindRoomMaskCharacterResponseError = (bindRoomMaskCharacterResponse400 | bindRoomMaskCharacterResponse401 | bindRoomMaskCharacterResponse403 | bindRoomMaskCharacterResponse404 | bindRoomMaskCharacterResponse409 | bindRoomMaskCharacterResponse413 | bindRoomMaskCharacterResponse422 | bindRoomMaskCharacterResponse429 | bindRoomMaskCharacterResponse500) & {
+  headers: Headers;
+};
+
+export type bindRoomMaskCharacterResponse = (bindRoomMaskCharacterResponseSuccess | bindRoomMaskCharacterResponseError)
+
+export const getBindRoomMaskCharacterUrl = (roomId: string,
+    maskId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/characters`
+}
+
+export const bindRoomMaskCharacter = async (roomId: string,
+    maskId: string,
+    bindRoomMaskCharacter: BindRoomMaskCharacter, options?: RequestInit): Promise<bindRoomMaskCharacterResponse> => {
+
+  return orvalFetch<bindRoomMaskCharacterResponse>(getBindRoomMaskCharacterUrl(roomId,maskId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(bindRoomMaskCharacter)
+  }
+);}
+
+
+
+
+export const getBindRoomMaskCharacterMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;data: BindRoomMaskCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;data: BindRoomMaskCharacter}, TContext> => {
+
+const mutationKey = ['bindRoomMaskCharacter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bindRoomMaskCharacter>>, {roomId: string;maskId: string;data: BindRoomMaskCharacter}> = (props) => {
+          const {roomId,maskId,data} = props ?? {};
+
+          return  bindRoomMaskCharacter(roomId,maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BindRoomMaskCharacterMutationResult = NonNullable<Awaited<ReturnType<typeof bindRoomMaskCharacter>>>
+    export type BindRoomMaskCharacterMutationBody = BindRoomMaskCharacter
+    export type BindRoomMaskCharacterMutationError = ErrorResponse
+
+    export const useBindRoomMaskCharacter = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;data: BindRoomMaskCharacter}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bindRoomMaskCharacter>>,
+        TError,
+        {roomId: string;maskId: string;data: BindRoomMaskCharacter},
+        TContext
+      > => {
+      return useMutation(getBindRoomMaskCharacterMutationOptions(options), queryClient);
+    }
+
+export type unbindRoomMaskCharacterResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type unbindRoomMaskCharacterResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type unbindRoomMaskCharacterResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type unbindRoomMaskCharacterResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type unbindRoomMaskCharacterResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type unbindRoomMaskCharacterResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type unbindRoomMaskCharacterResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type unbindRoomMaskCharacterResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type unbindRoomMaskCharacterResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type unbindRoomMaskCharacterResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type unbindRoomMaskCharacterResponseSuccess = (unbindRoomMaskCharacterResponse200) & {
+  headers: Headers;
+};
+export type unbindRoomMaskCharacterResponseError = (unbindRoomMaskCharacterResponse400 | unbindRoomMaskCharacterResponse401 | unbindRoomMaskCharacterResponse403 | unbindRoomMaskCharacterResponse404 | unbindRoomMaskCharacterResponse409 | unbindRoomMaskCharacterResponse413 | unbindRoomMaskCharacterResponse422 | unbindRoomMaskCharacterResponse429 | unbindRoomMaskCharacterResponse500) & {
+  headers: Headers;
+};
+
+export type unbindRoomMaskCharacterResponse = (unbindRoomMaskCharacterResponseSuccess | unbindRoomMaskCharacterResponseError)
+
+export const getUnbindRoomMaskCharacterUrl = (roomId: string,
+    maskId: string,
+    roomCharacterId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/characters/${roomCharacterId}`
+}
+
+export const unbindRoomMaskCharacter = async (roomId: string,
+    maskId: string,
+    roomCharacterId: string, options?: RequestInit): Promise<unbindRoomMaskCharacterResponse> => {
+
+  return orvalFetch<unbindRoomMaskCharacterResponse>(getUnbindRoomMaskCharacterUrl(roomId,maskId,roomCharacterId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnbindRoomMaskCharacterMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;roomCharacterId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unbindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;roomCharacterId: string}, TContext> => {
+
+const mutationKey = ['unbindRoomMaskCharacter'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unbindRoomMaskCharacter>>, {roomId: string;maskId: string;roomCharacterId: string}> = (props) => {
+          const {roomId,maskId,roomCharacterId} = props ?? {};
+
+          return  unbindRoomMaskCharacter(roomId,maskId,roomCharacterId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnbindRoomMaskCharacterMutationResult = NonNullable<Awaited<ReturnType<typeof unbindRoomMaskCharacter>>>
+
+    export type UnbindRoomMaskCharacterMutationError = ErrorResponse
+
+    export const useUnbindRoomMaskCharacter = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindRoomMaskCharacter>>, TError,{roomId: string;maskId: string;roomCharacterId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unbindRoomMaskCharacter>>,
+        TError,
+        {roomId: string;maskId: string;roomCharacterId: string},
+        TContext
+      > => {
+      return useMutation(getUnbindRoomMaskCharacterMutationOptions(options), queryClient);
+    }
+
+export type revokeRoomMaskResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type revokeRoomMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type revokeRoomMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type revokeRoomMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type revokeRoomMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type revokeRoomMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type revokeRoomMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type revokeRoomMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type revokeRoomMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type revokeRoomMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type revokeRoomMaskResponseSuccess = (revokeRoomMaskResponse200) & {
+  headers: Headers;
+};
+export type revokeRoomMaskResponseError = (revokeRoomMaskResponse400 | revokeRoomMaskResponse401 | revokeRoomMaskResponse403 | revokeRoomMaskResponse404 | revokeRoomMaskResponse409 | revokeRoomMaskResponse413 | revokeRoomMaskResponse422 | revokeRoomMaskResponse429 | revokeRoomMaskResponse500) & {
+  headers: Headers;
+};
+
+export type revokeRoomMaskResponse = (revokeRoomMaskResponseSuccess | revokeRoomMaskResponseError)
+
+export const getRevokeRoomMaskUrl = (roomId: string,
+    maskId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/grants/${userId}`
+}
+
+export const revokeRoomMask = async (roomId: string,
+    maskId: string,
+    userId: string, options?: RequestInit): Promise<revokeRoomMaskResponse> => {
+
+  return orvalFetch<revokeRoomMaskResponse>(getRevokeRoomMaskUrl(roomId,maskId,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeRoomMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext> => {
+
+const mutationKey = ['revokeRoomMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeRoomMask>>, {roomId: string;maskId: string;userId: string}> = (props) => {
+          const {roomId,maskId,userId} = props ?? {};
+
+          return  revokeRoomMask(roomId,maskId,userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeRoomMaskMutationResult = NonNullable<Awaited<ReturnType<typeof revokeRoomMask>>>
+
+    export type RevokeRoomMaskMutationError = ErrorResponse
+
+    export const useRevokeRoomMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof revokeRoomMask>>,
+        TError,
+        {roomId: string;maskId: string;userId: string},
+        TContext
+      > => {
+      return useMutation(getRevokeRoomMaskMutationOptions(options), queryClient);
+    }
+
+export type grantRoomMaskResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type grantRoomMaskResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type grantRoomMaskResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type grantRoomMaskResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type grantRoomMaskResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type grantRoomMaskResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type grantRoomMaskResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type grantRoomMaskResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type grantRoomMaskResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type grantRoomMaskResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type grantRoomMaskResponseSuccess = (grantRoomMaskResponse200) & {
+  headers: Headers;
+};
+export type grantRoomMaskResponseError = (grantRoomMaskResponse400 | grantRoomMaskResponse401 | grantRoomMaskResponse403 | grantRoomMaskResponse404 | grantRoomMaskResponse409 | grantRoomMaskResponse413 | grantRoomMaskResponse422 | grantRoomMaskResponse429 | grantRoomMaskResponse500) & {
+  headers: Headers;
+};
+
+export type grantRoomMaskResponse = (grantRoomMaskResponseSuccess | grantRoomMaskResponseError)
+
+export const getGrantRoomMaskUrl = (roomId: string,
+    maskId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/grants/${userId}`
+}
+
+export const grantRoomMask = async (roomId: string,
+    maskId: string,
+    userId: string, options?: RequestInit): Promise<grantRoomMaskResponse> => {
+
+  return orvalFetch<grantRoomMaskResponse>(getGrantRoomMaskUrl(roomId,maskId,userId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+export const getGrantRoomMaskMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext> => {
+
+const mutationKey = ['grantRoomMask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantRoomMask>>, {roomId: string;maskId: string;userId: string}> = (props) => {
+          const {roomId,maskId,userId} = props ?? {};
+
+          return  grantRoomMask(roomId,maskId,userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantRoomMaskMutationResult = NonNullable<Awaited<ReturnType<typeof grantRoomMask>>>
+
+    export type GrantRoomMaskMutationError = ErrorResponse
+
+    export const useGrantRoomMask = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantRoomMask>>, TError,{roomId: string;maskId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof grantRoomMask>>,
+        TError,
+        {roomId: string;maskId: string;userId: string},
+        TContext
+      > => {
+      return useMutation(getGrantRoomMaskMutationOptions(options), queryClient);
+    }
+
+export type deletePersonaPreferenceResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deletePersonaPreferenceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deletePersonaPreferenceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deletePersonaPreferenceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deletePersonaPreferenceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deletePersonaPreferenceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deletePersonaPreferenceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deletePersonaPreferenceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deletePersonaPreferenceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deletePersonaPreferenceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deletePersonaPreferenceResponseSuccess = (deletePersonaPreferenceResponse200) & {
+  headers: Headers;
+};
+export type deletePersonaPreferenceResponseError = (deletePersonaPreferenceResponse400 | deletePersonaPreferenceResponse401 | deletePersonaPreferenceResponse403 | deletePersonaPreferenceResponse404 | deletePersonaPreferenceResponse409 | deletePersonaPreferenceResponse413 | deletePersonaPreferenceResponse422 | deletePersonaPreferenceResponse429 | deletePersonaPreferenceResponse500) & {
+  headers: Headers;
+};
+
+export type deletePersonaPreferenceResponse = (deletePersonaPreferenceResponseSuccess | deletePersonaPreferenceResponseError)
+
+export const getDeletePersonaPreferenceUrl = (roomId: string,
+    maskId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/preference`
+}
+
+export const deletePersonaPreference = async (roomId: string,
+    maskId: string, options?: RequestInit): Promise<deletePersonaPreferenceResponse> => {
+
+  return orvalFetch<deletePersonaPreferenceResponse>(getDeletePersonaPreferenceUrl(roomId,maskId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeletePersonaPreferenceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePersonaPreference>>, TError,{roomId: string;maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePersonaPreference>>, TError,{roomId: string;maskId: string}, TContext> => {
+
+const mutationKey = ['deletePersonaPreference'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePersonaPreference>>, {roomId: string;maskId: string}> = (props) => {
+          const {roomId,maskId} = props ?? {};
+
+          return  deletePersonaPreference(roomId,maskId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePersonaPreferenceMutationResult = NonNullable<Awaited<ReturnType<typeof deletePersonaPreference>>>
+
+    export type DeletePersonaPreferenceMutationError = ErrorResponse
+
+    export const useDeletePersonaPreference = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePersonaPreference>>, TError,{roomId: string;maskId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deletePersonaPreference>>,
+        TError,
+        {roomId: string;maskId: string},
+        TContext
+      > => {
+      return useMutation(getDeletePersonaPreferenceMutationOptions(options), queryClient);
+    }
+
+export type setPersonaPreferenceResponse200 = {
+  data: Preference
+  status: 200
+}
+
+export type setPersonaPreferenceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type setPersonaPreferenceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type setPersonaPreferenceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type setPersonaPreferenceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type setPersonaPreferenceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type setPersonaPreferenceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type setPersonaPreferenceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type setPersonaPreferenceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type setPersonaPreferenceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type setPersonaPreferenceResponseSuccess = (setPersonaPreferenceResponse200) & {
+  headers: Headers;
+};
+export type setPersonaPreferenceResponseError = (setPersonaPreferenceResponse400 | setPersonaPreferenceResponse401 | setPersonaPreferenceResponse403 | setPersonaPreferenceResponse404 | setPersonaPreferenceResponse409 | setPersonaPreferenceResponse413 | setPersonaPreferenceResponse422 | setPersonaPreferenceResponse429 | setPersonaPreferenceResponse500) & {
+  headers: Headers;
+};
+
+export type setPersonaPreferenceResponse = (setPersonaPreferenceResponseSuccess | setPersonaPreferenceResponseError)
+
+export const getSetPersonaPreferenceUrl = (roomId: string,
+    maskId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/masks/${maskId}/preference`
+}
+
+export const setPersonaPreference = async (roomId: string,
+    maskId: string,
+    personaPreferenceInput: PersonaPreferenceInput, options?: RequestInit): Promise<setPersonaPreferenceResponse> => {
+
+  return orvalFetch<setPersonaPreferenceResponse>(getSetPersonaPreferenceUrl(roomId,maskId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(personaPreferenceInput)
+  }
+);}
+
+
+
+
+export const getSetPersonaPreferenceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPersonaPreference>>, TError,{roomId: string;maskId: string;data: PersonaPreferenceInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPersonaPreference>>, TError,{roomId: string;maskId: string;data: PersonaPreferenceInput}, TContext> => {
+
+const mutationKey = ['setPersonaPreference'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPersonaPreference>>, {roomId: string;maskId: string;data: PersonaPreferenceInput}> = (props) => {
+          const {roomId,maskId,data} = props ?? {};
+
+          return  setPersonaPreference(roomId,maskId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPersonaPreferenceMutationResult = NonNullable<Awaited<ReturnType<typeof setPersonaPreference>>>
+    export type SetPersonaPreferenceMutationBody = PersonaPreferenceInput
+    export type SetPersonaPreferenceMutationError = ErrorResponse
+
+    export const useSetPersonaPreference = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPersonaPreference>>, TError,{roomId: string;maskId: string;data: PersonaPreferenceInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof setPersonaPreference>>,
+        TError,
+        {roomId: string;maskId: string;data: PersonaPreferenceInput},
+        TContext
+      > => {
+      return useMutation(getSetPersonaPreferenceMutationOptions(options), queryClient);
+    }
+
 export type roomMembersResponse200 = {
   data: Member[] | null
   status: 200
@@ -3443,6 +7200,255 @@ export function useRoomMembers<TData = Awaited<ReturnType<typeof roomMembers>>, 
 
 
 
+
+export type addRoomMemberResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type addRoomMemberResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type addRoomMemberResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type addRoomMemberResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type addRoomMemberResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type addRoomMemberResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type addRoomMemberResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type addRoomMemberResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type addRoomMemberResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type addRoomMemberResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type addRoomMemberResponseSuccess = (addRoomMemberResponse200) & {
+  headers: Headers;
+};
+export type addRoomMemberResponseError = (addRoomMemberResponse400 | addRoomMemberResponse401 | addRoomMemberResponse403 | addRoomMemberResponse404 | addRoomMemberResponse409 | addRoomMemberResponse413 | addRoomMemberResponse422 | addRoomMemberResponse429 | addRoomMemberResponse500) & {
+  headers: Headers;
+};
+
+export type addRoomMemberResponse = (addRoomMemberResponseSuccess | addRoomMemberResponseError)
+
+export const getAddRoomMemberUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/members`
+}
+
+export const addRoomMember = async (roomId: string,
+    roomMemberInput: RoomMemberInput, options?: RequestInit): Promise<addRoomMemberResponse> => {
+
+  return orvalFetch<addRoomMemberResponse>(getAddRoomMemberUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(roomMemberInput)
+  }
+);}
+
+
+
+
+export const getAddRoomMemberMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addRoomMember>>, TError,{roomId: string;data: RoomMemberInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addRoomMember>>, TError,{roomId: string;data: RoomMemberInput}, TContext> => {
+
+const mutationKey = ['addRoomMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addRoomMember>>, {roomId: string;data: RoomMemberInput}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  addRoomMember(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddRoomMemberMutationResult = NonNullable<Awaited<ReturnType<typeof addRoomMember>>>
+    export type AddRoomMemberMutationBody = RoomMemberInput
+    export type AddRoomMemberMutationError = ErrorResponse
+
+    export const useAddRoomMember = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addRoomMember>>, TError,{roomId: string;data: RoomMemberInput}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addRoomMember>>,
+        TError,
+        {roomId: string;data: RoomMemberInput},
+        TContext
+      > => {
+      return useMutation(getAddRoomMemberMutationOptions(options), queryClient);
+    }
+
+export type removeRoomMemberResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type removeRoomMemberResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type removeRoomMemberResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type removeRoomMemberResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type removeRoomMemberResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type removeRoomMemberResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type removeRoomMemberResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type removeRoomMemberResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type removeRoomMemberResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type removeRoomMemberResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type removeRoomMemberResponseSuccess = (removeRoomMemberResponse200) & {
+  headers: Headers;
+};
+export type removeRoomMemberResponseError = (removeRoomMemberResponse400 | removeRoomMemberResponse401 | removeRoomMemberResponse403 | removeRoomMemberResponse404 | removeRoomMemberResponse409 | removeRoomMemberResponse413 | removeRoomMemberResponse422 | removeRoomMemberResponse429 | removeRoomMemberResponse500) & {
+  headers: Headers;
+};
+
+export type removeRoomMemberResponse = (removeRoomMemberResponseSuccess | removeRoomMemberResponseError)
+
+export const getRemoveRoomMemberUrl = (roomId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/members/${userId}`
+}
+
+export const removeRoomMember = async (roomId: string,
+    userId: string, options?: RequestInit): Promise<removeRoomMemberResponse> => {
+
+  return orvalFetch<removeRoomMemberResponse>(getRemoveRoomMemberUrl(roomId,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRemoveRoomMemberMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeRoomMember>>, TError,{roomId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeRoomMember>>, TError,{roomId: string;userId: string}, TContext> => {
+
+const mutationKey = ['removeRoomMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeRoomMember>>, {roomId: string;userId: string}> = (props) => {
+          const {roomId,userId} = props ?? {};
+
+          return  removeRoomMember(roomId,userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveRoomMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeRoomMember>>>
+
+    export type RemoveRoomMemberMutationError = ErrorResponse
+
+    export const useRemoveRoomMember = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeRoomMember>>, TError,{roomId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeRoomMember>>,
+        TError,
+        {roomId: string;userId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveRoomMemberMutationOptions(options), queryClient);
+    }
 
 export type messagesResponse200 = {
   data: Page
@@ -3613,6 +7619,299 @@ export function useMessages<TData = Awaited<ReturnType<typeof messages>>, TError
 
 
 
+export type reorderMessagesResponse200 = {
+  data: ReorderMessagesResult
+  status: 200
+}
+
+export type reorderMessagesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type reorderMessagesResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type reorderMessagesResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type reorderMessagesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type reorderMessagesResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type reorderMessagesResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type reorderMessagesResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type reorderMessagesResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type reorderMessagesResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type reorderMessagesResponseSuccess = (reorderMessagesResponse200) & {
+  headers: Headers;
+};
+export type reorderMessagesResponseError = (reorderMessagesResponse400 | reorderMessagesResponse401 | reorderMessagesResponse403 | reorderMessagesResponse404 | reorderMessagesResponse409 | reorderMessagesResponse413 | reorderMessagesResponse422 | reorderMessagesResponse429 | reorderMessagesResponse500) & {
+  headers: Headers;
+};
+
+export type reorderMessagesResponse = (reorderMessagesResponseSuccess | reorderMessagesResponseError)
+
+export const getReorderMessagesUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/messages/reorder`
+}
+
+export const reorderMessages = async (roomId: string,
+    reorderMessages: ReorderMessages, options?: RequestInit): Promise<reorderMessagesResponse> => {
+
+  return orvalFetch<reorderMessagesResponse>(getReorderMessagesUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(reorderMessages)
+  }
+);}
+
+
+
+
+export const getReorderMessagesMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderMessages>>, TError,{roomId: string;data: ReorderMessages}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reorderMessages>>, TError,{roomId: string;data: ReorderMessages}, TContext> => {
+
+const mutationKey = ['reorderMessages'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reorderMessages>>, {roomId: string;data: ReorderMessages}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  reorderMessages(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReorderMessagesMutationResult = NonNullable<Awaited<ReturnType<typeof reorderMessages>>>
+    export type ReorderMessagesMutationBody = ReorderMessages
+    export type ReorderMessagesMutationError = ErrorResponse
+
+    export const useReorderMessages = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reorderMessages>>, TError,{roomId: string;data: ReorderMessages}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reorderMessages>>,
+        TError,
+        {roomId: string;data: ReorderMessages},
+        TContext
+      > => {
+      return useMutation(getReorderMessagesMutationOptions(options), queryClient);
+    }
+
+export type searchMessagesResponse200 = {
+  data: MessageSearchResult
+  status: 200
+}
+
+export type searchMessagesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type searchMessagesResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type searchMessagesResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type searchMessagesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type searchMessagesResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type searchMessagesResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type searchMessagesResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type searchMessagesResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type searchMessagesResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type searchMessagesResponseSuccess = (searchMessagesResponse200) & {
+  headers: Headers;
+};
+export type searchMessagesResponseError = (searchMessagesResponse400 | searchMessagesResponse401 | searchMessagesResponse403 | searchMessagesResponse404 | searchMessagesResponse409 | searchMessagesResponse413 | searchMessagesResponse422 | searchMessagesResponse429 | searchMessagesResponse500) & {
+  headers: Headers;
+};
+
+export type searchMessagesResponse = (searchMessagesResponseSuccess | searchMessagesResponseError)
+
+export const getSearchMessagesUrl = (roomId: string,
+    params?: SearchMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v2/rooms/${roomId}/messages/search?${stringifiedParams}` : `/api/v2/rooms/${roomId}/messages/search`
+}
+
+export const searchMessages = async (roomId: string,
+    params?: SearchMessagesParams, options?: RequestInit): Promise<searchMessagesResponse> => {
+
+  return orvalFetch<searchMessagesResponse>(getSearchMessagesUrl(roomId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getSearchMessagesQueryKey = (roomId: string,
+    params?: SearchMessagesParams,) => {
+    return [
+    `/api/v2/rooms/${roomId}/messages/search`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getSearchMessagesQueryOptions = <TData = Awaited<ReturnType<typeof searchMessages>>, TError = ErrorResponse>(roomId: string,
+    params?: SearchMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getSearchMessagesQueryKey(roomId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof searchMessages>>> = ({ signal }) => searchMessages(roomId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type SearchMessagesQueryResult = NonNullable<Awaited<ReturnType<typeof searchMessages>>>
+export type SearchMessagesQueryError = ErrorResponse
+
+
+export function useSearchMessages<TData = Awaited<ReturnType<typeof searchMessages>>, TError = ErrorResponse>(
+ roomId: string,
+    params: undefined |  SearchMessagesParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchMessages>>,
+          TError,
+          Awaited<ReturnType<typeof searchMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchMessages<TData = Awaited<ReturnType<typeof searchMessages>>, TError = ErrorResponse>(
+ roomId: string,
+    params?: SearchMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof searchMessages>>,
+          TError,
+          Awaited<ReturnType<typeof searchMessages>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useSearchMessages<TData = Awaited<ReturnType<typeof searchMessages>>, TError = ErrorResponse>(
+ roomId: string,
+    params?: SearchMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useSearchMessages<TData = Awaited<ReturnType<typeof searchMessages>>, TError = ErrorResponse>(
+ roomId: string,
+    params?: SearchMessagesParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof searchMessages>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getSearchMessagesQueryOptions(roomId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export type runRoomQueryResponse200 = {
   data: unknown
   status: 200
@@ -3735,6 +8034,582 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getRunRoomQueryMutationOptions(options), queryClient);
+    }
+
+export type markRoomReadResponse200 = {
+  data: RoomReadResult
+  status: 200
+}
+
+export type markRoomReadResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type markRoomReadResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type markRoomReadResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type markRoomReadResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type markRoomReadResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type markRoomReadResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type markRoomReadResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type markRoomReadResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type markRoomReadResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type markRoomReadResponseSuccess = (markRoomReadResponse200) & {
+  headers: Headers;
+};
+export type markRoomReadResponseError = (markRoomReadResponse400 | markRoomReadResponse401 | markRoomReadResponse403 | markRoomReadResponse404 | markRoomReadResponse409 | markRoomReadResponse413 | markRoomReadResponse422 | markRoomReadResponse429 | markRoomReadResponse500) & {
+  headers: Headers;
+};
+
+export type markRoomReadResponse = (markRoomReadResponseSuccess | markRoomReadResponseError)
+
+export const getMarkRoomReadUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/read`
+}
+
+export const markRoomRead = async (roomId: string,
+    markRoomRead?: MarkRoomRead, options?: RequestInit): Promise<markRoomReadResponse> => {
+
+  return orvalFetch<markRoomReadResponse>(getMarkRoomReadUrl(roomId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(markRoomRead)
+  }
+);}
+
+
+
+
+export const getMarkRoomReadMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markRoomRead>>, TError,{roomId: string;data?: MarkRoomRead}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markRoomRead>>, TError,{roomId: string;data?: MarkRoomRead}, TContext> => {
+
+const mutationKey = ['markRoomRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markRoomRead>>, {roomId: string;data?: MarkRoomRead}> = (props) => {
+          const {roomId,data} = props ?? {};
+
+          return  markRoomRead(roomId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkRoomReadMutationResult = NonNullable<Awaited<ReturnType<typeof markRoomRead>>>
+    export type MarkRoomReadMutationBody = MarkRoomRead | undefined
+    export type MarkRoomReadMutationError = ErrorResponse
+
+    export const useMarkRoomRead = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markRoomRead>>, TError,{roomId: string;data?: MarkRoomRead}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof markRoomRead>>,
+        TError,
+        {roomId: string;data?: MarkRoomRead},
+        TContext
+      > => {
+      return useMutation(getMarkRoomReadMutationOptions(options), queryClient);
+    }
+
+export type listRoomStatesResponse200 = {
+  data: RoomState[] | null
+  status: 200
+}
+
+export type listRoomStatesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listRoomStatesResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listRoomStatesResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listRoomStatesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listRoomStatesResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listRoomStatesResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listRoomStatesResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listRoomStatesResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listRoomStatesResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listRoomStatesResponseSuccess = (listRoomStatesResponse200) & {
+  headers: Headers;
+};
+export type listRoomStatesResponseError = (listRoomStatesResponse400 | listRoomStatesResponse401 | listRoomStatesResponse403 | listRoomStatesResponse404 | listRoomStatesResponse409 | listRoomStatesResponse413 | listRoomStatesResponse422 | listRoomStatesResponse429 | listRoomStatesResponse500) & {
+  headers: Headers;
+};
+
+export type listRoomStatesResponse = (listRoomStatesResponseSuccess | listRoomStatesResponseError)
+
+export const getListRoomStatesUrl = (roomId: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/states`
+}
+
+export const listRoomStates = async (roomId: string, options?: RequestInit): Promise<listRoomStatesResponse> => {
+
+  return orvalFetch<listRoomStatesResponse>(getListRoomStatesUrl(roomId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRoomStatesQueryKey = (roomId: string,) => {
+    return [
+    `/api/v2/rooms/${roomId}/states`
+    ] as const;
+    }
+
+
+export const getListRoomStatesQueryOptions = <TData = Awaited<ReturnType<typeof listRoomStates>>, TError = ErrorResponse>(roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRoomStatesQueryKey(roomId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRoomStates>>> = ({ signal }) => listRoomStates(roomId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListRoomStatesQueryResult = NonNullable<Awaited<ReturnType<typeof listRoomStates>>>
+export type ListRoomStatesQueryError = ErrorResponse
+
+
+export function useListRoomStates<TData = Awaited<ReturnType<typeof listRoomStates>>, TError = ErrorResponse>(
+ roomId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoomStates>>,
+          TError,
+          Awaited<ReturnType<typeof listRoomStates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRoomStates<TData = Awaited<ReturnType<typeof listRoomStates>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoomStates>>,
+          TError,
+          Awaited<ReturnType<typeof listRoomStates>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListRoomStates<TData = Awaited<ReturnType<typeof listRoomStates>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListRoomStates<TData = Awaited<ReturnType<typeof listRoomStates>>, TError = ErrorResponse>(
+ roomId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listRoomStates>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListRoomStatesQueryOptions(roomId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type getRoomStateResponse200 = {
+  data: RoomState
+  status: 200
+}
+
+export type getRoomStateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type getRoomStateResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type getRoomStateResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type getRoomStateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type getRoomStateResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type getRoomStateResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type getRoomStateResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type getRoomStateResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type getRoomStateResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type getRoomStateResponseSuccess = (getRoomStateResponse200) & {
+  headers: Headers;
+};
+export type getRoomStateResponseError = (getRoomStateResponse400 | getRoomStateResponse401 | getRoomStateResponse403 | getRoomStateResponse404 | getRoomStateResponse409 | getRoomStateResponse413 | getRoomStateResponse422 | getRoomStateResponse429 | getRoomStateResponse500) & {
+  headers: Headers;
+};
+
+export type getRoomStateResponse = (getRoomStateResponseSuccess | getRoomStateResponseError)
+
+export const getGetRoomStateUrl = (roomId: string,
+    namespace: string,
+    stateKey: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/states/${namespace}/${stateKey}`
+}
+
+export const getRoomState = async (roomId: string,
+    namespace: string,
+    stateKey: string, options?: RequestInit): Promise<getRoomStateResponse> => {
+
+  return orvalFetch<getRoomStateResponse>(getGetRoomStateUrl(roomId,namespace,stateKey),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoomStateQueryKey = (roomId: string,
+    namespace: string,
+    stateKey: string,) => {
+    return [
+    `/api/v2/rooms/${roomId}/states/${namespace}/${stateKey}`
+    ] as const;
+    }
+
+
+export const getGetRoomStateQueryOptions = <TData = Awaited<ReturnType<typeof getRoomState>>, TError = ErrorResponse>(roomId: string,
+    namespace: string,
+    stateKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoomStateQueryKey(roomId,namespace,stateKey);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoomState>>> = ({ signal }) => getRoomState(roomId,namespace,stateKey, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: roomId !== null && roomId !== undefined && namespace !== null && namespace !== undefined && stateKey !== null && stateKey !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetRoomStateQueryResult = NonNullable<Awaited<ReturnType<typeof getRoomState>>>
+export type GetRoomStateQueryError = ErrorResponse
+
+
+export function useGetRoomState<TData = Awaited<ReturnType<typeof getRoomState>>, TError = ErrorResponse>(
+ roomId: string,
+    namespace: string,
+    stateKey: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoomState>>,
+          TError,
+          Awaited<ReturnType<typeof getRoomState>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRoomState<TData = Awaited<ReturnType<typeof getRoomState>>, TError = ErrorResponse>(
+ roomId: string,
+    namespace: string,
+    stateKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getRoomState>>,
+          TError,
+          Awaited<ReturnType<typeof getRoomState>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetRoomState<TData = Awaited<ReturnType<typeof getRoomState>>, TError = ErrorResponse>(
+ roomId: string,
+    namespace: string,
+    stateKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useGetRoomState<TData = Awaited<ReturnType<typeof getRoomState>>, TError = ErrorResponse>(
+ roomId: string,
+    namespace: string,
+    stateKey: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRoomState>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetRoomStateQueryOptions(roomId,namespace,stateKey,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type putRoomStateResponse200 = {
+  data: RoomState
+  status: 200
+}
+
+export type putRoomStateResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type putRoomStateResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type putRoomStateResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type putRoomStateResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type putRoomStateResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type putRoomStateResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type putRoomStateResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type putRoomStateResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type putRoomStateResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type putRoomStateResponseSuccess = (putRoomStateResponse200) & {
+  headers: Headers;
+};
+export type putRoomStateResponseError = (putRoomStateResponse400 | putRoomStateResponse401 | putRoomStateResponse403 | putRoomStateResponse404 | putRoomStateResponse409 | putRoomStateResponse413 | putRoomStateResponse422 | putRoomStateResponse429 | putRoomStateResponse500) & {
+  headers: Headers;
+};
+
+export type putRoomStateResponse = (putRoomStateResponseSuccess | putRoomStateResponseError)
+
+export const getPutRoomStateUrl = (roomId: string,
+    namespace: string,
+    stateKey: string,) => {
+
+
+
+
+  return `/api/v2/rooms/${roomId}/states/${namespace}/${stateKey}`
+}
+
+export const putRoomState = async (roomId: string,
+    namespace: string,
+    stateKey: string,
+    updateRoomState: UpdateRoomState, options?: RequestInit): Promise<putRoomStateResponse> => {
+
+  return orvalFetch<putRoomStateResponse>(getPutRoomStateUrl(roomId,namespace,stateKey),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateRoomState)
+  }
+);}
+
+
+
+
+export const getPutRoomStateMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putRoomState>>, TError,{roomId: string;namespace: string;stateKey: string;data: UpdateRoomState}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof putRoomState>>, TError,{roomId: string;namespace: string;stateKey: string;data: UpdateRoomState}, TContext> => {
+
+const mutationKey = ['putRoomState'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof putRoomState>>, {roomId: string;namespace: string;stateKey: string;data: UpdateRoomState}> = (props) => {
+          const {roomId,namespace,stateKey,data} = props ?? {};
+
+          return  putRoomState(roomId,namespace,stateKey,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PutRoomStateMutationResult = NonNullable<Awaited<ReturnType<typeof putRoomState>>>
+    export type PutRoomStateMutationBody = UpdateRoomState
+    export type PutRoomStateMutationError = ErrorResponse
+
+    export const usePutRoomState = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof putRoomState>>, TError,{roomId: string;namespace: string;stateKey: string;data: UpdateRoomState}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof putRoomState>>,
+        TError,
+        {roomId: string;namespace: string;stateKey: string;data: UpdateRoomState},
+        TContext
+      > => {
+      return useMutation(getPutRoomStateMutationOptions(options), queryClient);
     }
 
 export type windowContextResponse200 = {
@@ -4168,6 +9043,129 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateSpaceMutationOptions(options), queryClient);
     }
 
+export type deleteSpaceResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteSpaceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteSpaceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteSpaceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteSpaceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSpaceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteSpaceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteSpaceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteSpaceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteSpaceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteSpaceResponseSuccess = (deleteSpaceResponse200) & {
+  headers: Headers;
+};
+export type deleteSpaceResponseError = (deleteSpaceResponse400 | deleteSpaceResponse401 | deleteSpaceResponse403 | deleteSpaceResponse404 | deleteSpaceResponse409 | deleteSpaceResponse413 | deleteSpaceResponse422 | deleteSpaceResponse429 | deleteSpaceResponse500) & {
+  headers: Headers;
+};
+
+export type deleteSpaceResponse = (deleteSpaceResponseSuccess | deleteSpaceResponseError)
+
+export const getDeleteSpaceUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}`
+}
+
+export const deleteSpace = async (spaceId: string, options?: RequestInit): Promise<deleteSpaceResponse> => {
+
+  return orvalFetch<deleteSpaceResponse>(getDeleteSpaceUrl(spaceId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSpaceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSpace>>, TError,{spaceId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSpace>>, TError,{spaceId: string}, TContext> => {
+
+const mutationKey = ['deleteSpace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSpace>>, {spaceId: string}> = (props) => {
+          const {spaceId} = props ?? {};
+
+          return  deleteSpace(spaceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSpace>>>
+
+    export type DeleteSpaceMutationError = ErrorResponse
+
+    export const useDeleteSpace = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSpace>>, TError,{spaceId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSpace>>,
+        TError,
+        {spaceId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteSpaceMutationOptions(options), queryClient);
+    }
+
 export type spaceResponse200 = {
   data: Space
   status: 200
@@ -4310,6 +9308,1592 @@ export function useSpace<TData = Awaited<ReturnType<typeof space>>, TError = Err
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSpaceQueryOptions(spaceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type updateSpaceResponse200 = {
+  data: Space
+  status: 200
+}
+
+export type updateSpaceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSpaceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateSpaceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateSpaceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSpaceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateSpaceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateSpaceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateSpaceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateSpaceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateSpaceResponseSuccess = (updateSpaceResponse200) & {
+  headers: Headers;
+};
+export type updateSpaceResponseError = (updateSpaceResponse400 | updateSpaceResponse401 | updateSpaceResponse403 | updateSpaceResponse404 | updateSpaceResponse409 | updateSpaceResponse413 | updateSpaceResponse422 | updateSpaceResponse429 | updateSpaceResponse500) & {
+  headers: Headers;
+};
+
+export type updateSpaceResponse = (updateSpaceResponseSuccess | updateSpaceResponseError)
+
+export const getUpdateSpaceUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}`
+}
+
+export const updateSpace = async (spaceId: string,
+    updateSpace: UpdateSpace, options?: RequestInit): Promise<updateSpaceResponse> => {
+
+  return orvalFetch<updateSpaceResponse>(getUpdateSpaceUrl(spaceId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSpace)
+  }
+);}
+
+
+
+
+export const getUpdateSpaceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpace>>, TError,{spaceId: string;data: UpdateSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSpace>>, TError,{spaceId: string;data: UpdateSpace}, TContext> => {
+
+const mutationKey = ['updateSpace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSpace>>, {spaceId: string;data: UpdateSpace}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  updateSpace(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof updateSpace>>>
+    export type UpdateSpaceMutationBody = UpdateSpace
+    export type UpdateSpaceMutationError = ErrorResponse
+
+    export const useUpdateSpace = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpace>>, TError,{spaceId: string;data: UpdateSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSpace>>,
+        TError,
+        {spaceId: string;data: UpdateSpace},
+        TContext
+      > => {
+      return useMutation(getUpdateSpaceMutationOptions(options), queryClient);
+    }
+
+export type archiveSpaceResponse200 = {
+  data: Space
+  status: 200
+}
+
+export type archiveSpaceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type archiveSpaceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type archiveSpaceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type archiveSpaceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type archiveSpaceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type archiveSpaceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type archiveSpaceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type archiveSpaceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type archiveSpaceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type archiveSpaceResponseSuccess = (archiveSpaceResponse200) & {
+  headers: Headers;
+};
+export type archiveSpaceResponseError = (archiveSpaceResponse400 | archiveSpaceResponse401 | archiveSpaceResponse403 | archiveSpaceResponse404 | archiveSpaceResponse409 | archiveSpaceResponse413 | archiveSpaceResponse422 | archiveSpaceResponse429 | archiveSpaceResponse500) & {
+  headers: Headers;
+};
+
+export type archiveSpaceResponse = (archiveSpaceResponseSuccess | archiveSpaceResponseError)
+
+export const getArchiveSpaceUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/archive`
+}
+
+export const archiveSpace = async (spaceId: string,
+    archiveSpace: ArchiveSpace, options?: RequestInit): Promise<archiveSpaceResponse> => {
+
+  return orvalFetch<archiveSpaceResponse>(getArchiveSpaceUrl(spaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(archiveSpace)
+  }
+);}
+
+
+
+
+export const getArchiveSpaceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSpace>>, TError,{spaceId: string;data: ArchiveSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof archiveSpace>>, TError,{spaceId: string;data: ArchiveSpace}, TContext> => {
+
+const mutationKey = ['archiveSpace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof archiveSpace>>, {spaceId: string;data: ArchiveSpace}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  archiveSpace(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ArchiveSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof archiveSpace>>>
+    export type ArchiveSpaceMutationBody = ArchiveSpace
+    export type ArchiveSpaceMutationError = ErrorResponse
+
+    export const useArchiveSpace = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof archiveSpace>>, TError,{spaceId: string;data: ArchiveSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof archiveSpace>>,
+        TError,
+        {spaceId: string;data: ArchiveSpace},
+        TContext
+      > => {
+      return useMutation(getArchiveSpaceMutationOptions(options), queryClient);
+    }
+
+export type listClueFoldersResponse200 = {
+  data: ClueFolder[] | null
+  status: 200
+}
+
+export type listClueFoldersResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listClueFoldersResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listClueFoldersResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listClueFoldersResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listClueFoldersResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listClueFoldersResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listClueFoldersResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listClueFoldersResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listClueFoldersResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listClueFoldersResponseSuccess = (listClueFoldersResponse200) & {
+  headers: Headers;
+};
+export type listClueFoldersResponseError = (listClueFoldersResponse400 | listClueFoldersResponse401 | listClueFoldersResponse403 | listClueFoldersResponse404 | listClueFoldersResponse409 | listClueFoldersResponse413 | listClueFoldersResponse422 | listClueFoldersResponse429 | listClueFoldersResponse500) & {
+  headers: Headers;
+};
+
+export type listClueFoldersResponse = (listClueFoldersResponseSuccess | listClueFoldersResponseError)
+
+export const getListClueFoldersUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clue-folders`
+}
+
+export const listClueFolders = async (spaceId: string, options?: RequestInit): Promise<listClueFoldersResponse> => {
+
+  return orvalFetch<listClueFoldersResponse>(getListClueFoldersUrl(spaceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListClueFoldersQueryKey = (spaceId: string,) => {
+    return [
+    `/api/v2/spaces/${spaceId}/clue-folders`
+    ] as const;
+    }
+
+
+export const getListClueFoldersQueryOptions = <TData = Awaited<ReturnType<typeof listClueFolders>>, TError = ErrorResponse>(spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListClueFoldersQueryKey(spaceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listClueFolders>>> = ({ signal }) => listClueFolders(spaceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: spaceId !== null && spaceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListClueFoldersQueryResult = NonNullable<Awaited<ReturnType<typeof listClueFolders>>>
+export type ListClueFoldersQueryError = ErrorResponse
+
+
+export function useListClueFolders<TData = Awaited<ReturnType<typeof listClueFolders>>, TError = ErrorResponse>(
+ spaceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClueFolders>>,
+          TError,
+          Awaited<ReturnType<typeof listClueFolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClueFolders<TData = Awaited<ReturnType<typeof listClueFolders>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listClueFolders>>,
+          TError,
+          Awaited<ReturnType<typeof listClueFolders>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListClueFolders<TData = Awaited<ReturnType<typeof listClueFolders>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListClueFolders<TData = Awaited<ReturnType<typeof listClueFolders>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listClueFolders>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListClueFoldersQueryOptions(spaceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type createClueFolderResponse200 = {
+  data: ClueFolder
+  status: 200
+}
+
+export type createClueFolderResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createClueFolderResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type createClueFolderResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type createClueFolderResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createClueFolderResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type createClueFolderResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type createClueFolderResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type createClueFolderResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type createClueFolderResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type createClueFolderResponseSuccess = (createClueFolderResponse200) & {
+  headers: Headers;
+};
+export type createClueFolderResponseError = (createClueFolderResponse400 | createClueFolderResponse401 | createClueFolderResponse403 | createClueFolderResponse404 | createClueFolderResponse409 | createClueFolderResponse413 | createClueFolderResponse422 | createClueFolderResponse429 | createClueFolderResponse500) & {
+  headers: Headers;
+};
+
+export type createClueFolderResponse = (createClueFolderResponseSuccess | createClueFolderResponseError)
+
+export const getCreateClueFolderUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clue-folders`
+}
+
+export const createClueFolder = async (spaceId: string,
+    createClueFolder: CreateClueFolder, options?: RequestInit): Promise<createClueFolderResponse> => {
+
+  return orvalFetch<createClueFolderResponse>(getCreateClueFolderUrl(spaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createClueFolder)
+  }
+);}
+
+
+
+
+export const getCreateClueFolderMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClueFolder>>, TError,{spaceId: string;data: CreateClueFolder}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createClueFolder>>, TError,{spaceId: string;data: CreateClueFolder}, TContext> => {
+
+const mutationKey = ['createClueFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createClueFolder>>, {spaceId: string;data: CreateClueFolder}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  createClueFolder(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateClueFolderMutationResult = NonNullable<Awaited<ReturnType<typeof createClueFolder>>>
+    export type CreateClueFolderMutationBody = CreateClueFolder
+    export type CreateClueFolderMutationError = ErrorResponse
+
+    export const useCreateClueFolder = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createClueFolder>>, TError,{spaceId: string;data: CreateClueFolder}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createClueFolder>>,
+        TError,
+        {spaceId: string;data: CreateClueFolder},
+        TContext
+      > => {
+      return useMutation(getCreateClueFolderMutationOptions(options), queryClient);
+    }
+
+export type deleteClueFolderResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteClueFolderResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteClueFolderResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteClueFolderResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteClueFolderResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteClueFolderResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteClueFolderResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteClueFolderResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteClueFolderResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteClueFolderResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteClueFolderResponseSuccess = (deleteClueFolderResponse200) & {
+  headers: Headers;
+};
+export type deleteClueFolderResponseError = (deleteClueFolderResponse400 | deleteClueFolderResponse401 | deleteClueFolderResponse403 | deleteClueFolderResponse404 | deleteClueFolderResponse409 | deleteClueFolderResponse413 | deleteClueFolderResponse422 | deleteClueFolderResponse429 | deleteClueFolderResponse500) & {
+  headers: Headers;
+};
+
+export type deleteClueFolderResponse = (deleteClueFolderResponseSuccess | deleteClueFolderResponseError)
+
+export const getDeleteClueFolderUrl = (spaceId: string,
+    folderId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clue-folders/${folderId}`
+}
+
+export const deleteClueFolder = async (spaceId: string,
+    folderId: string, options?: RequestInit): Promise<deleteClueFolderResponse> => {
+
+  return orvalFetch<deleteClueFolderResponse>(getDeleteClueFolderUrl(spaceId,folderId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteClueFolderMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteClueFolder>>, TError,{spaceId: string;folderId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteClueFolder>>, TError,{spaceId: string;folderId: string}, TContext> => {
+
+const mutationKey = ['deleteClueFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteClueFolder>>, {spaceId: string;folderId: string}> = (props) => {
+          const {spaceId,folderId} = props ?? {};
+
+          return  deleteClueFolder(spaceId,folderId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteClueFolderMutationResult = NonNullable<Awaited<ReturnType<typeof deleteClueFolder>>>
+
+    export type DeleteClueFolderMutationError = ErrorResponse
+
+    export const useDeleteClueFolder = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteClueFolder>>, TError,{spaceId: string;folderId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteClueFolder>>,
+        TError,
+        {spaceId: string;folderId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteClueFolderMutationOptions(options), queryClient);
+    }
+
+export type updateClueFolderResponse200 = {
+  data: ClueFolder
+  status: 200
+}
+
+export type updateClueFolderResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateClueFolderResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateClueFolderResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateClueFolderResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateClueFolderResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateClueFolderResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateClueFolderResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateClueFolderResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateClueFolderResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateClueFolderResponseSuccess = (updateClueFolderResponse200) & {
+  headers: Headers;
+};
+export type updateClueFolderResponseError = (updateClueFolderResponse400 | updateClueFolderResponse401 | updateClueFolderResponse403 | updateClueFolderResponse404 | updateClueFolderResponse409 | updateClueFolderResponse413 | updateClueFolderResponse422 | updateClueFolderResponse429 | updateClueFolderResponse500) & {
+  headers: Headers;
+};
+
+export type updateClueFolderResponse = (updateClueFolderResponseSuccess | updateClueFolderResponseError)
+
+export const getUpdateClueFolderUrl = (spaceId: string,
+    folderId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clue-folders/${folderId}`
+}
+
+export const updateClueFolder = async (spaceId: string,
+    folderId: string,
+    updateClueFolder: UpdateClueFolder, options?: RequestInit): Promise<updateClueFolderResponse> => {
+
+  return orvalFetch<updateClueFolderResponse>(getUpdateClueFolderUrl(spaceId,folderId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateClueFolder)
+  }
+);}
+
+
+
+
+export const getUpdateClueFolderMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateClueFolder>>, TError,{spaceId: string;folderId: string;data: UpdateClueFolder}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateClueFolder>>, TError,{spaceId: string;folderId: string;data: UpdateClueFolder}, TContext> => {
+
+const mutationKey = ['updateClueFolder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateClueFolder>>, {spaceId: string;folderId: string;data: UpdateClueFolder}> = (props) => {
+          const {spaceId,folderId,data} = props ?? {};
+
+          return  updateClueFolder(spaceId,folderId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateClueFolderMutationResult = NonNullable<Awaited<ReturnType<typeof updateClueFolder>>>
+    export type UpdateClueFolderMutationBody = UpdateClueFolder
+    export type UpdateClueFolderMutationError = ErrorResponse
+
+    export const useUpdateClueFolder = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateClueFolder>>, TError,{spaceId: string;folderId: string;data: UpdateClueFolder}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateClueFolder>>,
+        TError,
+        {spaceId: string;folderId: string;data: UpdateClueFolder},
+        TContext
+      > => {
+      return useMutation(getUpdateClueFolderMutationOptions(options), queryClient);
+    }
+
+export type listSpaceCluesResponse200 = {
+  data: SpaceClue[] | null
+  status: 200
+}
+
+export type listSpaceCluesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listSpaceCluesResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listSpaceCluesResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listSpaceCluesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listSpaceCluesResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listSpaceCluesResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listSpaceCluesResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listSpaceCluesResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listSpaceCluesResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listSpaceCluesResponseSuccess = (listSpaceCluesResponse200) & {
+  headers: Headers;
+};
+export type listSpaceCluesResponseError = (listSpaceCluesResponse400 | listSpaceCluesResponse401 | listSpaceCluesResponse403 | listSpaceCluesResponse404 | listSpaceCluesResponse409 | listSpaceCluesResponse413 | listSpaceCluesResponse422 | listSpaceCluesResponse429 | listSpaceCluesResponse500) & {
+  headers: Headers;
+};
+
+export type listSpaceCluesResponse = (listSpaceCluesResponseSuccess | listSpaceCluesResponseError)
+
+export const getListSpaceCluesUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clues`
+}
+
+export const listSpaceClues = async (spaceId: string, options?: RequestInit): Promise<listSpaceCluesResponse> => {
+
+  return orvalFetch<listSpaceCluesResponse>(getListSpaceCluesUrl(spaceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSpaceCluesQueryKey = (spaceId: string,) => {
+    return [
+    `/api/v2/spaces/${spaceId}/clues`
+    ] as const;
+    }
+
+
+export const getListSpaceCluesQueryOptions = <TData = Awaited<ReturnType<typeof listSpaceClues>>, TError = ErrorResponse>(spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSpaceCluesQueryKey(spaceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSpaceClues>>> = ({ signal }) => listSpaceClues(spaceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: spaceId !== null && spaceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSpaceCluesQueryResult = NonNullable<Awaited<ReturnType<typeof listSpaceClues>>>
+export type ListSpaceCluesQueryError = ErrorResponse
+
+
+export function useListSpaceClues<TData = Awaited<ReturnType<typeof listSpaceClues>>, TError = ErrorResponse>(
+ spaceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSpaceClues>>,
+          TError,
+          Awaited<ReturnType<typeof listSpaceClues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSpaceClues<TData = Awaited<ReturnType<typeof listSpaceClues>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSpaceClues>>,
+          TError,
+          Awaited<ReturnType<typeof listSpaceClues>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSpaceClues<TData = Awaited<ReturnType<typeof listSpaceClues>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSpaceClues<TData = Awaited<ReturnType<typeof listSpaceClues>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpaceClues>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSpaceCluesQueryOptions(spaceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type createSpaceClueResponse200 = {
+  data: SpaceClue
+  status: 200
+}
+
+export type createSpaceClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSpaceClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type createSpaceClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type createSpaceClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createSpaceClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type createSpaceClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type createSpaceClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type createSpaceClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type createSpaceClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type createSpaceClueResponseSuccess = (createSpaceClueResponse200) & {
+  headers: Headers;
+};
+export type createSpaceClueResponseError = (createSpaceClueResponse400 | createSpaceClueResponse401 | createSpaceClueResponse403 | createSpaceClueResponse404 | createSpaceClueResponse409 | createSpaceClueResponse413 | createSpaceClueResponse422 | createSpaceClueResponse429 | createSpaceClueResponse500) & {
+  headers: Headers;
+};
+
+export type createSpaceClueResponse = (createSpaceClueResponseSuccess | createSpaceClueResponseError)
+
+export const getCreateSpaceClueUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clues`
+}
+
+export const createSpaceClue = async (spaceId: string,
+    createSpaceClue: CreateSpaceClue, options?: RequestInit): Promise<createSpaceClueResponse> => {
+
+  return orvalFetch<createSpaceClueResponse>(getCreateSpaceClueUrl(spaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createSpaceClue)
+  }
+);}
+
+
+
+
+export const getCreateSpaceClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSpaceClue>>, TError,{spaceId: string;data: CreateSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSpaceClue>>, TError,{spaceId: string;data: CreateSpaceClue}, TContext> => {
+
+const mutationKey = ['createSpaceClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSpaceClue>>, {spaceId: string;data: CreateSpaceClue}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  createSpaceClue(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSpaceClueMutationResult = NonNullable<Awaited<ReturnType<typeof createSpaceClue>>>
+    export type CreateSpaceClueMutationBody = CreateSpaceClue
+    export type CreateSpaceClueMutationError = ErrorResponse
+
+    export const useCreateSpaceClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSpaceClue>>, TError,{spaceId: string;data: CreateSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSpaceClue>>,
+        TError,
+        {spaceId: string;data: CreateSpaceClue},
+        TContext
+      > => {
+      return useMutation(getCreateSpaceClueMutationOptions(options), queryClient);
+    }
+
+export type deleteSpaceClueResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteSpaceClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteSpaceClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteSpaceClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteSpaceClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSpaceClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteSpaceClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteSpaceClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteSpaceClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteSpaceClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteSpaceClueResponseSuccess = (deleteSpaceClueResponse200) & {
+  headers: Headers;
+};
+export type deleteSpaceClueResponseError = (deleteSpaceClueResponse400 | deleteSpaceClueResponse401 | deleteSpaceClueResponse403 | deleteSpaceClueResponse404 | deleteSpaceClueResponse409 | deleteSpaceClueResponse413 | deleteSpaceClueResponse422 | deleteSpaceClueResponse429 | deleteSpaceClueResponse500) & {
+  headers: Headers;
+};
+
+export type deleteSpaceClueResponse = (deleteSpaceClueResponseSuccess | deleteSpaceClueResponseError)
+
+export const getDeleteSpaceClueUrl = (spaceId: string,
+    clueId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clues/${clueId}`
+}
+
+export const deleteSpaceClue = async (spaceId: string,
+    clueId: string, options?: RequestInit): Promise<deleteSpaceClueResponse> => {
+
+  return orvalFetch<deleteSpaceClueResponse>(getDeleteSpaceClueUrl(spaceId,clueId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSpaceClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSpaceClue>>, TError,{spaceId: string;clueId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSpaceClue>>, TError,{spaceId: string;clueId: string}, TContext> => {
+
+const mutationKey = ['deleteSpaceClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSpaceClue>>, {spaceId: string;clueId: string}> = (props) => {
+          const {spaceId,clueId} = props ?? {};
+
+          return  deleteSpaceClue(spaceId,clueId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSpaceClueMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSpaceClue>>>
+
+    export type DeleteSpaceClueMutationError = ErrorResponse
+
+    export const useDeleteSpaceClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSpaceClue>>, TError,{spaceId: string;clueId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSpaceClue>>,
+        TError,
+        {spaceId: string;clueId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteSpaceClueMutationOptions(options), queryClient);
+    }
+
+export type updateSpaceClueResponse200 = {
+  data: SpaceClue
+  status: 200
+}
+
+export type updateSpaceClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSpaceClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateSpaceClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateSpaceClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSpaceClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateSpaceClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateSpaceClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateSpaceClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateSpaceClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateSpaceClueResponseSuccess = (updateSpaceClueResponse200) & {
+  headers: Headers;
+};
+export type updateSpaceClueResponseError = (updateSpaceClueResponse400 | updateSpaceClueResponse401 | updateSpaceClueResponse403 | updateSpaceClueResponse404 | updateSpaceClueResponse409 | updateSpaceClueResponse413 | updateSpaceClueResponse422 | updateSpaceClueResponse429 | updateSpaceClueResponse500) & {
+  headers: Headers;
+};
+
+export type updateSpaceClueResponse = (updateSpaceClueResponseSuccess | updateSpaceClueResponseError)
+
+export const getUpdateSpaceClueUrl = (spaceId: string,
+    clueId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clues/${clueId}`
+}
+
+export const updateSpaceClue = async (spaceId: string,
+    clueId: string,
+    updateSpaceClue: UpdateSpaceClue, options?: RequestInit): Promise<updateSpaceClueResponse> => {
+
+  return orvalFetch<updateSpaceClueResponse>(getUpdateSpaceClueUrl(spaceId,clueId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSpaceClue)
+  }
+);}
+
+
+
+
+export const getUpdateSpaceClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpaceClue>>, TError,{spaceId: string;clueId: string;data: UpdateSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSpaceClue>>, TError,{spaceId: string;clueId: string;data: UpdateSpaceClue}, TContext> => {
+
+const mutationKey = ['updateSpaceClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSpaceClue>>, {spaceId: string;clueId: string;data: UpdateSpaceClue}> = (props) => {
+          const {spaceId,clueId,data} = props ?? {};
+
+          return  updateSpaceClue(spaceId,clueId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSpaceClueMutationResult = NonNullable<Awaited<ReturnType<typeof updateSpaceClue>>>
+    export type UpdateSpaceClueMutationBody = UpdateSpaceClue
+    export type UpdateSpaceClueMutationError = ErrorResponse
+
+    export const useUpdateSpaceClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpaceClue>>, TError,{spaceId: string;clueId: string;data: UpdateSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSpaceClue>>,
+        TError,
+        {spaceId: string;clueId: string;data: UpdateSpaceClue},
+        TContext
+      > => {
+      return useMutation(getUpdateSpaceClueMutationOptions(options), queryClient);
+    }
+
+export type publishSpaceClueResponse200 = {
+  data: PublishSpaceClueResult
+  status: 200
+}
+
+export type publishSpaceClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type publishSpaceClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type publishSpaceClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type publishSpaceClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type publishSpaceClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type publishSpaceClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type publishSpaceClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type publishSpaceClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type publishSpaceClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type publishSpaceClueResponseSuccess = (publishSpaceClueResponse200) & {
+  headers: Headers;
+};
+export type publishSpaceClueResponseError = (publishSpaceClueResponse400 | publishSpaceClueResponse401 | publishSpaceClueResponse403 | publishSpaceClueResponse404 | publishSpaceClueResponse409 | publishSpaceClueResponse413 | publishSpaceClueResponse422 | publishSpaceClueResponse429 | publishSpaceClueResponse500) & {
+  headers: Headers;
+};
+
+export type publishSpaceClueResponse = (publishSpaceClueResponseSuccess | publishSpaceClueResponseError)
+
+export const getPublishSpaceClueUrl = (spaceId: string,
+    clueId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/clues/${clueId}/publish`
+}
+
+export const publishSpaceClue = async (spaceId: string,
+    clueId: string,
+    publishSpaceClue: PublishSpaceClue, options?: RequestInit): Promise<publishSpaceClueResponse> => {
+
+  return orvalFetch<publishSpaceClueResponse>(getPublishSpaceClueUrl(spaceId,clueId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(publishSpaceClue)
+  }
+);}
+
+
+
+
+export const getPublishSpaceClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishSpaceClue>>, TError,{spaceId: string;clueId: string;data: PublishSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishSpaceClue>>, TError,{spaceId: string;clueId: string;data: PublishSpaceClue}, TContext> => {
+
+const mutationKey = ['publishSpaceClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishSpaceClue>>, {spaceId: string;clueId: string;data: PublishSpaceClue}> = (props) => {
+          const {spaceId,clueId,data} = props ?? {};
+
+          return  publishSpaceClue(spaceId,clueId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishSpaceClueMutationResult = NonNullable<Awaited<ReturnType<typeof publishSpaceClue>>>
+    export type PublishSpaceClueMutationBody = PublishSpaceClue
+    export type PublishSpaceClueMutationError = ErrorResponse
+
+    export const usePublishSpaceClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishSpaceClue>>, TError,{spaceId: string;clueId: string;data: PublishSpaceClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishSpaceClue>>,
+        TError,
+        {spaceId: string;clueId: string;data: PublishSpaceClue},
+        TContext
+      > => {
+      return useMutation(getPublishSpaceClueMutationOptions(options), queryClient);
+    }
+
+export type listInvitesResponse200 = {
+  data: InviteSummary[] | null
+  status: 200
+}
+
+export type listInvitesResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listInvitesResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listInvitesResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listInvitesResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listInvitesResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listInvitesResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listInvitesResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listInvitesResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listInvitesResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listInvitesResponseSuccess = (listInvitesResponse200) & {
+  headers: Headers;
+};
+export type listInvitesResponseError = (listInvitesResponse400 | listInvitesResponse401 | listInvitesResponse403 | listInvitesResponse404 | listInvitesResponse409 | listInvitesResponse413 | listInvitesResponse422 | listInvitesResponse429 | listInvitesResponse500) & {
+  headers: Headers;
+};
+
+export type listInvitesResponse = (listInvitesResponseSuccess | listInvitesResponseError)
+
+export const getListInvitesUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/invites`
+}
+
+export const listInvites = async (spaceId: string, options?: RequestInit): Promise<listInvitesResponse> => {
+
+  return orvalFetch<listInvitesResponse>(getListInvitesUrl(spaceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInvitesQueryKey = (spaceId: string,) => {
+    return [
+    `/api/v2/spaces/${spaceId}/invites`
+    ] as const;
+    }
+
+
+export const getListInvitesQueryOptions = <TData = Awaited<ReturnType<typeof listInvites>>, TError = ErrorResponse>(spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInvitesQueryKey(spaceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInvites>>> = ({ signal }) => listInvites(spaceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: spaceId !== null && spaceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListInvitesQueryResult = NonNullable<Awaited<ReturnType<typeof listInvites>>>
+export type ListInvitesQueryError = ErrorResponse
+
+
+export function useListInvites<TData = Awaited<ReturnType<typeof listInvites>>, TError = ErrorResponse>(
+ spaceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listInvites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInvites<TData = Awaited<ReturnType<typeof listInvites>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listInvites>>,
+          TError,
+          Awaited<ReturnType<typeof listInvites>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListInvites<TData = Awaited<ReturnType<typeof listInvites>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListInvites<TData = Awaited<ReturnType<typeof listInvites>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listInvites>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListInvitesQueryOptions(spaceId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 
@@ -4725,6 +11309,661 @@ export function useSpaceMembers<TData = Awaited<ReturnType<typeof spaceMembers>>
 
 
 
+export type removeSpaceMemberResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type removeSpaceMemberResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type removeSpaceMemberResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type removeSpaceMemberResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type removeSpaceMemberResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type removeSpaceMemberResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type removeSpaceMemberResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type removeSpaceMemberResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type removeSpaceMemberResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type removeSpaceMemberResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type removeSpaceMemberResponseSuccess = (removeSpaceMemberResponse200) & {
+  headers: Headers;
+};
+export type removeSpaceMemberResponseError = (removeSpaceMemberResponse400 | removeSpaceMemberResponse401 | removeSpaceMemberResponse403 | removeSpaceMemberResponse404 | removeSpaceMemberResponse409 | removeSpaceMemberResponse413 | removeSpaceMemberResponse422 | removeSpaceMemberResponse429 | removeSpaceMemberResponse500) & {
+  headers: Headers;
+};
+
+export type removeSpaceMemberResponse = (removeSpaceMemberResponseSuccess | removeSpaceMemberResponseError)
+
+export const getRemoveSpaceMemberUrl = (spaceId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/members/${userId}`
+}
+
+export const removeSpaceMember = async (spaceId: string,
+    userId: string, options?: RequestInit): Promise<removeSpaceMemberResponse> => {
+
+  return orvalFetch<removeSpaceMemberResponse>(getRemoveSpaceMemberUrl(spaceId,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRemoveSpaceMemberMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSpaceMember>>, TError,{spaceId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeSpaceMember>>, TError,{spaceId: string;userId: string}, TContext> => {
+
+const mutationKey = ['removeSpaceMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeSpaceMember>>, {spaceId: string;userId: string}> = (props) => {
+          const {spaceId,userId} = props ?? {};
+
+          return  removeSpaceMember(spaceId,userId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveSpaceMemberMutationResult = NonNullable<Awaited<ReturnType<typeof removeSpaceMember>>>
+
+    export type RemoveSpaceMemberMutationError = ErrorResponse
+
+    export const useRemoveSpaceMember = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSpaceMember>>, TError,{spaceId: string;userId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeSpaceMember>>,
+        TError,
+        {spaceId: string;userId: string},
+        TContext
+      > => {
+      return useMutation(getRemoveSpaceMemberMutationOptions(options), queryClient);
+    }
+
+export type updateSpaceMemberRoleResponse200 = {
+  data: Member
+  status: 200
+}
+
+export type updateSpaceMemberRoleResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSpaceMemberRoleResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateSpaceMemberRoleResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateSpaceMemberRoleResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSpaceMemberRoleResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateSpaceMemberRoleResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateSpaceMemberRoleResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateSpaceMemberRoleResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateSpaceMemberRoleResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateSpaceMemberRoleResponseSuccess = (updateSpaceMemberRoleResponse200) & {
+  headers: Headers;
+};
+export type updateSpaceMemberRoleResponseError = (updateSpaceMemberRoleResponse400 | updateSpaceMemberRoleResponse401 | updateSpaceMemberRoleResponse403 | updateSpaceMemberRoleResponse404 | updateSpaceMemberRoleResponse409 | updateSpaceMemberRoleResponse413 | updateSpaceMemberRoleResponse422 | updateSpaceMemberRoleResponse429 | updateSpaceMemberRoleResponse500) & {
+  headers: Headers;
+};
+
+export type updateSpaceMemberRoleResponse = (updateSpaceMemberRoleResponseSuccess | updateSpaceMemberRoleResponseError)
+
+export const getUpdateSpaceMemberRoleUrl = (spaceId: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/members/${userId}`
+}
+
+export const updateSpaceMemberRole = async (spaceId: string,
+    userId: string,
+    updateSpaceMemberRole: UpdateSpaceMemberRole, options?: RequestInit): Promise<updateSpaceMemberRoleResponse> => {
+
+  return orvalFetch<updateSpaceMemberRoleResponse>(getUpdateSpaceMemberRoleUrl(spaceId,userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSpaceMemberRole)
+  }
+);}
+
+
+
+
+export const getUpdateSpaceMemberRoleMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpaceMemberRole>>, TError,{spaceId: string;userId: string;data: UpdateSpaceMemberRole}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSpaceMemberRole>>, TError,{spaceId: string;userId: string;data: UpdateSpaceMemberRole}, TContext> => {
+
+const mutationKey = ['updateSpaceMemberRole'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSpaceMemberRole>>, {spaceId: string;userId: string;data: UpdateSpaceMemberRole}> = (props) => {
+          const {spaceId,userId,data} = props ?? {};
+
+          return  updateSpaceMemberRole(spaceId,userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSpaceMemberRoleMutationResult = NonNullable<Awaited<ReturnType<typeof updateSpaceMemberRole>>>
+    export type UpdateSpaceMemberRoleMutationBody = UpdateSpaceMemberRole
+    export type UpdateSpaceMemberRoleMutationError = ErrorResponse
+
+    export const useUpdateSpaceMemberRole = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSpaceMemberRole>>, TError,{spaceId: string;userId: string;data: UpdateSpaceMemberRole}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSpaceMemberRole>>,
+        TError,
+        {spaceId: string;userId: string;data: UpdateSpaceMemberRole},
+        TContext
+      > => {
+      return useMutation(getUpdateSpaceMemberRoleMutationOptions(options), queryClient);
+    }
+
+export type listSpacePluginsResponse200 = {
+  data: ToolPlugin[] | null
+  status: 200
+}
+
+export type listSpacePluginsResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type listSpacePluginsResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type listSpacePluginsResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type listSpacePluginsResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type listSpacePluginsResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type listSpacePluginsResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type listSpacePluginsResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type listSpacePluginsResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type listSpacePluginsResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type listSpacePluginsResponseSuccess = (listSpacePluginsResponse200) & {
+  headers: Headers;
+};
+export type listSpacePluginsResponseError = (listSpacePluginsResponse400 | listSpacePluginsResponse401 | listSpacePluginsResponse403 | listSpacePluginsResponse404 | listSpacePluginsResponse409 | listSpacePluginsResponse413 | listSpacePluginsResponse422 | listSpacePluginsResponse429 | listSpacePluginsResponse500) & {
+  headers: Headers;
+};
+
+export type listSpacePluginsResponse = (listSpacePluginsResponseSuccess | listSpacePluginsResponseError)
+
+export const getListSpacePluginsUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/plugins`
+}
+
+export const listSpacePlugins = async (spaceId: string, options?: RequestInit): Promise<listSpacePluginsResponse> => {
+
+  return orvalFetch<listSpacePluginsResponse>(getListSpacePluginsUrl(spaceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSpacePluginsQueryKey = (spaceId: string,) => {
+    return [
+    `/api/v2/spaces/${spaceId}/plugins`
+    ] as const;
+    }
+
+
+export const getListSpacePluginsQueryOptions = <TData = Awaited<ReturnType<typeof listSpacePlugins>>, TError = ErrorResponse>(spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSpacePluginsQueryKey(spaceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSpacePlugins>>> = ({ signal }) => listSpacePlugins(spaceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: spaceId !== null && spaceId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSpacePluginsQueryResult = NonNullable<Awaited<ReturnType<typeof listSpacePlugins>>>
+export type ListSpacePluginsQueryError = ErrorResponse
+
+
+export function useListSpacePlugins<TData = Awaited<ReturnType<typeof listSpacePlugins>>, TError = ErrorResponse>(
+ spaceId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSpacePlugins>>,
+          TError,
+          Awaited<ReturnType<typeof listSpacePlugins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSpacePlugins<TData = Awaited<ReturnType<typeof listSpacePlugins>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSpacePlugins>>,
+          TError,
+          Awaited<ReturnType<typeof listSpacePlugins>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSpacePlugins<TData = Awaited<ReturnType<typeof listSpacePlugins>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListSpacePlugins<TData = Awaited<ReturnType<typeof listSpacePlugins>>, TError = ErrorResponse>(
+ spaceId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSpacePlugins>>, TError, TData>>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSpacePluginsQueryOptions(spaceId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export type unbindSpacePluginResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type unbindSpacePluginResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type unbindSpacePluginResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type unbindSpacePluginResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type unbindSpacePluginResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type unbindSpacePluginResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type unbindSpacePluginResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type unbindSpacePluginResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type unbindSpacePluginResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type unbindSpacePluginResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type unbindSpacePluginResponseSuccess = (unbindSpacePluginResponse200) & {
+  headers: Headers;
+};
+export type unbindSpacePluginResponseError = (unbindSpacePluginResponse400 | unbindSpacePluginResponse401 | unbindSpacePluginResponse403 | unbindSpacePluginResponse404 | unbindSpacePluginResponse409 | unbindSpacePluginResponse413 | unbindSpacePluginResponse422 | unbindSpacePluginResponse429 | unbindSpacePluginResponse500) & {
+  headers: Headers;
+};
+
+export type unbindSpacePluginResponse = (unbindSpacePluginResponseSuccess | unbindSpacePluginResponseError)
+
+export const getUnbindSpacePluginUrl = (spaceId: string,
+    pluginId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/plugins/${pluginId}`
+}
+
+export const unbindSpacePlugin = async (spaceId: string,
+    pluginId: string, options?: RequestInit): Promise<unbindSpacePluginResponse> => {
+
+  return orvalFetch<unbindSpacePluginResponse>(getUnbindSpacePluginUrl(spaceId,pluginId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getUnbindSpacePluginMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unbindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext> => {
+
+const mutationKey = ['unbindSpacePlugin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unbindSpacePlugin>>, {spaceId: string;pluginId: string}> = (props) => {
+          const {spaceId,pluginId} = props ?? {};
+
+          return  unbindSpacePlugin(spaceId,pluginId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnbindSpacePluginMutationResult = NonNullable<Awaited<ReturnType<typeof unbindSpacePlugin>>>
+
+    export type UnbindSpacePluginMutationError = ErrorResponse
+
+    export const useUnbindSpacePlugin = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unbindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unbindSpacePlugin>>,
+        TError,
+        {spaceId: string;pluginId: string},
+        TContext
+      > => {
+      return useMutation(getUnbindSpacePluginMutationOptions(options), queryClient);
+    }
+
+export type bindSpacePluginResponse200 = {
+  data: ToolPlugin
+  status: 200
+}
+
+export type bindSpacePluginResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type bindSpacePluginResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type bindSpacePluginResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type bindSpacePluginResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type bindSpacePluginResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type bindSpacePluginResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type bindSpacePluginResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type bindSpacePluginResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type bindSpacePluginResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type bindSpacePluginResponseSuccess = (bindSpacePluginResponse200) & {
+  headers: Headers;
+};
+export type bindSpacePluginResponseError = (bindSpacePluginResponse400 | bindSpacePluginResponse401 | bindSpacePluginResponse403 | bindSpacePluginResponse404 | bindSpacePluginResponse409 | bindSpacePluginResponse413 | bindSpacePluginResponse422 | bindSpacePluginResponse429 | bindSpacePluginResponse500) & {
+  headers: Headers;
+};
+
+export type bindSpacePluginResponse = (bindSpacePluginResponseSuccess | bindSpacePluginResponseError)
+
+export const getBindSpacePluginUrl = (spaceId: string,
+    pluginId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/plugins/${pluginId}`
+}
+
+export const bindSpacePlugin = async (spaceId: string,
+    pluginId: string, options?: RequestInit): Promise<bindSpacePluginResponse> => {
+
+  return orvalFetch<bindSpacePluginResponse>(getBindSpacePluginUrl(spaceId,pluginId),
+  {
+    ...options,
+    method: 'PUT'
+
+
+  }
+);}
+
+
+
+
+export const getBindSpacePluginMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof bindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext> => {
+
+const mutationKey = ['bindSpacePlugin'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof bindSpacePlugin>>, {spaceId: string;pluginId: string}> = (props) => {
+          const {spaceId,pluginId} = props ?? {};
+
+          return  bindSpacePlugin(spaceId,pluginId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BindSpacePluginMutationResult = NonNullable<Awaited<ReturnType<typeof bindSpacePlugin>>>
+
+    export type BindSpacePluginMutationError = ErrorResponse
+
+    export const useBindSpacePlugin = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof bindSpacePlugin>>, TError,{spaceId: string;pluginId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof bindSpacePlugin>>,
+        TError,
+        {spaceId: string;pluginId: string},
+        TContext
+      > => {
+      return useMutation(getBindSpacePluginMutationOptions(options), queryClient);
+    }
+
 export type roomsResponse200 = {
   data: Room[] | null
   status: 200
@@ -4947,14 +12186,14 @@ export const getCreateRoomUrl = (spaceId: string,) => {
 }
 
 export const createRoom = async (spaceId: string,
-    name: Name, options?: RequestInit): Promise<createRoomResponse> => {
+    createRoom: CreateRoom, options?: RequestInit): Promise<createRoomResponse> => {
 
   return orvalFetch<createRoomResponse>(getCreateRoomUrl(spaceId),
   {
     ...options,
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(name)
+    body: JSON.stringify(createRoom)
   }
 );}
 
@@ -4962,8 +12201,8 @@ export const createRoom = async (spaceId: string,
 
 
 export const getCreateRoomMutationOptions = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: Name}, TContext>, request?: SecondParameter<typeof orvalFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: Name}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: CreateRoom}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: CreateRoom}, TContext> => {
 
 const mutationKey = ['createRoom'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4975,7 +12214,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRoom>>, {spaceId: string;data: Name}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRoom>>, {spaceId: string;data: CreateRoom}> = (props) => {
           const {spaceId,data} = props ?? {};
 
           return  createRoom(spaceId,data,requestOptions)
@@ -4989,16 +12228,638 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type CreateRoomMutationResult = NonNullable<Awaited<ReturnType<typeof createRoom>>>
-    export type CreateRoomMutationBody = Name
+    export type CreateRoomMutationBody = CreateRoom
     export type CreateRoomMutationError = ErrorResponse
 
     export const useCreateRoom = <TError = ErrorResponse,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: Name}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRoom>>, TError,{spaceId: string;data: CreateRoom}, TContext>, request?: SecondParameter<typeof orvalFetch>}
  , queryClient?: QueryClient): UseMutationResult<
         Awaited<ReturnType<typeof createRoom>>,
         TError,
-        {spaceId: string;data: Name},
+        {spaceId: string;data: CreateRoom},
         TContext
       > => {
       return useMutation(getCreateRoomMutationOptions(options), queryClient);
+    }
+
+export type createSavedClueResponse200 = {
+  data: SavedClue
+  status: 200
+}
+
+export type createSavedClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type createSavedClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type createSavedClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type createSavedClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type createSavedClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type createSavedClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type createSavedClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type createSavedClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type createSavedClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type createSavedClueResponseSuccess = (createSavedClueResponse200) & {
+  headers: Headers;
+};
+export type createSavedClueResponseError = (createSavedClueResponse400 | createSavedClueResponse401 | createSavedClueResponse403 | createSavedClueResponse404 | createSavedClueResponse409 | createSavedClueResponse413 | createSavedClueResponse422 | createSavedClueResponse429 | createSavedClueResponse500) & {
+  headers: Headers;
+};
+
+export type createSavedClueResponse = (createSavedClueResponseSuccess | createSavedClueResponseError)
+
+export const getCreateSavedClueUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/saved-clues`
+}
+
+export const createSavedClue = async (spaceId: string,
+    createSavedClue: CreateSavedClue, options?: RequestInit): Promise<createSavedClueResponse> => {
+
+  return orvalFetch<createSavedClueResponse>(getCreateSavedClueUrl(spaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createSavedClue)
+  }
+);}
+
+
+
+
+export const getCreateSavedClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedClue>>, TError,{spaceId: string;data: CreateSavedClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSavedClue>>, TError,{spaceId: string;data: CreateSavedClue}, TContext> => {
+
+const mutationKey = ['createSavedClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSavedClue>>, {spaceId: string;data: CreateSavedClue}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  createSavedClue(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSavedClueMutationResult = NonNullable<Awaited<ReturnType<typeof createSavedClue>>>
+    export type CreateSavedClueMutationBody = CreateSavedClue
+    export type CreateSavedClueMutationError = ErrorResponse
+
+    export const useCreateSavedClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSavedClue>>, TError,{spaceId: string;data: CreateSavedClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createSavedClue>>,
+        TError,
+        {spaceId: string;data: CreateSavedClue},
+        TContext
+      > => {
+      return useMutation(getCreateSavedClueMutationOptions(options), queryClient);
+    }
+
+export type deleteSavedClueResponse200 = {
+  data: Ok
+  status: 200
+}
+
+export type deleteSavedClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type deleteSavedClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type deleteSavedClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type deleteSavedClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type deleteSavedClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type deleteSavedClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type deleteSavedClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type deleteSavedClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type deleteSavedClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type deleteSavedClueResponseSuccess = (deleteSavedClueResponse200) & {
+  headers: Headers;
+};
+export type deleteSavedClueResponseError = (deleteSavedClueResponse400 | deleteSavedClueResponse401 | deleteSavedClueResponse403 | deleteSavedClueResponse404 | deleteSavedClueResponse409 | deleteSavedClueResponse413 | deleteSavedClueResponse422 | deleteSavedClueResponse429 | deleteSavedClueResponse500) & {
+  headers: Headers;
+};
+
+export type deleteSavedClueResponse = (deleteSavedClueResponseSuccess | deleteSavedClueResponseError)
+
+export const getDeleteSavedClueUrl = (spaceId: string,
+    savedClueId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/saved-clues/${savedClueId}`
+}
+
+export const deleteSavedClue = async (spaceId: string,
+    savedClueId: string, options?: RequestInit): Promise<deleteSavedClueResponse> => {
+
+  return orvalFetch<deleteSavedClueResponse>(getDeleteSavedClueUrl(spaceId,savedClueId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteSavedClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedClue>>, TError,{spaceId: string;savedClueId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSavedClue>>, TError,{spaceId: string;savedClueId: string}, TContext> => {
+
+const mutationKey = ['deleteSavedClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSavedClue>>, {spaceId: string;savedClueId: string}> = (props) => {
+          const {spaceId,savedClueId} = props ?? {};
+
+          return  deleteSavedClue(spaceId,savedClueId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSavedClueMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSavedClue>>>
+
+    export type DeleteSavedClueMutationError = ErrorResponse
+
+    export const useDeleteSavedClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSavedClue>>, TError,{spaceId: string;savedClueId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSavedClue>>,
+        TError,
+        {spaceId: string;savedClueId: string},
+        TContext
+      > => {
+      return useMutation(getDeleteSavedClueMutationOptions(options), queryClient);
+    }
+
+export type updateSavedClueResponse200 = {
+  data: SavedClue
+  status: 200
+}
+
+export type updateSavedClueResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type updateSavedClueResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type updateSavedClueResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type updateSavedClueResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type updateSavedClueResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type updateSavedClueResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type updateSavedClueResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type updateSavedClueResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type updateSavedClueResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type updateSavedClueResponseSuccess = (updateSavedClueResponse200) & {
+  headers: Headers;
+};
+export type updateSavedClueResponseError = (updateSavedClueResponse400 | updateSavedClueResponse401 | updateSavedClueResponse403 | updateSavedClueResponse404 | updateSavedClueResponse409 | updateSavedClueResponse413 | updateSavedClueResponse422 | updateSavedClueResponse429 | updateSavedClueResponse500) & {
+  headers: Headers;
+};
+
+export type updateSavedClueResponse = (updateSavedClueResponseSuccess | updateSavedClueResponseError)
+
+export const getUpdateSavedClueUrl = (spaceId: string,
+    savedClueId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/saved-clues/${savedClueId}`
+}
+
+export const updateSavedClue = async (spaceId: string,
+    savedClueId: string,
+    updateSavedClue: UpdateSavedClue, options?: RequestInit): Promise<updateSavedClueResponse> => {
+
+  return orvalFetch<updateSavedClueResponse>(getUpdateSavedClueUrl(spaceId,savedClueId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(updateSavedClue)
+  }
+);}
+
+
+
+
+export const getUpdateSavedClueMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedClue>>, TError,{spaceId: string;savedClueId: string;data: UpdateSavedClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSavedClue>>, TError,{spaceId: string;savedClueId: string;data: UpdateSavedClue}, TContext> => {
+
+const mutationKey = ['updateSavedClue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSavedClue>>, {spaceId: string;savedClueId: string;data: UpdateSavedClue}> = (props) => {
+          const {spaceId,savedClueId,data} = props ?? {};
+
+          return  updateSavedClue(spaceId,savedClueId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSavedClueMutationResult = NonNullable<Awaited<ReturnType<typeof updateSavedClue>>>
+    export type UpdateSavedClueMutationBody = UpdateSavedClue
+    export type UpdateSavedClueMutationError = ErrorResponse
+
+    export const useUpdateSavedClue = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSavedClue>>, TError,{spaceId: string;savedClueId: string;data: UpdateSavedClue}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof updateSavedClue>>,
+        TError,
+        {spaceId: string;savedClueId: string;data: UpdateSavedClue},
+        TContext
+      > => {
+      return useMutation(getUpdateSavedClueMutationOptions(options), queryClient);
+    }
+
+export type transferSpaceResponse200 = {
+  data: Space
+  status: 200
+}
+
+export type transferSpaceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type transferSpaceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type transferSpaceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type transferSpaceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type transferSpaceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type transferSpaceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type transferSpaceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type transferSpaceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type transferSpaceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type transferSpaceResponseSuccess = (transferSpaceResponse200) & {
+  headers: Headers;
+};
+export type transferSpaceResponseError = (transferSpaceResponse400 | transferSpaceResponse401 | transferSpaceResponse403 | transferSpaceResponse404 | transferSpaceResponse409 | transferSpaceResponse413 | transferSpaceResponse422 | transferSpaceResponse429 | transferSpaceResponse500) & {
+  headers: Headers;
+};
+
+export type transferSpaceResponse = (transferSpaceResponseSuccess | transferSpaceResponseError)
+
+export const getTransferSpaceUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/transfer`
+}
+
+export const transferSpace = async (spaceId: string,
+    transferSpace: TransferSpace, options?: RequestInit): Promise<transferSpaceResponse> => {
+
+  return orvalFetch<transferSpaceResponse>(getTransferSpaceUrl(spaceId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(transferSpace)
+  }
+);}
+
+
+
+
+export const getTransferSpaceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferSpace>>, TError,{spaceId: string;data: TransferSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transferSpace>>, TError,{spaceId: string;data: TransferSpace}, TContext> => {
+
+const mutationKey = ['transferSpace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transferSpace>>, {spaceId: string;data: TransferSpace}> = (props) => {
+          const {spaceId,data} = props ?? {};
+
+          return  transferSpace(spaceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransferSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof transferSpace>>>
+    export type TransferSpaceMutationBody = TransferSpace
+    export type TransferSpaceMutationError = ErrorResponse
+
+    export const useTransferSpace = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transferSpace>>, TError,{spaceId: string;data: TransferSpace}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof transferSpace>>,
+        TError,
+        {spaceId: string;data: TransferSpace},
+        TContext
+      > => {
+      return useMutation(getTransferSpaceMutationOptions(options), queryClient);
+    }
+
+export type unveilSpaceResponse200 = {
+  data: Space
+  status: 200
+}
+
+export type unveilSpaceResponse400 = {
+  data: ErrorResponse
+  status: 400
+}
+
+export type unveilSpaceResponse401 = {
+  data: ErrorResponse
+  status: 401
+}
+
+export type unveilSpaceResponse403 = {
+  data: ErrorResponse
+  status: 403
+}
+
+export type unveilSpaceResponse404 = {
+  data: ErrorResponse
+  status: 404
+}
+
+export type unveilSpaceResponse409 = {
+  data: ErrorResponse
+  status: 409
+}
+
+export type unveilSpaceResponse413 = {
+  data: ErrorResponse
+  status: 413
+}
+
+export type unveilSpaceResponse422 = {
+  data: ErrorResponse
+  status: 422
+}
+
+export type unveilSpaceResponse429 = {
+  data: ErrorResponse
+  status: 429
+}
+
+export type unveilSpaceResponse500 = {
+  data: ErrorResponse
+  status: 500
+}
+
+export type unveilSpaceResponseSuccess = (unveilSpaceResponse200) & {
+  headers: Headers;
+};
+export type unveilSpaceResponseError = (unveilSpaceResponse400 | unveilSpaceResponse401 | unveilSpaceResponse403 | unveilSpaceResponse404 | unveilSpaceResponse409 | unveilSpaceResponse413 | unveilSpaceResponse422 | unveilSpaceResponse429 | unveilSpaceResponse500) & {
+  headers: Headers;
+};
+
+export type unveilSpaceResponse = (unveilSpaceResponseSuccess | unveilSpaceResponseError)
+
+export const getUnveilSpaceUrl = (spaceId: string,) => {
+
+
+
+
+  return `/api/v2/spaces/${spaceId}/unveil`
+}
+
+export const unveilSpace = async (spaceId: string, options?: RequestInit): Promise<unveilSpaceResponse> => {
+
+  return orvalFetch<unveilSpaceResponse>(getUnveilSpaceUrl(spaceId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getUnveilSpaceMutationOptions = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unveilSpace>>, TError,{spaceId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unveilSpace>>, TError,{spaceId: string}, TContext> => {
+
+const mutationKey = ['unveilSpace'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unveilSpace>>, {spaceId: string}> = (props) => {
+          const {spaceId} = props ?? {};
+
+          return  unveilSpace(spaceId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnveilSpaceMutationResult = NonNullable<Awaited<ReturnType<typeof unveilSpace>>>
+
+    export type UnveilSpaceMutationError = ErrorResponse
+
+    export const useUnveilSpace = <TError = ErrorResponse,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unveilSpace>>, TError,{spaceId: string}, TContext>, request?: SecondParameter<typeof orvalFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unveilSpace>>,
+        TError,
+        {spaceId: string},
+        TContext
+      > => {
+      return useMutation(getUnveilSpaceMutationOptions(options), queryClient);
     }

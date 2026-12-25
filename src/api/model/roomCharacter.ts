@@ -4,12 +4,14 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { RoomCharacterKind } from './roomCharacterKind.ts';
 import type { SenderSnapshot } from './senderSnapshot.ts';
 
 export interface RoomCharacter {
   canAct: boolean;
   canPresent: boolean;
   data: unknown;
+  kind: RoomCharacterKind;
   presentation: SenderSnapshot;
   revision: string;
   roomCharacterId: string;

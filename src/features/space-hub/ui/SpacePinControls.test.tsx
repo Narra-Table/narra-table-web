@@ -10,6 +10,9 @@ const navigate = vi.hoisted(() => vi.fn());
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigate }));
 
 const space: SpaceListItem = {
+  allowCustomBotMask: false,
+  archived: false,
+  description: '一场发生在雨夜庄园的调查。',
   firstRoomId: 'room-1',
   frozen: false,
   name: '迷雾庄园',
@@ -78,6 +81,60 @@ describe('space hub pin controls', () => {
     expect(details?.querySelectorAll('.mt-3')).toHaveLength(2);
     fireEvent.click(enter);
     expect(navigate).toHaveBeenCalledWith({
+      to: '/spaces/$spaceId',
+      params: { spaceId: 'space-1' },
+    });
+  });
+
+  it('displays space description and archived badge on SpaceCard and FeaturedSpaceStage', () => {
+    const archivedSpace: SpaceListItem = {
+      ...space,
+      archived: true,
+      description: '已结团的经典调查档案',
+    };
+    const { rerender } = render(
+      <SpaceCard
+        space={archivedSpace}
+        layoutHash={0}
+        cardLayout="portrait"
+        fallbackLandscape={false}
+        pinned={false}
+        onTogglePin={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('已归档')).toBeDefined();
+    expect(screen.getByText('已结团的经典调查档案')).toBeDefined();
+
+    rerender(<FeaturedSpaceStage space={archivedSpace} pinned={false} onTogglePin={vi.fn()} />);
+    expect(screen.getByText('已归档')).toBeDefined();
+    expect(screen.getByText('已结团的经典调查档案')).toBeDefined();
+  });
+
+  it('enters space when clicking SpaceCard or FeaturedSpaceStage title directly', () => {
+    const { rerender } = render(
+      <SpaceCard
+        space={space}
+        layoutHash={0}
+        cardLayout="portrait"
+        fallbackLandscape={false}
+        pinned={false}
+        onTogglePin={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('heading', { name: '迷雾庄园' }));
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith({
+      to: '/spaces/$spaceId',
+      params: { spaceId: 'space-1' },
+    });
+
+    navigate.mockClear();
+    rerender(<FeaturedSpaceStage space={space} pinned={false} onTogglePin={vi.fn()} />);
+    fireEvent.click(screen.getByRole('heading', { name: '迷雾庄园' }));
+    expect(navigate).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenLastCalledWith({
       to: '/spaces/$spaceId',
       params: { spaceId: 'space-1' },
     });

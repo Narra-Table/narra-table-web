@@ -6,6 +6,7 @@
  */
 import type { MessageAudience } from './messageAudience.ts';
 import type { MessageBlocksItem } from './messageBlocksItem.ts';
+import type { MessageSource } from './messageSource.ts';
 import type { QuoteView } from './quoteView.ts';
 import type { SenderSnapshot } from './senderSnapshot.ts';
 
@@ -15,12 +16,19 @@ export interface Message {
   blocks: MessageBlocksItem[] | null;
   canDelete: boolean;
   canEdit: boolean;
+  canRecall: boolean;
+  canRestore: boolean;
   createdAt: string;
   editedAt?: string;
   invocationId?: string;
+  maskId?: string;
   messageId: string;
+  position: number;
   quote?: QuoteView;
+  recalled?: boolean;
+  recalledByOwner?: boolean;
   revision: string;
   roomId: string;
   senderSnapshot: SenderSnapshot;
+  source: MessageSource;
 }

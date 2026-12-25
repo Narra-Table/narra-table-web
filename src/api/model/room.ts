@@ -4,10 +4,16 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { RoomAvatarMedia } from './roomAvatarMedia.ts';
 
 export interface Room {
+  avatarMedia?: RoomAvatarMedia;
+  description: string;
   joined: boolean;
   name: string;
+  orderRevision: string;
   roomId: string;
   spaceId: string;
+  unreadCount: number;
+  visibility: string;
 }

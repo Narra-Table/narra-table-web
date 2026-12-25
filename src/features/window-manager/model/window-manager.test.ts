@@ -47,7 +47,9 @@ describe('window manager model', () => {
     expect(state).toEqual({ version: 2, windows: [], focusedWindowId: null, scrollLeft: 240.5 });
   });
 
-  it('snaps widths to one third, one half, two thirds or full width', () => {
+  it('snaps widths to one quarter, one third, one half, two thirds or full width', () => {
+    expect(snapWindowWidth(0.2)).toBe(1 / 4);
+    expect(snapWindowWidth(0.27)).toBe(1 / 4);
     expect(snapWindowWidth(0.3)).toBe(1 / 3);
     expect(snapWindowWidth(0.45)).toBe(1 / 2);
     expect(snapWindowWidth(0.7)).toBe(2 / 3);

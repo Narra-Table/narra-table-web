@@ -4,10 +4,12 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { CharacterInputKind } from './characterInputKind.ts';
 import type { SenderSnapshot } from './senderSnapshot.ts';
 
 export interface CharacterInput {
   data: unknown;
+  kind?: CharacterInputKind;
   presentation: SenderSnapshot;
   ruleId: string;
 }

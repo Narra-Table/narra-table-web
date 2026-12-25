@@ -12,6 +12,7 @@ import {
 
 const sampleContext: BridgeContext = {
   roomId: 'room-1',
+  viewerUserId: 'user-1',
   plugin: {
     pluginId: 'mvp.test',
     implementationVersion: '0.1.0',
@@ -28,6 +29,9 @@ const sampleContext: BridgeContext = {
   view: {
     messages: [],
     characters: [],
+    members: [],
+    roomStates: [],
+    orderRevision: '0',
   },
 };
 
@@ -98,6 +102,20 @@ describe('createPluginBridgeSession', () => {
 
     session.sendInit();
     expect(posted.at(-1)).toEqual({ type: 'bridge.init', nonce: 'nonce-xyz' });
+
+    session.sendInit({ focusCharacterId: 'rc-initial' });
+    expect(posted.at(-1)).toEqual({
+      type: 'bridge.init',
+      nonce: 'nonce-xyz',
+      focusCharacterId: 'rc-initial',
+    });
+
+    session.focusCharacter('rc-2');
+    expect(posted.at(-1)).toEqual({
+      type: 'bridge.focusCharacter',
+      nonce: 'nonce-xyz',
+      roomCharacterId: 'rc-2',
+    });
 
     // Forged source must be ignored
     await session.handleMessageEvent({

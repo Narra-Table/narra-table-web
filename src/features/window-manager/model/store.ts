@@ -14,6 +14,7 @@ export interface WindowManagerActions {
   open(input: OpenWindowInput): WindowInstanceId;
   close(instanceId: WindowInstanceId): void;
   focus(instanceId: WindowInstanceId): void;
+  reorder(fromInstanceId: WindowInstanceId, toInstanceId: WindowInstanceId): void;
   resize(instanceId: WindowInstanceId, width: number): void;
   setScrollLeft(scrollLeft: number): void;
   setWindowState(instanceId: WindowInstanceId, state: unknown): void;
@@ -101,6 +102,17 @@ export function createWindowManagerStore(
         return;
       }
       replace({ ...state, focusedWindowId: instanceId });
+    },
+    reorder: (fromInstanceId, toInstanceId) => {
+      if (fromInstanceId === toInstanceId) return;
+      const fromIndex = state.windows.findIndex((window) => window.instanceId === fromInstanceId);
+      const toIndex = state.windows.findIndex((window) => window.instanceId === toInstanceId);
+      if (fromIndex < 0 || toIndex < 0) return;
+      const windows = [...state.windows];
+      const [moved] = windows.splice(fromIndex, 1);
+      if (!moved) return;
+      windows.splice(toIndex, 0, moved);
+      replace({ ...state, windows });
     },
     resize: (instanceId, width) => {
       const snappedWidth = snapWindowWidth(width);

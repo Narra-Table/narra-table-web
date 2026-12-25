@@ -104,9 +104,14 @@ export interface PluginBridgeSessionOptions {
   onClose?: () => void;
 }
 
+export interface PluginBridgeInitOptions {
+  focusCharacterId?: string;
+}
+
 export interface PluginBridgeSession {
   handleMessageEvent: (event: { source: unknown; data: unknown }) => Promise<void>;
-  sendInit: () => void;
+  sendInit: (initial?: PluginBridgeInitOptions) => void;
+  focusCharacter: (roomCharacterId: string) => void;
   notifyChanged: () => void;
   isSubscribed: () => boolean;
   dispose: () => void;
@@ -138,12 +143,28 @@ export function createPluginBridgeSession(
   }
 
   return {
-    sendInit() {
+    sendInit(initial) {
       if (disposed) return;
+      const focusCharacterId = initial?.focusCharacterId?.trim();
       options.getTargetWindow()?.postMessage(
         {
           type: 'bridge.init',
           nonce: options.nonce,
+          ...(focusCharacterId ? { focusCharacterId } : {}),
+        },
+        '*',
+      );
+    },
+
+    focusCharacter(roomCharacterId) {
+      if (disposed) return;
+      const trimmed = roomCharacterId.trim();
+      if (!trimmed) return;
+      options.getTargetWindow()?.postMessage(
+        {
+          type: 'bridge.focusCharacter',
+          nonce: options.nonce,
+          roomCharacterId: trimmed,
         },
         '*',
       );

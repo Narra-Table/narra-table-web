@@ -1,4 +1,4 @@
-import { Minus, X } from 'lucide-react';
+import { Maximize2, Minimize2, X } from 'lucide-react';
 import {
   Component,
   useCallback,
@@ -14,12 +14,14 @@ import { matchesMediaQuery, useMediaQuery } from '@/lib/responsive';
 import type { WindowManagerStore } from '../model/store';
 import {
   snapWindowWidth,
+  WINDOW_DRAG_MIME,
   WINDOW_WIDTHS,
   type WindowInstance,
   type WindowManagerState,
   type WindowWidth,
 } from '../model/window-manager';
 import { useEdgeAutoScroll } from './useEdgeAutoScroll';
+import { WindowContextMenu, type WindowContextMenuState } from './WindowContextMenu';
 
 export interface WindowManagerProps {
   edgeAutoScroll?: boolean;
@@ -55,18 +57,20 @@ function widthClass(width: WindowWidth): string {
   if (width === 1) return 'w-full';
   if (width === 2 / 3) return 'w-2/3';
   if (width === 1 / 2) return 'w-1/2';
-  return 'w-1/3';
+  if (width === 1 / 3) return 'w-1/3';
+  return 'w-1/4';
 }
 
 function widthLabel(width: WindowWidth): string {
   if (width === 1) return '全宽';
   if (width === 2 / 3) return '三分之二';
   if (width === 1 / 2) return '二分之一';
-  return '三分之一';
+  if (width === 1 / 3) return '三分之一';
+  return '四分之一';
 }
 
 function clampPreviewWidth(width: number): number {
-  return Math.min(1, Math.max(1 / 3, width));
+  return Math.min(1, Math.max(1 / 4, width));
 }
 
 interface WindowResizeHandleProps {
@@ -150,7 +154,7 @@ function WindowResizeHandle({
     const direction =
       distanceFromRight < AUTO_SCROLL_EDGE_SIZE && previewWidth < 1
         ? 1
-        : distanceFromLeft < AUTO_SCROLL_EDGE_SIZE && previewWidth > 1 / 3
+        : distanceFromLeft < AUTO_SCROLL_EDGE_SIZE && previewWidth > 1 / 4
           ? -1
           : 0;
 
@@ -241,17 +245,34 @@ function WindowResizeHandle({
     onResize(WINDOW_WIDTHS[nextIndex] ?? snappedWidth);
   };
 
+  const cycleWidth = () => {
+    const currentIndex = WINDOW_WIDTHS.indexOf(snappedWidth);
+    const nextIndex = (currentIndex + 1) % WINDOW_WIDTHS.length;
+    onResize(WINDOW_WIDTHS[nextIndex] ?? WINDOW_WIDTHS[0]);
+  };
+
   return (
     <div
       role="separator"
+      title="拖动调整宽度，双击切换宽度"
       aria-label={`调整${title}窗口宽度`}
       aria-orientation="vertical"
-      aria-valuemin={33}
+      aria-valuemin={25}
       aria-valuemax={100}
       aria-valuenow={Math.round(snappedWidth * 100)}
       aria-valuetext={widthLabel(snappedWidth)}
       tabIndex={0}
-      className="group absolute inset-y-0 right-0 z-20 w-2 cursor-col-resize touch-none select-none outline-none"
+      className={cn(
+        'group absolute inset-y-0 right-0 z-20 w-1.5 cursor-col-resize touch-none select-none outline-none transition-colors duration-150 hover:bg-accent/50 focus-visible:bg-accent/50',
+        dragging && 'bg-accent/50',
+      )}
+      onDoubleClick={(event) => {
+        if (drag.current) return;
+        event.preventDefault();
+        event.currentTarget.parentElement?.style.removeProperty('width');
+        onFocus();
+        cycleWidth();
+      }}
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         const windowElement = event.currentTarget.parentElement;
@@ -321,8 +342,9 @@ function WindowResizeHandle({
       }}
     >
       <span
+        aria-hidden="true"
         className={cn(
-          'absolute inset-y-0 right-0 w-1 bg-info transition-opacity duration-150',
+          'pointer-events-none absolute inset-y-0 right-0 w-0.5 bg-accent transition-opacity duration-150',
           dragging
             ? 'opacity-100'
             : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
@@ -362,6 +384,24 @@ export function WindowManager({
   );
   const visibleWindowIdsRef = useRef<readonly string[]>([]);
   const [fullscreenWindowId, setFullscreenWindowId] = useState<string | null>(null);
+  const draggingWindowIdRef = useRef<string | null>(null);
+  const [draggingWindowId, setDraggingWindowId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<{
+    instanceId: string;
+    side: 'before' | 'after';
+  } | null>(null);
+  const [contextMenu, setContextMenu] = useState<WindowContextMenuState | null>(null);
+  const canReorder = !compactPortrait && state.windows.length > 1;
+
+  const clearWindowDrag = () => {
+    draggingWindowIdRef.current = null;
+    setDraggingWindowId(null);
+    setDropTarget(null);
+  };
+
+  const closeContextMenu = useCallback(() => {
+    setContextMenu(null);
+  }, []);
 
   const reportVisibleWindows = useCallback(() => {
     if (!onVisibleWindowsChange) return;
@@ -490,7 +530,7 @@ export function WindowManager({
   return (
     <section className="flex h-full min-h-0 flex-col bg-app-bg text-text">
       {topbar ? (
-        <header className="relative z-40 flex h-10 shrink-0 items-center border-b border-border-subtle bg-surface px-1">
+        <header className="relative z-40 flex h-11 shrink-0 items-center border-b border-border-subtle bg-surface px-2.5">
           {topbar}
         </header>
       ) : null}
@@ -508,17 +548,16 @@ export function WindowManager({
           }}
         >
           {state.windows.length === 0 ? (
-            <div
-              className={cn(
-                'grid min-h-48 flex-1 place-items-center bg-surface p-4 text-sm text-text-muted',
-                compactPortrait && 'border border-border-subtle',
-              )}
-            >
+            <div className="grid min-h-48 flex-1 place-items-center bg-surface p-6 text-sm text-text-muted">
               工作台是空的，请从顶部打开一个窗口。
             </div>
           ) : (
             state.windows.map((window, index) => {
               const focused = window.instanceId === state.focusedWindowId;
+              const isFullscreen = fullscreenWindowId === window.instanceId;
+              const isDragging = draggingWindowId === window.instanceId;
+              const dropSide =
+                dropTarget?.instanceId === window.instanceId ? dropTarget.side : undefined;
               return (
                 <div
                   key={window.instanceId}
@@ -532,73 +571,180 @@ export function WindowManager({
                       ? focused
                         ? 'block w-full'
                         : 'hidden w-full'
-                      : ['border-r border-border-subtle', widthClass(window.width)],
+                      : widthClass(window.width),
                   )}
                 >
                   <article
                     aria-label={window.title}
                     data-window-instance-id={window.instanceId}
-                    className="relative flex h-full min-h-0 flex-col overflow-hidden bg-surface fullscreen:h-screen fullscreen:w-screen"
+                    data-focused={focused ? 'true' : undefined}
+                    data-dragging={isDragging ? 'true' : undefined}
+                    data-drop-position={dropSide}
+                    className={cn(
+                      'relative flex h-full min-h-0 flex-col overflow-hidden border-r border-border-subtle bg-surface transition-colors duration-150 fullscreen:h-screen fullscreen:w-screen fullscreen:border-0',
+                      index === state.windows.length - 1 && 'border-r-0',
+                    )}
                     onPointerDown={() => store.actions.focus(window.instanceId)}
                     onFocusCapture={() => store.actions.focus(window.instanceId)}
                   >
-                    <div className="relative h-8 shrink-0">
-                      <div className="absolute left-1 top-1 z-30 flex items-center">
+                    {dropSide ? (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'pointer-events-none absolute inset-y-0 z-30 w-0.5 bg-accent',
+                          dropSide === 'before' ? 'left-0' : 'right-0',
+                        )}
+                      />
+                    ) : null}
+                    <div
+                      className={cn(
+                        'flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 transition-colors',
+                        isDragging && 'opacity-60',
+                        dropSide && 'bg-accent/10',
+                      )}
+                      onContextMenu={(event) => {
+                        if (compactPortrait) return;
+                        if (
+                          event.target instanceof HTMLInputElement ||
+                          event.target instanceof HTMLTextAreaElement
+                        ) {
+                          return;
+                        }
+                        event.preventDefault();
+                        setContextMenu({
+                          instanceId: window.instanceId,
+                          title: window.title,
+                          width: snapWindowWidth(window.width),
+                          x: event.clientX,
+                          y: event.clientY,
+                        });
+                      }}
+                      onDragOver={(event) => {
+                        if (!canReorder) return;
+                        const sourceId = draggingWindowIdRef.current;
+                        const hasWindowMime = Boolean(
+                          event.dataTransfer?.types?.includes(WINDOW_DRAG_MIME),
+                        );
+                        if (sourceId === null && !hasWindowMime) return;
+                        if (sourceId === window.instanceId) {
+                          setDropTarget(null);
+                          return;
+                        }
+                        event.preventDefault();
+                        if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+                        let side: 'before' | 'after' = 'before';
+                        if (sourceId !== null) {
+                          const fromIndex = state.windows.findIndex(
+                            (item) => item.instanceId === sourceId,
+                          );
+                          side = fromIndex >= 0 && fromIndex < index ? 'after' : 'before';
+                        } else {
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          side = event.clientX >= rect.left + rect.width / 2 ? 'after' : 'before';
+                        }
+                        setDropTarget((current) =>
+                          current?.instanceId === window.instanceId && current.side === side
+                            ? current
+                            : { instanceId: window.instanceId, side },
+                        );
+                      }}
+                      onDragLeave={(event) => {
+                        if (event.currentTarget.contains(event.relatedTarget as Node | null))
+                          return;
+                        setDropTarget((current) =>
+                          current?.instanceId === window.instanceId ? null : current,
+                        );
+                      }}
+                      onDrop={(event) => {
+                        if (!canReorder) return;
+                        const sourceId =
+                          draggingWindowIdRef.current ??
+                          event.dataTransfer?.getData(WINDOW_DRAG_MIME) ??
+                          '';
+                        clearWindowDrag();
+                        if (!sourceId || sourceId === window.instanceId) return;
+                        event.preventDefault();
+                        store.actions.reorder(sourceId, window.instanceId);
+                        store.actions.focus(sourceId);
+                      }}
+                    >
+                      <div
+                        draggable={canReorder}
+                        data-window-drag-handle={window.instanceId}
+                        title={canReorder ? '拖动调整窗口顺序' : undefined}
+                        className={cn(
+                          'flex min-w-0 shrink-0 items-center gap-2 rounded-control px-1.5 py-1 -ml-1.5 transition-colors',
+                          canReorder &&
+                            'cursor-grab select-none hover:bg-surface-muted/70 active:cursor-grabbing',
+                        )}
+                        onDragStart={(event) => {
+                          if (!canReorder) return;
+                          setContextMenu(null);
+                          draggingWindowIdRef.current = window.instanceId;
+                          setDraggingWindowId(window.instanceId);
+                          if (event.dataTransfer) {
+                            event.dataTransfer.effectAllowed = 'move';
+                            event.dataTransfer.setData(WINDOW_DRAG_MIME, window.instanceId);
+                          }
+                        }}
+                        onDragEnd={clearWindowDrag}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'size-1.5 shrink-0 rounded-full transition-colors',
+                            focused ? 'bg-accent' : 'bg-border',
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            'truncate text-xs font-semibold transition-colors',
+                            focused ? 'text-text' : 'text-text-muted',
+                          )}
+                        >
+                          {window.title}
+                        </span>
+                      </div>
+
+                      {renderWindowOverlay ? (
+                        <div className="flex min-w-0 flex-1 items-center justify-center">
+                          {renderWindowOverlay(window)}
+                        </div>
+                      ) : null}
+
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          title={
+                            isFullscreen ? `退出${window.title}全屏` : `全屏显示${window.title}`
+                          }
+                          aria-label={
+                            isFullscreen ? `退出${window.title}全屏` : `全屏显示${window.title}`
+                          }
+                          aria-pressed={isFullscreen}
+                          className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-accent"
+                          onClick={() =>
+                            void (isFullscreen
+                              ? exitFullscreen(window.instanceId)
+                              : enterFullscreen(window.instanceId))
+                          }
+                        >
+                          {isFullscreen ? (
+                            <Minimize2 aria-hidden="true" className="icon-stroke size-3.5" />
+                          ) : (
+                            <Maximize2 aria-hidden="true" className="icon-stroke size-3.5" />
+                          )}
+                        </button>
                         <button
                           type="button"
                           title={`关闭${window.title}`}
                           aria-label={`关闭${window.title}`}
-                          className="group grid size-5 place-items-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-focus"
+                          className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-danger/15 hover:text-danger focus-visible:ring-2 focus-visible:ring-accent"
                           onClick={() => store.actions.close(window.instanceId)}
                         >
-                          <span className="grid size-3 place-items-center rounded-full bg-window-control-close">
-                            <X
-                              aria-hidden="true"
-                              className="size-2.5 text-window-control-symbol opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                              strokeWidth={3.5}
-                            />
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          title={`退出${window.title}全屏`}
-                          aria-label={`退出${window.title}全屏`}
-                          aria-disabled={fullscreenWindowId !== window.instanceId}
-                          className="group grid size-5 place-items-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-focus"
-                          onClick={() => void exitFullscreen(window.instanceId)}
-                        >
-                          <span className="grid size-3 place-items-center rounded-full bg-window-control-exit">
-                            <Minus
-                              aria-hidden="true"
-                              className="size-2.5 text-window-control-symbol opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                              strokeWidth={3.5}
-                            />
-                          </span>
-                        </button>
-                        <button
-                          type="button"
-                          title={`全屏显示${window.title}`}
-                          aria-label={`全屏显示${window.title}`}
-                          aria-pressed={fullscreenWindowId === window.instanceId}
-                          className="group grid size-5 place-items-center rounded-full outline-none transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-focus"
-                          onClick={() => void enterFullscreen(window.instanceId)}
-                        >
-                          <span className="grid size-3 place-items-center rounded-full bg-window-control-fullscreen">
-                            <svg
-                              aria-hidden="true"
-                              viewBox="0 0 12 12"
-                              className="size-2 fill-current text-window-control-symbol opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100"
-                            >
-                              <path d="M1.5 1.5H9L1.5 9V1.5ZM10.5 10.5H3L10.5 3v7.5Z" />
-                            </svg>
-                          </span>
+                          <X aria-hidden="true" className="icon-stroke size-3.5" />
                         </button>
                       </div>
-                      {renderWindowOverlay ? (
-                        <div className="absolute right-1 top-1 z-30">
-                          {renderWindowOverlay(window)}
-                        </div>
-                      ) : null}
                     </div>
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
                       {renderWindowContent(window)}
@@ -627,23 +773,35 @@ export function WindowManager({
           data-edge-indicator="left"
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute inset-y-0 left-0 z-30 w-2 bg-info/15 opacity-0 transition-opacity duration-200',
+            'pointer-events-none absolute inset-y-0 left-0 z-30 w-2 bg-accent/15 opacity-0 transition-opacity duration-200',
             edgeAutoScrollDirection === 'left' && 'opacity-100',
           )}
         >
-          <span className="absolute inset-y-0 left-0 w-1 bg-info shadow-lg shadow-info/50 motion-safe:animate-pulse" />
+          <span className="absolute inset-y-0 left-0 w-1 bg-accent shadow-lg shadow-accent/40 motion-safe:animate-pulse" />
         </div>
         <div
           data-edge-indicator="right"
           aria-hidden="true"
           className={cn(
-            'pointer-events-none absolute inset-y-0 right-0 z-30 w-2 bg-info/15 opacity-0 transition-opacity duration-200',
+            'pointer-events-none absolute inset-y-0 right-0 z-30 w-2 bg-accent/15 opacity-0 transition-opacity duration-200',
             edgeAutoScrollDirection === 'right' && 'opacity-100',
           )}
         >
-          <span className="absolute inset-y-0 right-0 w-1 bg-info shadow-lg shadow-info/50 motion-safe:animate-pulse" />
+          <span className="absolute inset-y-0 right-0 w-1 bg-accent shadow-lg shadow-accent/40 motion-safe:animate-pulse" />
         </div>
       </div>
+
+      {contextMenu && !compactPortrait ? (
+        <WindowContextMenu
+          state={contextMenu}
+          onResize={(instanceId, width) => {
+            store.actions.resize(instanceId, width);
+            store.actions.focus(instanceId);
+          }}
+          onCloseWindow={(instanceId) => store.actions.close(instanceId)}
+          onClose={closeContextMenu}
+        />
+      ) : null}
     </section>
   );
 }

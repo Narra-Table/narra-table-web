@@ -22,6 +22,7 @@ export type MessageBlocksItem = {
 } | {
   /** @minLength 1 */
   targetId: string;
+  targetKind?: 'selfMask' | 'roleMask' | 'account' | 'roomCharacter';
   type: 'mention';
 })[] | null;
   type: 'paragraph';

@@ -78,7 +78,7 @@ export function Dialog({
         aria-modal="true"
         aria-label={label ?? title}
         className={cn(
-          'w-full max-w-lg rounded-overlay border border-border-subtle bg-surface p-6 outline-none',
+          'w-full max-w-lg rounded-overlay border border-border bg-surface p-6 shadow-md outline-none',
           className,
         )}
         onClick={(event) => event.stopPropagation()}

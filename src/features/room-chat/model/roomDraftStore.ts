@@ -3,6 +3,8 @@ import { onAuthCleared } from '@/lib/authSession';
 import type { ComposerExport, ComposerNode } from './richText';
 import type { MediaSourceValue, StagedAttachment, StagedReply } from './types';
 
+export type ComposerAudienceKind = 'room' | 'secret' | 'kp' | 'members';
+
 export interface RoomComposeDraft {
   doc: ComposerNode | null;
   exported: ComposerExport;
@@ -11,14 +13,80 @@ export interface RoomComposeDraft {
   uploadError: string | null;
   reply: StagedReply | null;
   selectedIdentity: string;
+  selectedMaskAvatarId?: string;
+  selectedMaskCharacterId?: string;
+  identityExplicitlyChosen: boolean;
   nameOverride: string;
   overrideAvatarMedia?: MediaSourceValue;
-  audienceKind: 'room' | 'kp' | 'members';
+  audienceKind: ComposerAudienceKind;
   selectedMemberIds: string[];
   quickText: string;
 }
 
-const EMPTY_EXPORT: ComposerExport = { plain: '', nodes: [], command: false };
+const ROOM_IDENTITY_STORAGE_PREFIX = 'narratable:room-identity:';
+const MASK_AVATAR_STORAGE_PREFIX = 'narratable:mask-avatar:';
+
+function getSafeStorage(): Pick<Storage, 'getItem' | 'setItem'> | null {
+  try {
+    const storage = globalThis.localStorage;
+    if (storage && typeof storage.getItem === 'function' && typeof storage.setItem === 'function') {
+      return storage;
+    }
+  } catch {
+    // Ignore restricted storage access.
+  }
+  return null;
+}
+
+export function readRememberedRoomIdentity(roomId: string): string | null {
+  if (!roomId) return null;
+  try {
+    return getSafeStorage()?.getItem(`${ROOM_IDENTITY_STORAGE_PREFIX}${roomId}`) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeRememberedRoomIdentity(roomId: string, identity: string): void {
+  if (!roomId) return;
+  try {
+    getSafeStorage()?.setItem(`${ROOM_IDENTITY_STORAGE_PREFIX}${roomId}`, identity);
+  } catch {
+    // Ignore storage quota or private mode errors.
+  }
+}
+
+export function readRememberedMaskAvatar(maskId: string): string | null {
+  if (!maskId) return null;
+  try {
+    return getSafeStorage()?.getItem(`${MASK_AVATAR_STORAGE_PREFIX}${maskId}`) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function writeRememberedMaskAvatar(maskId: string, avatarId: string): void {
+  if (!maskId || !avatarId) return;
+  try {
+    getSafeStorage()?.setItem(`${MASK_AVATAR_STORAGE_PREFIX}${maskId}`, avatarId);
+  } catch {
+    // Ignore storage quota or private mode errors.
+  }
+}
+
+export function isMaskIdentity(identity: string): boolean {
+  return identity.startsWith('mask:');
+}
+
+export function extractMaskId(identity: string): string | null {
+  return isMaskIdentity(identity) ? identity.slice('mask:'.length) : null;
+}
+
+export function toMaskIdentity(maskId: string): string {
+  return `mask:${maskId}`;
+}
+
+const EMPTY_EXPORT: ComposerExport = { plain: '', rawPlain: '', nodes: [], command: false };
 
 function createEmptyDraft(): RoomComposeDraft {
   return {
@@ -29,6 +97,9 @@ function createEmptyDraft(): RoomComposeDraft {
     uploadError: null,
     reply: null,
     selectedIdentity: 'account',
+    selectedMaskAvatarId: undefined,
+    selectedMaskCharacterId: undefined,
+    identityExplicitlyChosen: false,
     nameOverride: '',
     overrideAvatarMedia: undefined,
     audienceKind: 'room',
@@ -100,10 +171,87 @@ export class RoomDraftStore {
     }));
   }
 
-  setIdentity(roomId: string, selectedIdentity: string) {
+  setIdentity(
+    roomId: string,
+    selectedIdentity: string,
+    options?: {
+      maskAvatarId?: string;
+      maskCharacterId?: string;
+      persist?: boolean;
+      nameOverride?: string;
+      overrideAvatarMedia?: MediaSourceValue;
+    },
+  ) {
+    const maskId = extractMaskId(selectedIdentity);
+    if (options?.persist !== false) {
+      writeRememberedRoomIdentity(roomId, selectedIdentity);
+      if (maskId && options?.maskAvatarId) {
+        writeRememberedMaskAvatar(maskId, options.maskAvatarId);
+      }
+    }
+    this.update(roomId, (prev) => ({
+      ...prev,
+      selectedIdentity,
+      selectedMaskAvatarId: maskId ? options?.maskAvatarId : undefined,
+      selectedMaskCharacterId: !maskId
+        ? undefined
+        : options && 'maskCharacterId' in options
+          ? options.maskCharacterId
+          : prev.selectedIdentity === selectedIdentity
+            ? prev.selectedMaskCharacterId
+            : undefined,
+      identityExplicitlyChosen: true,
+      ...(options && 'nameOverride' in options ? { nameOverride: options.nameOverride ?? '' } : {}),
+      ...(options && 'overrideAvatarMedia' in options
+        ? { overrideAvatarMedia: options.overrideAvatarMedia }
+        : {}),
+    }));
+  }
+
+  hydrateIdentity(
+    roomId: string,
+    selectedIdentity: string,
+    options?: {
+      maskAvatarId?: string;
+      maskCharacterId?: string;
+      nameOverride?: string;
+      overrideAvatarMedia?: MediaSourceValue;
+    },
+  ) {
+    const maskId = extractMaskId(selectedIdentity);
     this.update(roomId, (prev) => {
-      if (prev.selectedIdentity === selectedIdentity) return prev;
-      return { ...prev, selectedIdentity };
+      if (prev.identityExplicitlyChosen) return prev;
+      return {
+        ...prev,
+        selectedIdentity,
+        selectedMaskAvatarId: maskId ? options?.maskAvatarId : undefined,
+        selectedMaskCharacterId: maskId ? options?.maskCharacterId : undefined,
+        ...(options && 'nameOverride' in options
+          ? { nameOverride: options.nameOverride ?? '' }
+          : {}),
+        ...(options && 'overrideAvatarMedia' in options
+          ? { overrideAvatarMedia: options.overrideAvatarMedia }
+          : {}),
+      };
+    });
+  }
+
+  setMaskAvatarId(roomId: string, maskId: string, avatarId: string | undefined, persist = true) {
+    if (persist && avatarId) {
+      writeRememberedMaskAvatar(maskId, avatarId);
+    }
+    this.update(roomId, (prev) => {
+      if (prev.selectedIdentity !== toMaskIdentity(maskId)) return prev;
+      if (prev.selectedMaskAvatarId === avatarId) return prev;
+      return { ...prev, selectedMaskAvatarId: avatarId };
+    });
+  }
+
+  setMaskCharacterId(roomId: string, maskId: string, roomCharacterId: string | undefined) {
+    this.update(roomId, (prev) => {
+      if (prev.selectedIdentity !== toMaskIdentity(maskId)) return prev;
+      if (prev.selectedMaskCharacterId === roomCharacterId) return prev;
+      return { ...prev, selectedMaskCharacterId: roomCharacterId };
     });
   }
 
@@ -115,7 +263,7 @@ export class RoomDraftStore {
     this.update(roomId, (prev) => ({ ...prev, overrideAvatarMedia }));
   }
 
-  setAudienceKind(roomId: string, audienceKind: 'room' | 'kp' | 'members') {
+  setAudienceKind(roomId: string, audienceKind: ComposerAudienceKind) {
     this.update(roomId, (prev) => ({ ...prev, audienceKind }));
   }
 

@@ -24,19 +24,29 @@ export function getApiErrorCode(err: unknown): string | undefined {
   return undefined;
 }
 
+function extractResponseErrorMessage(body: unknown, fallback: string): string {
+  if (typeof body === 'string') return body || fallback;
+  if (typeof body === 'object' && body !== null) {
+    const record = body as Record<string, unknown>;
+    const code = typeof record.code === 'string' ? record.code.trim() : '';
+    const reason =
+      (typeof record.reason === 'string' ? record.reason.trim() : '') ||
+      (typeof record.safeReason === 'string' ? record.safeReason.trim() : '');
+    const message = typeof record.message === 'string' ? record.message.trim() : '';
+    if (reason && reason !== code) return reason;
+    if (message && message !== code) return message;
+    if (message) return message;
+    if (code) return code;
+  }
+  return fallback;
+}
+
 export function unwrapApiResponse<T extends { status: number; data: unknown }>(
   res: T,
 ): Extract<T, { status: 200 | 201 | 204 }>['data'] {
   if (res.status < 200 || res.status >= 300) {
     const body = res.data;
-    const message =
-      typeof body === 'object' &&
-      body !== null &&
-      'message' in body &&
-      typeof body.message === 'string'
-        ? body.message
-        : `HTTP ${res.status}`;
-    throw new ApiError(message, res.status, body);
+    throw new ApiError(extractResponseErrorMessage(body, `HTTP ${res.status}`), res.status, body);
   }
   return res.data as Extract<T, { status: 200 | 201 | 204 }>['data'];
 }
@@ -92,16 +102,11 @@ async function userFetch<T>(
         : (await response.text()) || undefined;
 
   if (!response.ok) {
-    const message =
-      typeof body === 'string'
-        ? body
-        : typeof body === 'object' &&
-            body !== null &&
-            'message' in body &&
-            typeof body.message === 'string'
-          ? body.message
-          : response.statusText;
-    throw new ApiError(message, response.status, body);
+    throw new ApiError(
+      extractResponseErrorMessage(body, response.statusText || `HTTP ${response.status}`),
+      response.status,
+      body,
+    );
   }
 
   return { data: body, status: response.status, headers: response.headers } as T;

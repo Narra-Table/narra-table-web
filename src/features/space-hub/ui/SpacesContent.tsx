@@ -43,7 +43,7 @@ export function SpacesContent() {
   const placeholderLayouts =
     cardLayout === 'mixed'
       ? spaceLayouts
-          .filter(({ space }) => !space.avatar)
+          .filter(({ space }) => !space.coverMedia && !space.avatar)
           .toSorted((a, b) => a.layoutHash - b.layoutHash || a.index - b.index)
       : [];
   const landscapePlaceholderKeys = new Set(
@@ -97,11 +97,11 @@ export function SpacesContent() {
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setAcceptingInvite(true)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-card border border-border bg-surface px-4 py-2.5 text-sm font-medium text-text transition-colors hover:bg-surface-muted"
+            className="flex cursor-pointer items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-4 py-2 text-sm font-medium text-text transition-colors hover:border-border hover:bg-surface-muted"
           >
             <KeyRound className="icon-stroke size-4 text-accent" />
             接受邀请
@@ -109,7 +109,7 @@ export function SpacesContent() {
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-card bg-accent px-5 py-2.5 text-sm font-semibold text-accent-text shadow-lg transition-all hover:opacity-90 active:scale-95"
+            className="flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-accent-text transition-opacity hover:opacity-90"
           >
             <Plus className="icon-stroke size-4" />
             创建空间

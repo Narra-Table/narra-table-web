@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { Home, SlidersHorizontal, User } from 'lucide-react';
+import { Drama, Home, SlidersHorizontal } from 'lucide-react';
 import type { ComponentType } from 'react';
+import type { User as ApiUser } from '@/api/model';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useMediaSource } from '@/features/resources';
 
 export type AppNavLink = {
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -11,7 +13,7 @@ export type AppNavLink = {
 
 export const navLinks: AppNavLink[] = [
   { icon: Home, label: '空间大厅', to: '/' },
-  { icon: User, label: '我的角色', to: '/characters' },
+  { icon: Drama, label: '面具', to: '/characters' },
   { icon: SlidersHorizontal, label: '设置', to: '/settings' },
 ];
 
@@ -22,15 +24,16 @@ export function RailIdentity({
   user,
 }: {
   compact: boolean;
-  user?: { name?: string; username?: string };
+  user?: Pick<ApiUser, 'name' | 'username' | 'avatarMedia'>;
 }) {
   const displayName = user?.name || user?.username || '调查员';
+  const avatarMedia = useMediaSource(user?.avatarMedia);
   return (
     <Link
       to="/settings"
       search={{ section: 'profile' }}
       className={[
-        'mt-4 grid h-12 cursor-pointer items-center overflow-hidden rounded-card transition-[width] duration-300 ease-out hover:bg-surface-muted',
+        'mt-4 grid h-12 cursor-pointer items-center overflow-hidden rounded-control transition-[width,background-color] duration-300 ease-out hover:bg-surface-muted',
         compact ? 'w-11' : 'w-full',
         compact ? 'grid-cols-[44px_0px]' : 'grid-cols-[44px_minmax(0,1fr)] gap-3',
       ].join(' ')}
@@ -38,9 +41,9 @@ export function RailIdentity({
       title="前往设置"
     >
       <span className="grid size-11 place-items-center">
-        <Avatar className="size-9 rounded-none border border-border">
-          <AvatarImage src="/avatar.webp" alt="用户头像" />
-          <AvatarFallback className="rounded-none text-xs font-semibold">
+        <Avatar className="size-9 rounded-full">
+          {avatarMedia.url ? <AvatarImage src={avatarMedia.url} alt="用户头像" /> : null}
+          <AvatarFallback className="rounded-full bg-surface-muted text-xs font-semibold text-accent">
             {displayName.slice(0, 1)}
           </AvatarFallback>
         </Avatar>
@@ -71,7 +74,7 @@ export function RailLink({
       to={to}
       preload="intent"
       className={[
-        'group grid h-10 items-center overflow-hidden rounded-card text-base font-normal tracking-normal text-text transition-colors duration-200 hover:bg-surface-muted hover:text-accent [&.active]:bg-surface-muted [&.active]:font-semibold [&.active]:text-accent',
+        'group grid h-10 items-center overflow-hidden rounded-control text-base font-normal tracking-normal text-text transition-colors duration-200 hover:bg-surface-muted hover:text-accent [&.active]:bg-accent/15 [&.active]:font-semibold [&.active]:text-accent',
         compact ? 'w-10 grid-cols-[40px_0px]' : 'w-full grid-cols-[40px_minmax(0,1fr)]',
       ].join(' ')}
       aria-label={label}
