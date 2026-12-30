@@ -107,13 +107,20 @@ describe('GridMapWindow', () => {
     );
 
     expect(screen.getByRole('grid', { name: '格子地图' })).toBeDefined();
-    expect(screen.getByAltText('地图底图')).toBeDefined();
+    expect(screen.getByTestId('grid-col-ruler').textContent).toBe('ABCD');
+    expect(screen.getByTestId('grid-row-ruler').textContent).toBe('1234');
+    const bgImg = screen.getByAltText('地图底图');
+    expect(bgImg.className).toContain('object-contain');
     expect(screen.getAllByRole('gridcell').length).toBe(16);
-    expect(screen.getByRole('button', { name: '更换底图' })).toBeDefined();
     expect(screen.getByRole('button', { name: '清空棋子' })).toBeDefined();
     expect(screen.getByRole('button', { name: '重置地图' })).toBeDefined();
 
-    // Place 陈医生 from tray onto cell 2-3 (row 1, col 2)
+    // Open collapsible map settings drawer
+    fireEvent.click(screen.getByRole('button', { name: '地图设置 · 4×4 · 底图' }));
+    expect(screen.getByRole('button', { name: '更换底图' })).toBeDefined();
+
+    // Open collapsible token tray drawer and place 陈医生 onto cell 2-3 (row 1, col 2)
+    fireEvent.click(screen.getByRole('button', { name: '棋子托盘 · 1' }));
     fireEvent.click(screen.getByRole('button', { name: /陈医生/ }));
     fireEvent.click(screen.getByRole('gridcell', { name: '格子 2-3' }));
 
@@ -133,7 +140,7 @@ describe('GridMapWindow', () => {
 
     // Select existing token 林夏 at 1-1 and click 3-4 (row 2, col 3) to move it
     const cell11 = screen.getByRole('gridcell', { name: '格子 1-1' });
-    fireEvent.click(cell11.querySelector('[title="林夏"]')!);
+    fireEvent.click(cell11.querySelector('[data-token-label="林夏"]')!);
     expect(screen.getByRole('button', { name: '移回托盘 林夏' })).toBeDefined();
     fireEvent.click(screen.getByRole('gridcell', { name: '格子 3-4' }));
 
@@ -152,9 +159,9 @@ describe('GridMapWindow', () => {
     fireEvent.click(screen.getByRole('gridcell', { name: '格子 4-4' }));
     expect(putRoomStateMutate).toHaveBeenCalledTimes(callsAfterMove);
 
-    // Clear all tokens with 2-step confirmation
+    // Clear all tokens via ConfirmDialog
     fireEvent.click(screen.getByRole('button', { name: '清空棋子' }));
-    fireEvent.click(screen.getByRole('button', { name: '确认' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认清空' }));
     await waitFor(() => {
       const lastCall = putRoomStateMutate.mock.calls.at(-1)?.[0];
       expect(lastCall.data.data.tokens).toEqual([]);
@@ -177,7 +184,7 @@ describe('GridMapWindow', () => {
 
     // PL can still place and move tokens collaboratively
     const cell11 = screen.getByRole('gridcell', { name: '格子 1-1' });
-    fireEvent.click(cell11.querySelector('[title="林夏"]')!);
+    fireEvent.click(cell11.querySelector('[data-token-label="林夏"]')!);
     fireEvent.click(screen.getByRole('gridcell', { name: '格子 2-2' }));
 
     await waitFor(() => {
@@ -200,6 +207,7 @@ describe('GridMapWindow', () => {
       </QueryClientProvider>,
     );
 
+    fireEvent.click(screen.getByRole('button', { name: /^地图设置/ }));
     fireEvent.click(screen.getByRole('button', { name: '10×10' }));
     await waitFor(() => {
       expect(
@@ -218,5 +226,38 @@ describe('GridMapWindow', () => {
     // Zoom and grid toggles remain available in read-only mode
     expect(screen.getByRole('button', { name: '125%' })).toBeDefined();
     expect(screen.getByRole('button', { name: '隐藏网格' })).toBeDefined();
+  });
+
+  it('switches cell layout to compact 2x2 grid when multiple tokens occupy the same cell', () => {
+    mockRoomStates = [
+      {
+        roomId: 'room-1',
+        namespace: 'tabletop',
+        key: 'grid_map',
+        revision: '4',
+        updatedAt: '2026-01-01T00:00:00Z',
+        updatedBy: 'u-kp',
+        data: {
+          rows: 4,
+          cols: 4,
+          tokens: [
+            { id: 'tok-1', label: '林夏', maskId: 'm-1', row: 0, col: 0 },
+            { id: 'tok-2', label: '陈医生', maskId: 'm-2', row: 0, col: 0 },
+          ],
+        },
+      },
+    ];
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <GridMapWindow room={sampleRoom} isOwner onJoinRoom={async () => {}} />
+      </QueryClientProvider>,
+    );
+
+    const cell11 = screen.getByRole('gridcell', { name: '格子 1-1' });
+    expect(cell11.getAttribute('data-token-layout')).toBe('multi');
+    expect(cell11.className).toContain('grid-cols-2');
+    expect(cell11.querySelector('[data-token-label="林夏"]')).not.toBeNull();
+    expect(cell11.querySelector('[data-token-label="陈医生"]')).not.toBeNull();
   });
 });

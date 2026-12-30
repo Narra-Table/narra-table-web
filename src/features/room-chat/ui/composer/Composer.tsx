@@ -5,7 +5,6 @@ import {
   Dice5,
   Eye,
   ImagePlus,
-  Parentheses,
   SendHorizontal,
   Settings2,
   Smile,
@@ -34,10 +33,18 @@ import {
   useRoomMasks,
 } from '@/api';
 import type { Member, RoomCharacter, RoomMaskCharacterSummary, RoomMaskView } from '@/api/model';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { uploadMediaFile, useMediaSource } from '@/features/resources';
 import { unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { queryClient } from '@/lib/queryClient';
+import {
+  dispatchShortcutCommand,
+  setActiveWindowInstance,
+  useShortcutLayer,
+} from '@/lib/shortcuts';
+import { useAutoBracketOoc } from '@/lib/useWindowBehaviorSettings';
+import { CHAT_SHORTCUT_SCOPE, ensureChatShortcutsRegistered } from '../../model/chatShortcuts';
 import {
   exportComposerDoc,
   runsToDoc,
@@ -61,17 +68,15 @@ import {
   type PresentationValue,
   type StagedAttachment,
 } from '../../model/types';
-import { CommandAutocomplete, useCommandAutocomplete } from './CommandAutocomplete';
+import { AnchoredPopover } from './AnchoredPopover';
+import {
+  CommandAutocomplete,
+  formatCommandDisplay,
+  useCommandAutocomplete,
+} from './CommandAutocomplete';
 import { RichField, type RichFieldHandle } from './RichField';
 
 const FACES = ['(´▽`)', '(；′⌒`)', 'Σ(°△°)', '(￣▽￣)', '（＞人＜）', '(｀・ω・´)'];
-const DICE = [
-  { label: '掷骰 d100', text: '.r 1d100' },
-  { label: '技能检定 .ra', text: '.ra 侦查' },
-  { label: '检定 .rc', text: '.rc ' },
-  { label: '理智检定 .sc', text: '.sc 0/1d3' },
-  { label: '属性调整 .st', text: '.st 生命值-1' },
-];
 
 const SUPPORTED_MEDIA_MIME_TYPES = new Set([
   'image/png',
@@ -118,6 +123,7 @@ export interface ComposerSubmitPayload {
   attachments: StagedAttachment[];
   presentation: PresentationValue;
   audience: MessageAudienceValue;
+  ooc: boolean;
   quoteMessageId?: string;
 }
 
@@ -133,6 +139,12 @@ export function sortUsableMasks(masks: readonly RoomMaskView[]): RoomMaskView[] 
 
 export function resolveDefaultMask(usableMasks: readonly RoomMaskView[]): RoomMaskView | undefined {
   return usableMasks.find((mask) => mask.kind === 'self') ?? usableMasks[0];
+}
+
+export function resolveDefaultRoleMask(
+  roleMasks: readonly RoomMaskView[],
+): RoomMaskView | undefined {
+  return roleMasks[0];
 }
 
 export function resolveMaskActiveCharacter(
@@ -153,9 +165,7 @@ export function resolveMaskActiveCharacter(
 }
 
 export function formatMaskRuleLabel(ruleId: string): string {
-  const trimmed = ruleId.trim();
-  if (trimmed.toLowerCase() === 'coc7') return 'CoC7';
-  return trimmed;
+  return ruleId.trim();
 }
 
 export function resolveMaskAvatarId(mask: RoomMaskView): string | undefined {
@@ -190,6 +200,7 @@ export function resolveMaskAvatarSource(
 }
 
 interface ComposerProps {
+  windowId?: string;
   roomId: string;
   currentUserName: string;
   currentUserId: string;
@@ -226,6 +237,7 @@ interface ActiveEditBuffer {
 
 export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Composer(
   {
+    windowId,
     roomId,
     currentUserName,
     currentUserId,
@@ -254,10 +266,20 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   const fileInputRef = useRef<HTMLInputElement>(null);
   const overrideAvatarInputRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
+  const activePopoverRef = useRef<HTMLDivElement>(null);
+  const identityAnchorRef = useRef<HTMLDivElement>(null);
+  const overrideAnchorRef = useRef<HTMLDivElement>(null);
+  const mentionAnchorRef = useRef<HTMLDivElement>(null);
+  const faceAnchorRef = useRef<HTMLDivElement>(null);
+  const diceAnchorRef = useRef<HTMLDivElement>(null);
+  const audienceAnchorRef = useRef<HTMLDivElement>(null);
+  const inputRowRef = useRef<HTMLDivElement>(null);
   const dragDepthRef = useRef(0);
   const [dragOver, setDragOver] = useState(false);
 
   const roomDraft = useRoomComposeDraft(roomId);
+  const autoBracketOoc = useAutoBracketOoc();
+  const [suppressBracketOoc, setSuppressBracketOoc] = useState(false);
   const [editBuffer, setEditBuffer] = useState<ActiveEditBuffer | null>(null);
   const [prefStatus, setPrefStatus] = useState<string | null>(null);
   const [savingPref, setSavingPref] = useState(false);
@@ -285,11 +307,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   }, [roomMasksProp, roomMasksQuery.data]);
 
   const usableMasks = useMemo(() => sortUsableMasks(allRoomMasks), [allRoomMasks]);
+  const selfMask = useMemo(() => usableMasks.find((m) => m.kind === 'self'), [usableMasks]);
+  const roleMasks = useMemo(() => usableMasks.filter((m) => m.kind !== 'self'), [usableMasks]);
+  const hasRoleMask = roleMasks.length > 0;
   const masksLoaded = roomMasksLoaded ?? (roomMasksProp !== undefined || !roomMasksQuery.isPending);
 
   // Close transient popovers on room switch
   useEffect(() => {
     setMenu(null);
+    setSuppressBracketOoc(false);
     setPrefStatus(null);
     setSwitchingCharacterId(null);
     setCharacterSwitchError(null);
@@ -297,13 +323,13 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     setDragOver(false);
   }, [roomId]);
 
-  // Hydrate remembered mask identity (or default self mask) once masks are ready
+  // Hydrate remembered role mask (or first role mask) once masks are ready
   useEffect(() => {
     if (loading || !masksLoaded || roomDraft.identityExplicitlyChosen) return;
     const remembered = readRememberedRoomIdentity(roomId);
     const rememberedMaskId = remembered ? extractMaskId(remembered) : null;
     if (rememberedMaskId) {
-      const rememberedMask = usableMasks.find((m) => m.maskId === rememberedMaskId);
+      const rememberedMask = roleMasks.find((m) => m.maskId === rememberedMaskId);
       if (rememberedMask) {
         roomDraftStore.hydrateIdentity(roomId, toMaskIdentity(rememberedMask.maskId), {
           maskAvatarId: resolveMaskAvatarId(rememberedMask),
@@ -313,29 +339,29 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         return;
       }
     }
-    const defaultMask = resolveDefaultMask(usableMasks);
-    if (defaultMask) {
-      roomDraftStore.hydrateIdentity(roomId, toMaskIdentity(defaultMask.maskId), {
-        maskAvatarId: resolveMaskAvatarId(defaultMask),
-        nameOverride: defaultMask.preference?.tempName ?? '',
-        overrideAvatarMedia: defaultMask.preference?.tempMedia,
+    const defaultRoleMask = resolveDefaultRoleMask(roleMasks);
+    if (defaultRoleMask) {
+      roomDraftStore.hydrateIdentity(roomId, toMaskIdentity(defaultRoleMask.maskId), {
+        maskAvatarId: resolveMaskAvatarId(defaultRoleMask),
+        nameOverride: defaultRoleMask.preference?.tempName ?? '',
+        overrideAvatarMedia: defaultRoleMask.preference?.tempMedia,
       });
     }
-  }, [loading, masksLoaded, roomDraft.identityExplicitlyChosen, roomId, usableMasks]);
+  }, [loading, masksLoaded, roleMasks, roomDraft.identityExplicitlyChosen, roomId]);
 
-  // Keep selected mask identity valid once room masks have synced
+  // Keep selected role mask identity valid once room masks have synced
   useEffect(() => {
     if (loading || !masksLoaded) return;
-    const defaultMask = resolveDefaultMask(usableMasks);
+    const defaultRoleMask = resolveDefaultRoleMask(roleMasks);
     const maskId = extractMaskId(roomDraft.selectedIdentity);
     if (maskId) {
-      if (!usableMasks.some((m) => m.maskId === maskId)) {
-        if (defaultMask) {
-          roomDraftStore.setIdentity(roomId, toMaskIdentity(defaultMask.maskId), {
-            maskAvatarId: resolveMaskAvatarId(defaultMask),
+      if (!roleMasks.some((m) => m.maskId === maskId)) {
+        if (defaultRoleMask) {
+          roomDraftStore.setIdentity(roomId, toMaskIdentity(defaultRoleMask.maskId), {
+            maskAvatarId: resolveMaskAvatarId(defaultRoleMask),
             persist: false,
-            nameOverride: defaultMask.preference?.tempName ?? '',
-            overrideAvatarMedia: defaultMask.preference?.tempMedia,
+            nameOverride: defaultRoleMask.preference?.tempName ?? '',
+            overrideAvatarMedia: defaultRoleMask.preference?.tempMedia,
           });
         } else {
           roomDraftStore.setIdentity(roomId, 'account', { persist: false });
@@ -343,17 +369,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       }
       return;
     }
-    if (defaultMask) {
-      roomDraftStore.setIdentity(roomId, toMaskIdentity(defaultMask.maskId), {
-        maskAvatarId: resolveMaskAvatarId(defaultMask),
+    if (defaultRoleMask) {
+      roomDraftStore.setIdentity(roomId, toMaskIdentity(defaultRoleMask.maskId), {
+        maskAvatarId: resolveMaskAvatarId(defaultRoleMask),
         persist: false,
-        nameOverride: defaultMask.preference?.tempName ?? '',
-        overrideAvatarMedia: defaultMask.preference?.tempMedia,
+        nameOverride: defaultRoleMask.preference?.tempName ?? '',
+        overrideAvatarMedia: defaultRoleMask.preference?.tempMedia,
       });
     } else if (roomDraft.selectedIdentity !== 'account') {
       roomDraftStore.setIdentity(roomId, 'account', { persist: false });
     }
-  }, [loading, masksLoaded, roomDraft.selectedIdentity, roomId, usableMasks]);
+  }, [loading, masksLoaded, roleMasks, roomDraft.selectedIdentity, roomId]);
 
   // Initialize isolated edit buffer only when entering edit mode or changing edited message
   const editingMessageId = editing?.messageId ?? null;
@@ -388,17 +414,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
   useEffect(() => {
     if (!menu) return;
     function onPointerDown(event: PointerEvent) {
-      if (barRef.current?.contains(event.target as Node)) return;
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (barRef.current?.contains(target) || activePopoverRef.current?.contains(target))
+      ) {
+        return;
+      }
       setMenu(null);
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenu(null);
-    }
     document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [menu]);
 
@@ -434,8 +461,8 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
   const activeMaskId = extractMaskId(roomDraft.selectedIdentity);
   const activeMask =
-    (activeMaskId ? usableMasks.find((m) => m.maskId === activeMaskId) : undefined) ??
-    resolveDefaultMask(usableMasks);
+    (activeMaskId ? roleMasks.find((m) => m.maskId === activeMaskId) : undefined) ??
+    resolveDefaultRoleMask(roleMasks);
   const activeMaskAvatarId = activeMask
     ? activeMaskId === activeMask.maskId &&
       roomDraft.selectedMaskAvatarId &&
@@ -450,12 +477,59 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       )
     : undefined;
 
-  const effectiveDisplayName =
-    roomDraft.nameOverride.trim() || (activeMask ? activeMask.name : currentUserName || '账号');
+  const selfMaskAvatarId = selfMask ? resolveMaskAvatarId(selfMask) : undefined;
+  const selfMemberAvatar = useMemo(
+    () => roomMembers.find((member) => member.userId === currentUserId)?.avatarMedia,
+    [currentUserId, roomMembers],
+  );
 
-  const effectiveAvatarSource: MediaSourceValue | undefined =
+  const bracketTriggeredOoc =
+    !editing &&
+    autoBracketOoc &&
+    !activeExported.command &&
+    (activeExported.plain.startsWith('(') || activeExported.plain.startsWith('（'));
+
+  useEffect(() => {
+    if (!bracketTriggeredOoc && suppressBracketOoc) {
+      setSuppressBracketOoc(false);
+    }
+  }, [bracketTriggeredOoc, suppressBracketOoc]);
+
+  const effectiveOoc =
+    !editing && (!hasRoleMask || roomDraft.oocMode || (bracketTriggeredOoc && !suppressBracketOoc));
+
+  const selfDisplayName = selfMask?.name || currentUserName || '本人';
+  const selfAvatarSource: MediaSourceValue | undefined =
+    (selfMask ? resolveMaskAvatarSource(selfMask, selfMaskAvatarId) : undefined) ??
+    selfMemberAvatar;
+
+  const roleDisplayName =
+    roomDraft.nameOverride.trim() || (activeMask ? activeMask.name : currentUserName || '账号');
+  const roleAvatarSource: MediaSourceValue | undefined =
     roomDraft.overrideAvatarMedia ??
     (activeMask ? resolveMaskAvatarSource(activeMask, activeMaskAvatarId) : undefined);
+
+  const effectiveDisplayName = effectiveOoc ? selfDisplayName : roleDisplayName;
+  const effectiveAvatarSource: MediaSourceValue | undefined = effectiveOoc
+    ? selfAvatarSource
+    : roleAvatarSource;
+
+  const commandAutocomplete = useCommandAutocomplete({
+    text: activeExported.rawPlain ?? activeExported.plain,
+    enabled: !disabled && !editing,
+    onComplete: (nextText) => {
+      fieldRef.current?.setText(nextText);
+    },
+  });
+
+  const pluginCommands = commandAutocomplete.commands;
+  const commandHint = useMemo(() => {
+    if (pluginCommands.length === 0) return '';
+    return pluginCommands
+      .slice(0, 3)
+      .map((cmd) => formatCommandDisplay(cmd.name))
+      .join(' / ');
+  }, [pluginCommands]);
 
   const placeholder = isObserver
     ? '你当前为观战（OB）身份，仅可阅读'
@@ -466,18 +540,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
         : loading
           ? '正在同步房间…'
           : editing
-            ? '编辑发言内容（支持选中文字加粗/着色/注音）'
+            ? '编辑发言内容'
             : canSend
-              ? '输入叙事发言，或以 .r / .ra / .sc / .st 触发规则指令'
+              ? commandHint
+                ? `输入发言内容，或以 ${commandHint} 触发指令`
+                : '输入发言内容'
               : '请先加入房间以参与发言';
-
-  const commandAutocomplete = useCommandAutocomplete({
-    text: activeExported.rawPlain ?? activeExported.plain,
-    enabled: !disabled && !editing,
-    onComplete: (nextText) => {
-      fieldRef.current?.setText(nextText);
-    },
-  });
 
   const canSubmitNow =
     !disabled &&
@@ -487,9 +555,44 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       roomDraft.selectedMemberIds.length > 0 ||
       Boolean(editing));
 
-  const isDraftOoc =
-    !activeExported.command &&
-    (activeExported.plain.startsWith('(') || activeExported.plain.startsWith('（'));
+  const resolvedWindowId = windowId ?? roomId;
+  ensureChatShortcutsRegistered();
+
+  useShortcutLayer({
+    scopeId: CHAT_SHORTCUT_SCOPE.id,
+    tier: 'window',
+    instanceId: resolvedWindowId,
+    handlers: {
+      'chat.focusComposer': () => {
+        if (disabled) return false;
+        fieldRef.current?.focus();
+        return true;
+      },
+      'chat.toggleOoc': () => {
+        if (disabled || Boolean(editing) || !hasRoleMask) return false;
+        if (effectiveOoc) {
+          roomDraftStore.setOocMode(roomId, false);
+          if (bracketTriggeredOoc) {
+            setSuppressBracketOoc(true);
+          }
+        } else {
+          setSuppressBracketOoc(false);
+          roomDraftStore.setOocMode(roomId, true);
+        }
+        return true;
+      },
+      'chat.openMaskPicker': () => {
+        if (disabled || Boolean(editing)) return false;
+        setMenu((current) => (current === 'identity' ? null : 'identity'));
+        return true;
+      },
+      'chat.toggleAudience': () => {
+        if (disabled || Boolean(editing)) return false;
+        setMenu((current) => (current === 'audience' ? null : 'audience'));
+        return true;
+      },
+    },
+  });
 
   function handleDocumentChange(
     targetSessionKey: string,
@@ -523,13 +626,24 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     }
   }
 
-  function buildPresentation(forRoomId: string): PresentationValue {
+  function buildPresentation(forRoomId: string, ooc: boolean): PresentationValue {
+    if (ooc) {
+      if (selfMask) {
+        return {
+          kind: 'mask',
+          maskId: selfMask.maskId,
+          ...(selfMaskAvatarId ? { avatarId: selfMaskAvatarId } : {}),
+        };
+      }
+      return { kind: 'account' };
+    }
+
     const snap = roomDraftStore.getDraft(forRoomId);
     const trimmedOverride = snap.nameOverride.trim();
     const maskId = extractMaskId(snap.selectedIdentity);
     const mask =
-      (maskId ? usableMasks.find((m) => m.maskId === maskId) : undefined) ??
-      resolveDefaultMask(usableMasks);
+      (maskId ? roleMasks.find((m) => m.maskId === maskId) : undefined) ??
+      resolveDefaultRoleMask(roleMasks);
 
     if (mask) {
       const avatarId =
@@ -585,6 +699,12 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           }
         : {}),
     });
+    if (roomDraftStore.getDraft(roomId).oocMode) {
+      roomDraftStore.setOocMode(roomId, false);
+    }
+    if (bracketTriggeredOoc) {
+      setSuppressBracketOoc(true);
+    }
     setPrefStatus(null);
     setCharacterSwitchError(null);
     if (closeMenu) {
@@ -610,6 +730,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       });
     } else {
       roomDraftStore.setMaskCharacterId(roomId, mask.maskId, character.roomCharacterId);
+    }
+    if (roomDraftStore.getDraft(roomId).oocMode) {
+      roomDraftStore.setOocMode(roomId, false);
     }
 
     if (previousCharacterId === character.roomCharacterId) {
@@ -690,15 +813,23 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       return;
     }
 
+    const nextBracketOoc =
+      autoBracketOoc &&
+      !next.command &&
+      (next.plain.startsWith('(') || next.plain.startsWith('（'));
+    const submitOoc = !hasRoleMask || snap.oocMode || (nextBracketOoc && !suppressBracketOoc);
+
     onSubmit({
       roomId,
       draft: next,
       attachments: snap.attachments,
-      presentation: buildPresentation(roomId),
+      presentation: buildPresentation(roomId, submitOoc),
       audience: buildAudience(roomId),
+      ooc: submitOoc,
       ...(snap.reply ? { quoteMessageId: snap.reply.messageId } : {}),
     });
     roomDraftStore.clearSubmittedCompose(roomId);
+    setSuppressBracketOoc(false);
   }
 
   async function uploadFiles(rawFiles: readonly File[]) {
@@ -975,24 +1106,26 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
     roomDraft.audienceKind === 'room'
       ? '公开'
       : roomDraft.audienceKind === 'secret'
-        ? '暗骰（本人+KP）'
+        ? '暗骰（本人 + KP）'
         : roomDraft.audienceKind === 'kp'
-          ? '盲骰（仅KP）'
-          : `私语 (${roomDraft.selectedMemberIds.length})`;
+          ? '盲骰（仅 KP）'
+          : `私语（${roomDraft.selectedMemberIds.length}）`;
 
   return (
     <div
+      onPointerDownCapture={() => setActiveWindowInstance(resolvedWindowId)}
+      onFocusCapture={() => setActiveWindowInstance(resolvedWindowId)}
       onPaste={handleContainerPaste}
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
       className={cn(
-        'shrink-0 border-t bg-surface px-4 pt-2 pb-3 transition-colors',
+        'shrink-0 border-t bg-surface px-3 pt-2 pb-3 transition-colors sm:px-4',
         dragOver ? 'border-accent bg-surface-muted/35' : 'border-border-subtle',
       )}
     >
-      <div ref={barRef} className="mx-auto flex w-full max-w-3xl flex-col gap-2">
+      <div ref={barRef} className="@container mx-auto flex w-full max-w-3xl flex-col gap-2">
         {dragOver ? (
           <div className="rounded-control border border-dashed border-accent bg-accent/10 px-3 py-1.5 text-center text-xs font-medium text-accent">
             松开鼠标即可上传图片或音频文件
@@ -1056,15 +1189,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
         {/* Flat Bottom-Docked Composer Layout */}
         <div className="flex flex-col">
-          {/* Top Lightweight Toolbar: Left = Presence / Right = Compact Actions + 4-tier Veil */}
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pb-2">
-            {presenceSlot ? presenceSlot : null}
+          {/* Top Lightweight Toolbar: Fixed single-line presence + compact actions to prevent vertical CLS */}
+          <div className="flex flex-col gap-1 pb-2 @md:flex-row @md:items-center @md:justify-between @md:gap-2">
+            {presenceSlot ? (
+              <div className="flex h-7 min-w-0 flex-1 items-center">{presenceSlot}</div>
+            ) : null}
 
-            <div className="ml-auto flex flex-wrap items-center gap-1">
+            <div className="flex h-7 shrink-0 items-center justify-end gap-1 @md:ml-auto">
               {/* Temporary Name/Avatar Override */}
-              <div className="relative">
+              <div ref={overrideAnchorRef} className="relative">
                 <IconButton
                   label="临时覆写名字与头像"
+                  tooltip="临时覆写"
                   pressed={
                     menu === 'override' ||
                     Boolean(roomDraft.nameOverride.trim() || roomDraft.overrideAvatarMedia)
@@ -1074,8 +1210,21 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                 >
                   <UserPen className="icon-stroke size-4" />
                 </IconButton>
+                <input
+                  ref={overrideAvatarInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  className="hidden"
+                  onChange={(e) => void handleOverrideAvatarUpload(e)}
+                />
                 {menu === 'override' ? (
-                  <div className="absolute right-0 bottom-full z-30 mb-2 flex w-64 flex-col gap-2.5 rounded-overlay border border-border bg-surface p-3 shadow-md">
+                  <AnchoredPopover
+                    anchorRef={overrideAnchorRef}
+                    popoverRef={activePopoverRef}
+                    align="right"
+                    onEscape={() => setMenu(null)}
+                    className="flex w-64 max-w-[calc(100vw-1rem)] flex-col gap-2.5 p-3"
+                  >
                     <p className="text-xs font-semibold text-text">单次/临时外显覆写</p>
                     <input
                       type="text"
@@ -1090,7 +1239,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                       <button
                         type="button"
                         onClick={() => overrideAvatarInputRef.current?.click()}
-                        className="cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2.5 py-1 text-xs text-text transition-colors hover:border-border hover:bg-surface-muted"
+                        className="cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2.5 py-1 text-xs font-medium text-text transition-colors hover:border-border hover:bg-surface-muted"
                       >
                         上传临时头像
                       </button>
@@ -1101,7 +1250,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                             roomDraftStore.setNameOverride(roomId, '');
                             roomDraftStore.setOverrideAvatarMedia(roomId, undefined);
                           }}
-                          className="cursor-pointer rounded-control px-2 py-1 text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-danger"
+                          className="cursor-pointer rounded-control px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-danger"
                         >
                           重置覆写
                         </button>
@@ -1122,7 +1271,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                             type="button"
                             disabled={savingPref}
                             onClick={() => void handleClearMaskPreference()}
-                            className="cursor-pointer rounded-control border border-border-subtle px-2 py-1 text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-danger disabled:opacity-50"
+                            className="cursor-pointer rounded-control border border-border-subtle px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-danger disabled:opacity-50"
                           >
                             清除偏好
                           </button>
@@ -1132,21 +1281,15 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                         ) : null}
                       </div>
                     ) : null}
-                    <input
-                      ref={overrideAvatarInputRef}
-                      type="file"
-                      accept="image/png,image/jpeg,image/gif,image/webp"
-                      className="hidden"
-                      onChange={(e) => void handleOverrideAvatarUpload(e)}
-                    />
-                  </div>
+                  </AnchoredPopover>
                 ) : null}
               </div>
 
               {/* @Mention Picker */}
-              <div className="relative">
+              <div ref={mentionAnchorRef} className="relative">
                 <IconButton
                   label="提及成员或角色"
+                  tooltip="提及对象"
                   pressed={menu === 'mention'}
                   disabled={disabled}
                   onClick={() => setMenu((current) => (current === 'mention' ? null : 'mention'))}
@@ -1154,10 +1297,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   <AtSign className="icon-stroke size-4" />
                 </IconButton>
                 {menu === 'mention' ? (
-                  <div
+                  <AnchoredPopover
+                    anchorRef={mentionAnchorRef}
+                    popoverRef={activePopoverRef}
+                    align="right"
                     role="listbox"
-                    aria-label="提及对象列表"
-                    className="absolute right-0 bottom-full z-30 mb-2 flex max-h-72 w-64 flex-col gap-1 overflow-y-auto rounded-overlay border border-border bg-surface p-2 shadow-md"
+                    ariaLabel="提及对象列表"
+                    onEscape={() => setMenu(null)}
+                    className="scroll-thin flex max-h-72 w-64 max-w-[calc(100vw-1rem)] flex-col gap-1 overflow-y-auto p-2"
                   >
                     {mentionCandidates.length === 0 ? (
                       <p className="px-3 py-2 text-xs text-text-muted">暂无可提及对象</p>
@@ -1195,19 +1342,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                                       );
                                       setMenu(null);
                                     }}
-                                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs text-text transition-colors hover:bg-accent/10"
+                                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs font-medium text-text outline-none transition-colors hover:bg-accent/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                                   >
                                     <span className="flex min-w-0 items-center gap-1.5">
                                       <IdentityAvatar
                                         source={item.avatarSource}
                                         name={item.label}
                                       />
-                                      <span className="truncate font-medium text-accent">
-                                        @{item.label}
-                                      </span>
+                                      <span className="truncate text-accent">@{item.label}</span>
                                     </span>
                                     {item.subtitle ? (
-                                      <span className="max-w-24 shrink-0 truncate rounded-control border border-accent/25 bg-accent/10 px-1.5 py-0.5 text-2xs text-accent">
+                                      <span className="max-w-24 shrink-0 truncate rounded-sm bg-accent/10 px-1.5 py-0.5 text-2xs text-accent">
                                         {item.subtitle}
                                       </span>
                                     ) : null}
@@ -1243,19 +1388,17 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                                       );
                                       setMenu(null);
                                     }}
-                                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs text-text transition-colors hover:bg-info/10"
+                                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2 py-1.5 text-left text-xs font-medium text-text outline-none transition-colors hover:bg-info/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                                   >
                                     <span className="flex min-w-0 items-center gap-1.5">
                                       <IdentityAvatar
                                         source={item.avatarSource}
                                         name={item.label}
                                       />
-                                      <span className="truncate font-medium text-info">
-                                        @{item.label}
-                                      </span>
+                                      <span className="truncate text-info">@{item.label}</span>
                                     </span>
                                     {item.subtitle ? (
-                                      <span className="shrink-0 rounded-full border border-info/30 bg-info/10 px-1.5 py-0.5 text-2xs text-info">
+                                      <span className="shrink-0 rounded-sm bg-info/10 px-1.5 py-0.5 text-2xs text-info">
                                         {item.subtitle}
                                       </span>
                                     ) : null}
@@ -1267,13 +1410,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                         );
                       })()
                     )}
-                  </div>
+                  </AnchoredPopover>
                 ) : null}
               </div>
 
               {/* Media Upload */}
               <IconButton
                 label="上传图片或音频"
+                tooltip="上传媒体"
                 pressed={uploadingMedia}
                 disabled={disabled || uploadingMedia}
                 onClick={() => fileInputRef.current?.click()}
@@ -1290,7 +1434,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               />
 
               {/* Faces */}
-              <div className="relative">
+              <div ref={faceAnchorRef} className="relative">
                 <IconButton
                   label="颜文字"
                   pressed={menu === 'face'}
@@ -1300,12 +1444,18 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   <Smile className="icon-stroke size-4" />
                 </IconButton>
                 {menu === 'face' ? (
-                  <div className="absolute right-0 bottom-full z-30 mb-2 grid w-56 grid-cols-2 gap-1 rounded-overlay border border-border bg-surface p-2 shadow-md">
+                  <AnchoredPopover
+                    anchorRef={faceAnchorRef}
+                    popoverRef={activePopoverRef}
+                    align="right"
+                    onEscape={() => setMenu(null)}
+                    className="grid w-56 max-w-[calc(100vw-1rem)] grid-cols-2 gap-1 p-2"
+                  >
                     {FACES.map((face) => (
                       <button
                         key={face}
                         type="button"
-                        className="cursor-pointer rounded-control px-2 py-1.5 text-xs text-text transition-colors hover:bg-surface-muted"
+                        className="cursor-pointer rounded-control px-2 py-1.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted"
                         onClick={() => {
                           fieldRef.current?.insertText(face);
                           setMenu(null);
@@ -1314,14 +1464,14 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                         {face}
                       </button>
                     ))}
-                  </div>
+                  </AnchoredPopover>
                 ) : null}
               </div>
 
-              {/* Quick Dice */}
-              <div className="relative">
+              {/* Dynamic Plugin Quick Commands */}
+              <div ref={diceAnchorRef} className="relative">
                 <IconButton
-                  label="快捷检定指令"
+                  label="快捷指令"
                   pressed={menu === 'dice'}
                   disabled={disabled || Boolean(editing)}
                   onClick={() => setMenu((current) => (current === 'dice' ? null : 'dice'))}
@@ -1329,155 +1479,188 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                   <Dice5 className="icon-stroke size-4" />
                 </IconButton>
                 {menu === 'dice' ? (
-                  <div className="absolute right-0 bottom-full z-30 mb-2 flex w-56 flex-col gap-0.5 rounded-overlay border border-border bg-surface p-1.5 shadow-md">
-                    {DICE.map((item) => (
-                      <button
-                        key={item.text}
-                        type="button"
-                        className="cursor-pointer rounded-control px-2.5 py-1.5 text-left text-xs text-text transition-colors hover:bg-surface-muted"
-                        onClick={() => {
-                          fieldRef.current?.insertText(item.text);
-                          setMenu(null);
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    ))}
-                    <p className="mt-1 border-t border-border-subtle px-2.5 pt-1.5 pb-1 text-2xs/relaxed  text-text-muted">
-                      暗骰请切换上方受众帷幕为仅 KP 或指定成员
+                  <AnchoredPopover
+                    anchorRef={diceAnchorRef}
+                    popoverRef={activePopoverRef}
+                    align="right"
+                    onEscape={() => setMenu(null)}
+                    className="flex w-60 max-w-[calc(100vw-1rem)] flex-col gap-0.5 p-1.5"
+                  >
+                    {pluginCommands.length > 0 ? (
+                      <div className="scroll-thin flex max-h-56 flex-col gap-0.5 overflow-y-auto">
+                        {pluginCommands.map((cmd) => {
+                          const display = formatCommandDisplay(cmd.name);
+                          return (
+                            <button
+                              key={cmd.name}
+                              type="button"
+                              className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-control px-2.5 py-1.5 text-left text-xs font-medium text-text outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                              onClick={() => {
+                                fieldRef.current?.insertText(`${display} `);
+                                setMenu(null);
+                              }}
+                            >
+                              <span className="shrink-0 font-mono text-accent">{display}</span>
+                              {cmd.summary ? (
+                                <span className="truncate text-2xs font-normal text-text-muted">
+                                  {cmd.summary}
+                                </span>
+                              ) : null}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <p className="px-2.5 py-2 text-xs text-text-muted">当前暂无可用快捷指令</p>
+                    )}
+                    <p className="mt-1 border-t border-border-subtle px-2.5 pt-1.5 pb-1 text-2xs/relaxed text-text-muted">
+                      暗骰或盲骰请切换右侧受众范围
                     </p>
-                  </div>
+                  </AnchoredPopover>
                 ) : null}
               </div>
 
-              {/* OOC Brackets Toggle */}
-              <IconButton
-                label="括号 OOC"
-                pressed={isDraftOoc}
-                disabled={disabled}
-                onClick={() => fieldRef.current?.toggleOocBrackets?.()}
-              >
-                <Parentheses className="icon-stroke size-4" />
-              </IconButton>
-
-              {/* 4-tier Audience Veil Capsule */}
+              {/* 4-tier Audience Veil Trigger */}
               {!editing ? (
-                <div className="relative ml-1">
+                <div ref={audienceAnchorRef} className="relative ml-0.5">
                   <button
                     type="button"
                     aria-label="切换可见受众"
                     aria-expanded={menu === 'audience'}
                     disabled={disabled}
                     onClick={() =>
-                      setMenu((current) => (current === 'audience' ? null : 'audience'))
+                      dispatchShortcutCommand('chat.toggleAudience', {
+                        instanceId: resolvedWindowId,
+                      })
                     }
                     className={cn(
-                      'inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-medium transition-colors disabled:opacity-50',
+                      'inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 text-xs font-medium transition-colors disabled:opacity-50',
                       roomDraft.audienceKind === 'room'
                         ? 'text-text-muted hover:bg-surface-muted hover:text-text'
                         : 'bg-warning/15 text-warning hover:bg-warning/20',
                     )}
                   >
-                    <Eye className="icon-stroke size-3.5" />
+                    <Eye className="icon-stroke size-3.5 shrink-0" />
                     <span>{audienceButtonText}</span>
                   </button>
 
                   {menu === 'audience' ? (
-                    <div className="absolute right-0 bottom-full z-30 mb-2 flex w-64 flex-col gap-0.5 rounded-overlay border border-border bg-surface p-2 shadow-md">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          roomDraftStore.setAudienceKind(roomId, 'room');
-                          setMenu(null);
-                        }}
-                        className={cn(
-                          'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted',
-                          roomDraft.audienceKind === 'room'
-                            ? 'bg-accent/15 text-accent'
-                            : 'text-text',
+                    <AnchoredPopover
+                      anchorRef={audienceAnchorRef}
+                      popoverRef={activePopoverRef}
+                      align="right"
+                      ariaLabel="切换可见受众"
+                      onEscape={() => setMenu(null)}
+                      className="flex h-80 w-64 max-w-[calc(100vw-1rem)] flex-col overflow-hidden p-2"
+                    >
+                      <div className="flex shrink-0 flex-col gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            roomDraftStore.setAudienceKind(roomId, 'room');
+                            setMenu(null);
+                          }}
+                          className={cn(
+                            'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                            roomDraft.audienceKind === 'room'
+                              ? 'bg-accent/15 text-accent'
+                              : 'text-text',
+                          )}
+                        >
+                          <span className="text-xs font-medium">公开（全房间）</span>
+                          <span className="text-2xs text-text-muted">房间内所有成员与观战可见</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            roomDraftStore.setAudienceKind(roomId, 'secret');
+                            setMenu(null);
+                          }}
+                          className={cn(
+                            'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                            roomDraft.audienceKind === 'secret'
+                              ? 'bg-accent/15 text-accent'
+                              : 'text-text',
+                          )}
+                        >
+                          <span className="text-xs font-medium">暗骰（本人 + KP）</span>
+                          <span className="text-2xs text-text-muted">仅你本人与守密人可见</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            roomDraftStore.setAudienceKind(roomId, 'kp');
+                            setMenu(null);
+                          }}
+                          className={cn(
+                            'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                            roomDraft.audienceKind === 'kp'
+                              ? 'bg-accent/15 text-accent'
+                              : 'text-text',
+                          )}
+                        >
+                          <span className="text-xs font-medium">盲骰（仅 KP）</span>
+                          <span className="text-2xs text-text-muted">
+                            仅守密人可见，发送者不可见结果
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => roomDraftStore.setAudienceKind(roomId, 'members')}
+                          className={cn(
+                            'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                            roomDraft.audienceKind === 'members'
+                              ? 'bg-accent/15 text-accent'
+                              : 'text-text',
+                          )}
+                        >
+                          <span className="text-xs font-medium">私语（指定成员）</span>
+                          <span className="text-2xs text-text-muted">
+                            本人、KP 与下方勾选成员可见
+                          </span>
+                        </button>
+                      </div>
+                      <div className="scroll-thin mt-1.5 flex min-h-0 flex-1 flex-col overflow-y-auto border-t border-border-subtle pt-1.5">
+                        {roomDraft.audienceKind === 'members' ? (
+                          <>
+                            {roomMembers
+                              .filter((m) => m.userId !== currentUserId)
+                              .map((member) => {
+                                const checked = roomDraft.selectedMemberIds.includes(member.userId);
+                                return (
+                                  <label
+                                    key={member.userId}
+                                    className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1 text-xs text-text hover:bg-surface-muted"
+                                  >
+                                    <input
+                                      type="checkbox"
+                                      checked={checked}
+                                      onChange={() =>
+                                        roomDraftStore.toggleAudienceMember(roomId, member.userId)
+                                      }
+                                      className="accent-accent"
+                                    />
+                                    <span className="truncate">{member.name}</span>
+                                  </label>
+                                );
+                              })}
+                            {roomMembers.filter((m) => m.userId !== currentUserId).length === 0 ? (
+                              <p className="px-2 py-1 text-2xs text-text-muted">
+                                暂无其他已加入成员
+                              </p>
+                            ) : null}
+                          </>
+                        ) : (
+                          <div className="flex flex-1 items-center px-2 py-1 text-2xs/relaxed text-text-muted">
+                            {roomDraft.audienceKind === 'room'
+                              ? '当前为公开可见，所有房间成员与观战者都能看到消息与判定。'
+                              : roomDraft.audienceKind === 'secret'
+                                ? '当前为暗骰帷幕，仅你本人与守密人可见消息与判定。'
+                                : '当前为盲骰帷幕，仅守密人可见，你本人不会看到结果。'}
+                          </div>
                         )}
-                      >
-                        <span className="text-xs font-medium">公开（全房间）</span>
-                        <span className="text-2xs text-text-muted">房间内所有成员与观战可见</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          roomDraftStore.setAudienceKind(roomId, 'secret');
-                          setMenu(null);
-                        }}
-                        className={cn(
-                          'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted',
-                          roomDraft.audienceKind === 'secret'
-                            ? 'bg-accent/15 text-accent'
-                            : 'text-text',
-                        )}
-                      >
-                        <span className="text-xs font-medium">暗骰（本人 + KP）</span>
-                        <span className="text-2xs text-text-muted">仅你本人与守密人可见</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          roomDraftStore.setAudienceKind(roomId, 'kp');
-                          setMenu(null);
-                        }}
-                        className={cn(
-                          'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted',
-                          roomDraft.audienceKind === 'kp'
-                            ? 'bg-accent/15 text-accent'
-                            : 'text-text',
-                        )}
-                      >
-                        <span className="text-xs font-medium">盲骰（仅 KP，本人不可见）</span>
-                        <span className="text-2xs text-text-muted">
-                          仅守密人可见，发送者也不可见结果
-                        </span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => roomDraftStore.setAudienceKind(roomId, 'members')}
-                        className={cn(
-                          'flex cursor-pointer flex-col rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted',
-                          roomDraft.audienceKind === 'members'
-                            ? 'bg-accent/15 text-accent'
-                            : 'text-text',
-                        )}
-                      >
-                        <span className="text-xs font-medium">指定成员私语</span>
-                        <span className="text-2xs text-text-muted">
-                          本人、KP 与下方勾选成员可见
-                        </span>
-                      </button>
-                      {roomDraft.audienceKind === 'members' ? (
-                        <div className="mt-1 max-h-36 overflow-y-auto border-t border-border-subtle pt-1">
-                          {roomMembers
-                            .filter((m) => m.userId !== currentUserId)
-                            .map((member) => {
-                              const checked = roomDraft.selectedMemberIds.includes(member.userId);
-                              return (
-                                <label
-                                  key={member.userId}
-                                  className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1 text-xs text-text hover:bg-surface-muted"
-                                >
-                                  <input
-                                    type="checkbox"
-                                    checked={checked}
-                                    onChange={() =>
-                                      roomDraftStore.toggleAudienceMember(roomId, member.userId)
-                                    }
-                                    className="accent-accent"
-                                  />
-                                  <span className="truncate">{member.name}</span>
-                                </label>
-                              );
-                            })}
-                          {roomMembers.filter((m) => m.userId !== currentUserId).length === 0 ? (
-                            <p className="px-2 py-1 text-2xs text-text-muted">暂无其他已加入成员</p>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </div>
+                      </div>
+                    </AnchoredPopover>
                   ) : null}
                 </div>
               ) : null}
@@ -1485,68 +1668,121 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
           </div>
 
           {/* Main Input Row: Left = Identity Switcher / Center = Single-Layer Input / Right = Send */}
-          <div className="relative flex items-end gap-2">
-            <CommandAutocomplete controller={commandAutocomplete} />
+          <div ref={inputRowRef} className="relative flex items-end gap-2">
+            <CommandAutocomplete controller={commandAutocomplete} anchorRef={inputRowRef} />
 
             {/* Avatar Identity Switcher */}
-            <div className="relative flex h-10 shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="切换发言身份"
-                aria-expanded={menu === 'identity'}
-                title={
-                  activeMaskCharacter
-                    ? `${effectiveDisplayName} · ${activeMaskCharacter.name}（点击切换面具/差分/角色卡）`
-                    : `${effectiveDisplayName} · 点击切换面具/差分`
+            <div
+              ref={identityAnchorRef}
+              className="relative flex h-10 shrink-0 items-center gap-1.5"
+            >
+              <ActionTooltip
+                content={
+                  !effectiveOoc && activeMaskCharacter
+                    ? `${effectiveDisplayName} · ${activeMaskCharacter.name}`
+                    : effectiveDisplayName
                 }
-                disabled={disabled || Boolean(editing)}
-                onClick={() => setMenu((current) => (current === 'identity' ? null : 'identity'))}
-                className={cn(
-                  'group relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-surface transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
-                  menu === 'identity' ? 'border-accent ring-2 ring-accent/25' : 'border-border',
-                )}
               >
-                <ComposerAvatarBadge source={effectiveAvatarSource} name={effectiveDisplayName} />
-                <span
-                  aria-hidden="true"
-                  className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full border border-surface bg-surface-muted text-text-muted transition-colors group-hover:bg-accent group-hover:text-accent-text"
-                >
-                  <ChevronDown className="icon-stroke size-2.5" />
-                </span>
-              </button>
-
-              {activeMask && activeMaskCharacter ? (
                 <button
                   type="button"
-                  aria-label={`当前激活角色卡：${effectiveDisplayName} · ${activeMaskCharacter.name}`}
-                  title={`当前发言身份与检定角色卡：${effectiveDisplayName} · ${activeMaskCharacter.name}（点击切换）`}
+                  aria-label="切换发言身份"
+                  aria-expanded={menu === 'identity'}
+                  data-speaker-name={effectiveDisplayName}
                   disabled={disabled || Boolean(editing)}
-                  onClick={() => setMenu((current) => (current === 'identity' ? null : 'identity'))}
-                  className="inline-flex max-w-44 cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() =>
+                    dispatchShortcutCommand('chat.openMaskPicker', {
+                      instanceId: resolvedWindowId,
+                    })
+                  }
+                  className={cn(
+                    'group relative flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border bg-surface transition-colors hover:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
+                    menu === 'identity' ? 'border-accent ring-2 ring-accent/25' : 'border-border',
+                  )}
                 >
-                  <Dice5
+                  <ComposerAvatarBadge source={effectiveAvatarSource} name={effectiveDisplayName} />
+                  {!effectiveOoc && activeMask && activeMaskCharacter ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-accent ring-2 ring-surface @md:hidden"
+                    />
+                  ) : null}
+                  <span
                     aria-hidden="true"
-                    className="icon-stroke size-3 shrink-0 text-text-muted"
-                  />
-                  <span className="truncate font-medium">
-                    {effectiveDisplayName} · {activeMaskCharacter.name}
+                    className="absolute -right-0.5 -bottom-0.5 grid size-3.5 place-items-center rounded-full border border-surface bg-surface-muted text-text-muted transition-colors group-hover:bg-accent group-hover:text-accent-text"
+                  >
+                    <ChevronDown className="icon-stroke size-2.5" />
                   </span>
                 </button>
+              </ActionTooltip>
+
+              {!editing ? (
+                <ActionTooltip
+                  content={!hasRoleMask ? '暂无角色面具' : effectiveOoc ? '切换场内' : '切换场外'}
+                >
+                  <button
+                    type="button"
+                    aria-label="切换场内/场外"
+                    aria-pressed={effectiveOoc}
+                    disabled={disabled || !hasRoleMask}
+                    onClick={() =>
+                      dispatchShortcutCommand('chat.toggleOoc', {
+                        instanceId: resolvedWindowId,
+                      })
+                    }
+                    className={cn(
+                      'inline-flex h-7 w-11 shrink-0 cursor-pointer items-center justify-center rounded-control border text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
+                      effectiveOoc
+                        ? 'border-info/35 bg-info/12 text-info hover:bg-info/18'
+                        : 'border-border-subtle bg-surface-muted/50 text-text-muted hover:border-border hover:bg-surface-muted hover:text-text',
+                    )}
+                  >
+                    {effectiveOoc ? '场外' : '场内'}
+                  </button>
+                </ActionTooltip>
+              ) : null}
+
+              {!effectiveOoc && activeMask && activeMaskCharacter ? (
+                <ActionTooltip content={`${effectiveDisplayName} · ${activeMaskCharacter.name}`}>
+                  <button
+                    type="button"
+                    aria-label={`当前激活角色卡：${effectiveDisplayName} · ${activeMaskCharacter.name}`}
+                    disabled={disabled || Boolean(editing)}
+                    onClick={() =>
+                      dispatchShortcutCommand('chat.openMaskPicker', {
+                        instanceId: resolvedWindowId,
+                      })
+                    }
+                    className="hidden max-w-44 cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50 @md:inline-flex"
+                  >
+                    <Dice5
+                      aria-hidden="true"
+                      className="icon-stroke size-3 shrink-0 text-text-muted"
+                    />
+                    <span className="truncate font-medium">
+                      {effectiveDisplayName} · {activeMaskCharacter.name}
+                    </span>
+                  </button>
+                </ActionTooltip>
               ) : null}
 
               {menu === 'identity' ? (
-                <div
-                  aria-label="切换面具与差分头像"
-                  className="absolute bottom-full left-0 z-30 mb-2.5 flex max-h-96 w-120 max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-overlay border border-border bg-surface shadow-md"
+                <AnchoredPopover
+                  anchorRef={identityAnchorRef}
+                  popoverRef={activePopoverRef}
+                  align="left"
+                  gap={10}
+                  ariaLabel="切换面具与差分头像"
+                  onEscape={() => setMenu(null)}
+                  className="flex h-[min(26rem,70dvh)] w-[min(30rem,calc(100vw-1rem))] flex-col overflow-hidden sm:h-96"
                 >
-                  <div className="grid min-h-0 flex-1 grid-cols-12 grid-rows-1 divide-x divide-border-subtle overflow-hidden">
-                    {/* Left column: Unified Room Masks (self pinned on top, role masks below) */}
-                    <div className="col-span-5 flex min-h-0 flex-col gap-0.5 overflow-y-auto p-2.5">
-                      <p className="px-2 pt-0.5 pb-1 text-2xs font-semibold text-text-muted">
+                  <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-2 divide-y divide-border-subtle overflow-hidden sm:grid-cols-12 sm:grid-rows-1 sm:divide-x sm:divide-y-0">
+                    {/* Left column: Role Masks only (self mask is decoupled into IC/OOC toggle) */}
+                    <div className="scroll-thin flex min-h-0 flex-col gap-0.5 overflow-y-auto p-2.5 sm:col-span-5">
+                      <p className="px-2 pt-0.5 pb-1 text-2xs font-medium text-text-muted">
                         房间面具
                       </p>
-                      {usableMasks.length > 0 ? (
-                        usableMasks.map((mask) => {
+                      {roleMasks.length > 0 ? (
+                        roleMasks.map((mask) => {
                           const selected = activeMask?.maskId === mask.maskId;
                           const maskChars = mask.characters ?? [];
                           const maskActiveCard = resolveMaskActiveCharacter(
@@ -1554,61 +1790,60 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                             selected ? roomDraft.selectedMaskCharacterId : undefined,
                           );
                           return (
-                            <button
+                            <ActionTooltip
                               key={mask.maskId}
-                              type="button"
-                              title={
+                              side="right"
+                              content={
                                 maskActiveCard
-                                  ? `${mask.name}（${formatMaskRuleLabel(maskActiveCard.ruleId)} · ${maskActiveCard.name}）`
+                                  ? `${mask.name} · ${formatMaskRuleLabel(maskActiveCard.ruleId)} · ${maskActiveCard.name}`
                                   : mask.name
                               }
-                              onClick={() => selectMaskIdentity(mask, undefined, false)}
-                              className={cn(
-                                'flex w-full shrink-0 cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-xs transition-colors',
-                                selected
-                                  ? 'bg-accent/15 font-semibold text-accent'
-                                  : 'text-text hover:bg-surface-muted',
-                              )}
                             >
-                              <IdentityAvatar
-                                source={resolveMaskAvatarSource(mask)}
-                                name={mask.name}
-                              />
-                              <span className="flex min-w-0 flex-1 flex-col">
-                                <span className="flex items-center gap-1.5">
-                                  <span className="truncate">{mask.name}</span>
-                                  {mask.kind === 'self' ? (
-                                    <span className="shrink-0 rounded-sm bg-surface-muted px-1 py-0.5 text-2xs font-medium text-text-muted">
-                                      本人
+                              <button
+                                type="button"
+                                onClick={() => selectMaskIdentity(mask, undefined, false)}
+                                className={cn(
+                                  'flex w-full shrink-0 cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                                  selected
+                                    ? 'bg-accent/15 text-accent'
+                                    : 'text-text hover:bg-surface-muted',
+                                )}
+                              >
+                                <IdentityAvatar
+                                  source={resolveMaskAvatarSource(mask)}
+                                  name={mask.name}
+                                />
+                                <span className="flex min-w-0 flex-1 flex-col">
+                                  <span className="flex items-center gap-1.5">
+                                    <span className="truncate">{mask.name}</span>
+                                  </span>
+                                  {maskChars.length > 0 && maskActiveCard ? (
+                                    <span className="mt-0.5 flex items-center gap-1 text-2xs font-normal text-text-muted">
+                                      <span className="truncate">
+                                        {formatMaskRuleLabel(maskActiveCard.ruleId)} ·{' '}
+                                        {maskActiveCard.name}
+                                      </span>
+                                      {maskChars.length > 1 ? (
+                                        <span className="shrink-0 rounded-xs bg-accent/12 px-1 text-2xs font-medium text-accent">
+                                          {maskChars.length} 张卡
+                                        </span>
+                                      ) : null}
                                     </span>
                                   ) : null}
                                 </span>
-                                {maskChars.length > 0 && maskActiveCard ? (
-                                  <span className="mt-0.5 flex items-center gap-1 text-2xs font-normal text-text-muted">
-                                    <span className="truncate">
-                                      {formatMaskRuleLabel(maskActiveCard.ruleId)} ·{' '}
-                                      {maskActiveCard.name}
-                                    </span>
-                                    {maskChars.length > 1 ? (
-                                      <span className="shrink-0 rounded-xs bg-accent/12 px-1 text-2xs font-medium text-accent">
-                                        {maskChars.length} 张卡
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </button>
+                              </button>
+                            </ActionTooltip>
                           );
                         })
                       ) : (
                         <p className="px-2 py-4 text-center text-xs text-text-muted">
-                          当前房间暂无可用面具
+                          当前房间暂无角色面具
                         </p>
                       )}
                     </div>
 
                     {/* Right column: Avatar variants grid + Bound character sheet switcher */}
-                    <div className="col-span-7 flex min-h-0 flex-col gap-3 overflow-y-auto p-2.5">
+                    <div className="scroll-thin flex min-h-0 flex-col gap-3 overflow-y-auto p-2.5 sm:col-span-7">
                       {activeMask ? (
                         <>
                           <div className="flex shrink-0 flex-col">
@@ -1616,7 +1851,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                               <span className="truncate text-xs font-semibold text-text">
                                 {activeMask.name} · 差分头像
                               </span>
-                              <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
+                              <span className="shrink-0 rounded-sm bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
                                 {(activeMask.avatars ?? []).length} 个
                               </span>
                             </div>
@@ -1632,7 +1867,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                                         selectMaskIdentity(activeMask, avatar.avatarId, true)
                                       }
                                       className={cn(
-                                        'flex cursor-pointer flex-col items-center gap-1.5 rounded-card border p-2 text-center transition-all',
+                                        'flex cursor-pointer flex-col items-center gap-1.5 rounded-card border p-2 text-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
                                         isSelected
                                           ? 'border-accent bg-accent/12 text-accent ring-1 ring-accent/30'
                                           : 'border-border-subtle bg-surface-muted/30 text-text hover:border-accent/50 hover:bg-surface-muted/70',
@@ -1659,18 +1894,11 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                           {(activeMask.characters ?? []).length > 0 ? (
                             <div className="flex shrink-0 flex-col gap-1.5 border-t border-border-subtle pt-2.5">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-text">
-                                  关联角色卡（数据）
-                                </span>
-                                <span className="shrink-0 rounded-full bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
+                                <span className="text-xs font-semibold text-text">关联角色卡</span>
+                                <span className="shrink-0 rounded-sm bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
                                   {(activeMask.characters ?? []).length} 张
                                 </span>
                               </div>
-                              {(activeMask.characters ?? []).length > 1 ? (
-                                <p className="text-2xs text-text-muted">
-                                  点击切换本次检定/指令使用的角色卡数据
-                                </p>
-                              ) : null}
                               <div className="flex flex-col gap-1.5">
                                 {(activeMask.characters ?? []).map((character) => {
                                   const isSelected =
@@ -1688,7 +1916,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                                         void handleSelectMaskCharacter(activeMask, character)
                                       }
                                       className={cn(
-                                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-control border px-2.5 py-1.5 text-left text-xs transition-all disabled:cursor-wait disabled:opacity-60',
+                                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded-control border px-2.5 py-1.5 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-wait disabled:opacity-60',
                                         isSelected
                                           ? 'border-accent bg-accent/12 text-accent ring-1 ring-accent/30'
                                           : 'border-border-subtle bg-surface-muted/30 text-text hover:border-accent/50 hover:bg-surface-muted/70',
@@ -1698,9 +1926,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                                         <span className="shrink-0 rounded-sm bg-surface-muted px-1.5 py-0.5 text-2xs font-medium text-text-muted">
                                           {formatMaskRuleLabel(character.ruleId)}
                                         </span>
-                                        <span className="truncate font-medium">
-                                          {character.name}
-                                        </span>
+                                        <span className="truncate">{character.name}</span>
                                       </span>
                                       <span className="inline-flex shrink-0 items-center gap-1 text-2xs font-medium">
                                         {isSwitching ? (
@@ -1735,9 +1961,9 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                           />
                           <p className="text-xs font-semibold text-text">{effectiveDisplayName}</p>
                           <p className="text-2xs text-text-muted">
-                            {usableMasks.length > 0
-                              ? '点击左侧面具可快速切换差分头像'
-                              : '当前房间暂无可用面具'}
+                            {roleMasks.length > 0
+                              ? '选择左侧面具切换差分头像'
+                              : '当前房间暂无角色面具'}
                           </p>
                         </div>
                       )}
@@ -1762,7 +1988,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
                       </button>
                     </div>
                   ) : null}
-                </div>
+                </AnchoredPopover>
               ) : null}
             </div>
 
@@ -1786,7 +2012,7 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
               type="button"
               disabled={!canSubmitNow}
               onClick={() => fieldRef.current?.submit()}
-              className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control bg-accent px-4 text-sm font-semibold text-accent-text transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45"
+              className="inline-flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-control bg-accent px-3 text-sm font-semibold text-accent-text transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-45 @sm:px-4"
             >
               {!uploadingMedia ? (
                 <SendHorizontal aria-hidden="true" className="icon-stroke size-3.5" />
@@ -1802,32 +2028,35 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
 
 function IconButton({
   label,
+  tooltip,
   pressed,
   disabled,
   onClick,
   children,
 }: {
   label: string;
+  tooltip?: string;
   pressed: boolean;
   disabled: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
   return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-40',
-        pressed && 'bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent',
-      )}
-    >
-      {children}
-    </button>
+    <ActionTooltip content={tooltip ?? label}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-pressed={pressed}
+        disabled={disabled}
+        onClick={onClick}
+        className={cn(
+          'grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40',
+          pressed && 'bg-accent/15 text-accent hover:bg-accent/20 hover:text-accent',
+        )}
+      >
+        {children}
+      </button>
+    </ActionTooltip>
   );
 }
 

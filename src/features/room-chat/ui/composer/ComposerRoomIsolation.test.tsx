@@ -1,18 +1,33 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Asset } from '@/api/model';
+import type * as ApiModule from '@/api';
+import type { Asset, CommandMeta } from '@/api/model';
 import { AppToolbarControls } from '@/features/app-toolbar';
 import { clearAuth } from '@/lib/authSession';
 import { roomDraftStore, useRoomComposeDraft } from '../../model/roomDraftStore';
 import { Composer, type ComposerSubmitPayload } from './Composer';
 
 const uploadMediaFileMock = vi.hoisted(() => vi.fn<(file: File) => Promise<Asset>>());
+const useCapabilitiesMock = vi.hoisted(() => vi.fn());
+
+vi.mock('@/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof ApiModule>();
+  return {
+    ...actual,
+    useCapabilities: useCapabilitiesMock,
+  };
+});
 
 vi.mock('@/features/resources', () => ({
   uploadMediaFile: uploadMediaFileMock,
   useMediaSource: () => ({ url: undefined, loading: false, failed: false }),
 }));
+
+const testPluginCommands: CommandMeta[] = [
+  { name: '.r', summary: '基础掷骰', usage: '.r <表达式>', examples: ['.r 1d100'] },
+  { name: '.rc', summary: '检定', usage: '.rc <技能>' },
+];
 
 beforeEach(() => {
   const storageValues = new Map<string, string>();
@@ -40,6 +55,19 @@ beforeEach(() => {
     Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
   }
   uploadMediaFileMock.mockReset();
+  useCapabilitiesMock.mockReset();
+  useCapabilitiesMock.mockReturnValue({
+    data: {
+      status: 200,
+      data: {
+        version: '2.0',
+        bridgeMethods: [],
+        features: [],
+        limits: {},
+        plugins: [{ pluginId: 'dice-plugin', commands: testPluginCommands }],
+      },
+    },
+  });
   roomDraftStore.clearAll();
 });
 
@@ -158,14 +186,14 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
     expect(submitted).toHaveLength(0);
 
     // 3. Insert different text in room-b and send -> only room-b text is sent to room-b (no image!)
-    fireEvent.click(screen.getByRole('button', { name: '快捷检定指令' }));
-    fireEvent.click(screen.getByRole('button', { name: '掷骰 d100' }));
+    fireEvent.click(screen.getByRole('button', { name: '快捷指令' }));
+    fireEvent.click(screen.getByRole('button', { name: /\.r\s*基础掷骰/ }));
     expect(sendBtnB.disabled).toBe(false);
     fireEvent.click(sendBtnB);
 
     expect(submitted).toHaveLength(1);
     expect(submitted[0]?.roomId).toBe('room-b');
-    expect(submitted[0]?.draft.plain).toBe('.r 1d100');
+    expect(submitted[0]?.draft.plain).toBe('.r');
     expect(submitted[0]?.attachments).toEqual([]);
 
     // 4. Switch back to room-a -> original draft text and clue-a.png are still preserved!
@@ -318,8 +346,8 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
     expect((screen.getByLabelText('聊天输入') as HTMLInputElement).value).toBe('');
   });
 
-  it('shows fixed quick dice entries without .rh and displays audience hint', () => {
-    render(
+  it('populates quick commands dynamically from plugin capabilities and falls back to neutral placeholder without plugins', () => {
+    const { rerender } = render(
       <Composer
         roomId="room-dice"
         currentUserName="调查员"
@@ -337,17 +365,50 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '快捷检定指令' }));
-    expect(screen.getByRole('button', { name: '掷骰 d100' })).toBeDefined();
-    expect(screen.queryByRole('button', { name: /公开暗骰/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '快捷指令' }));
+    expect(screen.getByRole('button', { name: /\.r\s*基础掷骰/ })).toBeDefined();
     expect(screen.queryByRole('button', { name: /\.rh/ })).toBeNull();
-    expect(screen.getByRole('button', { name: '检定 .rc' })).toBeDefined();
-    expect(screen.getByText('暗骰请切换上方受众帷幕为仅 KP 或指定成员')).toBeDefined();
+    expect(screen.getByRole('button', { name: /\.rc\s*检定/ })).toBeDefined();
+    expect(screen.getByText('暗骰或盲骰请切换右侧受众范围')).toBeDefined();
 
     // Selecting '.rc ' preserves the trailing space in rawPlain for stage-2 command autocomplete
-    fireEvent.click(screen.getByRole('button', { name: '检定 .rc' }));
+    fireEvent.click(screen.getByRole('button', { name: /\.rc\s*检定/ }));
     expect(roomDraftStore.getDraft('room-dice').exported.plain).toBe('.rc');
     expect(roomDraftStore.getDraft('room-dice').exported.rawPlain).toBe('.rc ');
+
+    // Without installed plugin commands, falls back to neutral placeholder and empty menu notice
+    useCapabilitiesMock.mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          version: '2.0',
+          bridgeMethods: [],
+          features: [],
+          limits: {},
+          plugins: [],
+        },
+      },
+    });
+    rerender(
+      <Composer
+        roomId="room-no-plugin"
+        currentUserName="调查员"
+        currentUserId="u-1"
+        presentableCharacters={[]}
+        roomMembers={[]}
+        mentionCandidates={[]}
+        canSend
+        frozen={false}
+        loading={false}
+        editing={null}
+        onCancelEdit={() => {}}
+        onSubmit={() => {}}
+        onSaveEdit={() => {}}
+      />,
+    );
+    expect(screen.getByText('输入发言内容')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '快捷指令' }));
+    expect(screen.getByText('当前暂无可用快捷指令')).toBeDefined();
   });
 
   it('supports multiple file input, clipboard image paste, drag-and-drop upload, and OOC bracket toggle', async () => {
@@ -414,11 +475,15 @@ describe('Composer & Quick Toolbar room-scoped draft isolation', () => {
     await screen.findByText('drop.webp');
     expect(screen.queryByText('松开鼠标即可上传图片或音频文件')).toBeNull();
 
-    // 4. OOC bracket button inserts （） when empty and wraps/toggles cleanly
-    fireEvent.click(screen.getByRole('button', { name: '括号 OOC' }));
+    // 4. Legacy 括号 OOC button is removed; avatar-adjacent IC/OOC toggle defaults to 场外 when no role masks exist
+    expect(screen.queryByRole('button', { name: '括号 OOC' })).toBeNull();
+    const oocBtn = screen.getByRole('button', { name: '切换场内/场外' }) as HTMLButtonElement;
+    expect(oocBtn.textContent).toBe('场外');
+    expect(oocBtn.disabled).toBe(true);
+
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     expect(submitted).toHaveLength(1);
-    expect(submitted[0]?.draft.plain).toBe('（）');
+    expect(submitted[0]?.ooc).toBe(true);
     expect(submitted[0]?.attachments).toHaveLength(4);
   });
 

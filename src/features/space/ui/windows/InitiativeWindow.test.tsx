@@ -134,6 +134,10 @@ describe('InitiativeWindow', () => {
       });
     });
 
+    // Add form starts collapsed when entries already exist; click 添加 to expand
+    expect(screen.queryByLabelText('参战者名称')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '添加' }));
+
     // Import room masks only imports 陈医生 (林夏 already exists via maskId m-1)
     fireEvent.click(screen.getByRole('button', { name: '导入房间面具' }));
     await waitFor(() => {
@@ -148,11 +152,26 @@ describe('InitiativeWindow', () => {
     // Add a new high-initiative entry and verify descending sort
     fireEvent.change(screen.getByLabelText('参战者名称'), { target: { value: '星之彩' } });
     fireEvent.change(screen.getByLabelText('先攻数值'), { target: { value: '90' } });
-    fireEvent.click(screen.getByRole('button', { name: '添加' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认添加' }));
     await waitFor(() => {
       const lastCall = putRoomStateMutate.mock.calls.at(-1)?.[0];
       expect(lastCall.data.data.entries[0].name).toBe('星之彩');
       expect(lastCall.data.data.entries[0].value).toBe(90);
+    });
+
+    // Direct click on participant name opens inline edit
+    fireEvent.click(screen.getByRole('button', { name: '林夏' }));
+    expect(screen.getByLabelText('编辑名称 林夏')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+
+    // Deleting an entry requires ConfirmDialog
+    const callsBeforeDelete = putRoomStateMutate.mock.calls.length;
+    fireEvent.click(screen.getByRole('button', { name: '删除 深潜者' }));
+    expect(putRoomStateMutate).toHaveBeenCalledTimes(callsBeforeDelete);
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      const lastCall = putRoomStateMutate.mock.calls.at(-1)?.[0];
+      expect(lastCall.data.data.entries.map((e: { id: string }) => e.id)).toEqual(['e-1']);
     });
   });
 

@@ -99,12 +99,13 @@ describe('composer keyboard behavior', () => {
 
     expect(roleEl?.getAttribute('data-mention-kind')).toBe('roleMask');
     expect(roleEl?.className).toContain('text-accent');
-    expect(roleEl?.className).toContain('rounded-control');
+    expect(roleEl?.className).toContain('rounded-sm');
     expect(roleEl?.textContent).toBe('@侦探周');
 
     expect(selfEl?.getAttribute('data-mention-kind')).toBe('selfMask');
     expect(selfEl?.className).toContain('text-info');
-    expect(selfEl?.className).toContain('rounded-full');
+    expect(selfEl?.className).toContain('rounded-sm');
+    expect(selfEl?.className).not.toContain('rounded-full');
     expect(selfEl?.textContent).toBe('@苏晚');
   });
 });

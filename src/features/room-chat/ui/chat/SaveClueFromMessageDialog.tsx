@@ -9,6 +9,7 @@ import {
 import type { ClueFolder } from '@/api/model';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { useMediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { queryClient } from '@/lib/queryClient';
@@ -72,6 +73,17 @@ export function SaveClueFromMessageDialog({
     return [...fetched, ...extras];
   }, [foldersQuery.data, localFolders]);
 
+  const folderOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: '自动归入默认线索夹' },
+      ...folders.map((folder) => ({
+        value: folder.folderId,
+        label: `${folder.name}（${folder.clues?.length ?? 0}）`,
+      })),
+    ],
+    [folders],
+  );
+
   async function handleCreateFolder() {
     const trimmed = newFolderName.trim();
     if (!trimmed || creatingFolder || submitting) return;
@@ -130,8 +142,44 @@ export function SaveClueFromMessageDialog({
       onClose={onClose}
       closeDisabled={submitting}
       className="max-w-lg"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            取消
+          </Button>
+          <Button
+            type="submit"
+            form="save-clue-form"
+            variant="primary"
+            size="sm"
+            disabled={submitting || !title.trim()}
+          >
+            {submitting ? (
+              <>
+                <Loader2 className="icon-stroke size-3.5 animate-spin" />
+                正在收藏…
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="icon-stroke size-3.5" />
+                收藏线索
+              </>
+            )}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={(event) => void handleSubmit(event)} className="flex flex-col gap-4">
+      <form
+        id="save-clue-form"
+        onSubmit={(event) => void handleSubmit(event)}
+        className="flex flex-col gap-4"
+      >
         <div className="flex flex-col gap-1.5">
           <label htmlFor="save-clue-title" className="text-xs font-medium text-text-muted">
             线索标题
@@ -150,23 +198,22 @@ export function SaveClueFromMessageDialog({
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="save-clue-folder" className="text-xs font-medium text-text-muted">
+          <label
+            id="save-clue-folder-label"
+            htmlFor="save-clue-folder"
+            className="text-xs font-medium text-text-muted"
+          >
             归属线索夹
           </label>
-          <select
+          <Select
             id="save-clue-folder"
+            aria-labelledby="save-clue-folder-label"
             disabled={submitting || creatingFolder}
             value={folderId}
-            onChange={(event) => setFolderId(event.target.value)}
-            className="rounded-control border border-border bg-app-bg px-3 py-2 text-sm text-text outline-none focus:border-accent disabled:opacity-50"
-          >
-            <option value="">自动归入默认线索夹</option>
-            {folders.map((folder) => (
-              <option key={folder.folderId} value={folder.folderId}>
-                {folder.name}（{folder.clues?.length ?? 0}）
-              </option>
-            ))}
-          </select>
+            onValueChange={setFolderId}
+            options={folderOptions}
+            className="bg-app-bg"
+          />
 
           <div className="flex items-center gap-2">
             <input
@@ -204,7 +251,7 @@ export function SaveClueFromMessageDialog({
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="save-clue-description" className="text-xs font-medium text-text-muted">
-            线索内容（来自消息原文）
+            线索内容
           </label>
           <textarea
             id="save-clue-description"
@@ -214,7 +261,7 @@ export function SaveClueFromMessageDialog({
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             placeholder="线索原文描述…"
-            className="resize-y rounded-card border border-border bg-app-bg px-3 py-2 text-sm/relaxed  text-text outline-none focus:border-accent disabled:opacity-50"
+            className="scroll-thin resize-y rounded-card border border-border bg-app-bg px-3 py-2 text-sm/relaxed text-text outline-none focus:border-accent disabled:opacity-50"
           />
         </div>
 
@@ -225,7 +272,9 @@ export function SaveClueFromMessageDialog({
                 <img
                   src={imagePreview.url}
                   alt=""
-                  className="size-11 shrink-0 rounded-thumb border border-border-subtle object-cover"
+                  draggable={false}
+                  onDragStart={(event) => event.preventDefault()}
+                  className="size-11 shrink-0 select-none rounded-thumb border border-border-subtle object-cover"
                 />
               ) : (
                 <div className="flex size-11 shrink-0 items-center justify-center rounded-thumb bg-surface-muted text-text-muted">
@@ -260,41 +309,14 @@ export function SaveClueFromMessageDialog({
             disabled={submitting}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            placeholder="记录你的推理假设、疑点或关联人物（仅自己可见）…"
-            className="resize-y rounded-card border border-border bg-app-bg px-3 py-2 text-sm/relaxed  text-text outline-none focus:border-accent disabled:opacity-50"
+            placeholder="记录你的推理假设、疑点或关联人物…"
+            className="scroll-thin resize-y rounded-card border border-border bg-app-bg px-3 py-2 text-sm/relaxed text-text outline-none focus:border-accent disabled:opacity-50"
           />
         </div>
 
-        {error ? (
-          <p className="rounded-card border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-3">
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={submitting}
-            onClick={onClose}
-          >
-            取消
-          </Button>
-          <Button type="submit" variant="primary" size="sm" disabled={submitting || !title.trim()}>
-            {submitting ? (
-              <>
-                <Loader2 className="icon-stroke size-3.5 animate-spin" />
-                正在收藏…
-              </>
-            ) : (
-              <>
-                <BookmarkPlus className="icon-stroke size-3.5" />
-                收藏线索
-              </>
-            )}
-          </Button>
-        </div>
+        <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+          {error ?? ''}
+        </p>
       </form>
     </Dialog>
   );

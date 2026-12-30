@@ -1,4 +1,4 @@
-import { Dices, Download, Eye, Loader2, Lock, Unlock } from 'lucide-react';
+import { Dices, Download, Eye, Loader2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
@@ -54,6 +54,7 @@ export function LogExportDialog({
   const [includeTimestamp, setIncludeTimestamp] = useState(true);
   const [includeAudience, setIncludeAudience] = useState(true);
   const [skipEmptyOrDeleted, setSkipEmptyOrDeleted] = useState(true);
+  const [excludeOoc, setExcludeOoc] = useState(false);
   const [exportTitle, setExportTitle] = useState(() => roomName?.trim() || roomId);
   const [previewTimestamp] = useState(() => new Date());
 
@@ -75,9 +76,10 @@ export function LogExportDialog({
     () =>
       filterExportableMessages(loadedMessages, {
         skipEmptyOrDeleted,
+        excludeOoc,
         mentionLabels,
       }),
-    [loadedMessages, mentionLabels, skipEmptyOrDeleted],
+    [excludeOoc, loadedMessages, mentionLabels, skipEmptyOrDeleted],
   );
 
   const previewMessages = useMemo(
@@ -121,7 +123,7 @@ export function LogExportDialog({
     let secretOrUnveiled = 0;
     for (const msg of filteredLoadedMessages) {
       if (msg.source === 'result') result += 1;
-      else if (isOocMessage(msg.blocks, msg.invocationId)) ooc += 1;
+      else if (isOocMessage(msg)) ooc += 1;
       else ic += 1;
       if (msg.audience.kind !== 'room') secretOrUnveiled += 1;
     }
@@ -171,6 +173,7 @@ export function LogExportDialog({
         includeTimestamp,
         includeAudience,
         skipEmptyOrDeleted,
+        excludeOoc,
         roomName: label,
         exportedAt: now,
         memberNames,
@@ -202,18 +205,56 @@ export function LogExportDialog({
     }
   }
 
+  const footerHint = error
+    ? { tone: 'danger' as const, text: error }
+    : statusNote
+      ? { tone: 'warning' as const, text: statusNote }
+      : exporting && scope === 'all'
+        ? {
+            tone: 'muted' as const,
+            text: progress
+              ? `正在拉取历史记录… 已获取 ${progress.loadedCount} 条（第 ${progress.pageCount} 页）`
+              : '正在连接并拉取房间历史记录…',
+          }
+        : null;
+
   return (
     <Dialog
       title="导出跑团记录"
       label="导出跑团记录"
       onClose={handleCancelOrClose}
       closeDisabled={false}
-      className="max-h-[90vh] max-w-2xl overflow-y-auto"
+      className="h-[min(42rem,85dvh)] max-w-2xl"
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={handleCancelOrClose}>
+            {exporting ? '取消拉取' : '取消'}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={exporting}
+            onClick={() => void handleExport()}
+          >
+            {exporting ? (
+              <>
+                <Loader2 className="icon-stroke size-3.5 animate-spin" />
+                正在导出…
+              </>
+            ) : (
+              <>
+                <Download className="icon-stroke size-3.5" />
+                导出 .{format}
+              </>
+            )}
+          </Button>
+        </div>
+      }
     >
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="log-export-title" className="text-xs font-medium text-text-muted">
-            记录名称（用于文件标题与文件名）
+            记录名称
           </label>
           <input
             id="log-export-title"
@@ -235,7 +276,7 @@ export function LogExportDialog({
               aria-pressed={scope === 'loaded'}
               onClick={() => setScope('loaded')}
               className={cn(
-                'flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
                 scope === 'loaded'
                   ? 'border-accent bg-accent/10 text-text'
                   : 'border-border-subtle bg-surface-muted/30 text-text-muted hover:border-border hover:bg-surface-muted/60 hover:text-text',
@@ -251,7 +292,7 @@ export function LogExportDialog({
               aria-pressed={scope === 'all'}
               onClick={() => setScope('all')}
               className={cn(
-                'flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-3 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'flex cursor-pointer flex-col items-start gap-0.5 rounded-card border px-3 py-2.5 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
                 scope === 'all'
                   ? 'border-accent bg-accent/10 text-text'
                   : 'border-border-subtle bg-surface-muted/30 text-text-muted hover:border-border hover:bg-surface-muted/60 hover:text-text',
@@ -273,7 +314,7 @@ export function LogExportDialog({
               aria-pressed={format === 'txt'}
               onClick={() => setFormat('txt')}
               className={cn(
-                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
                 format === 'txt'
                   ? 'border-accent bg-accent/10 text-accent'
                   : 'border-border-subtle bg-surface-muted/30 text-text-muted hover:border-border hover:bg-surface-muted/60 hover:text-text',
@@ -286,7 +327,7 @@ export function LogExportDialog({
               aria-pressed={format === 'md'}
               onClick={() => setFormat('md')}
               className={cn(
-                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
                 format === 'md'
                   ? 'border-accent bg-accent/10 text-accent'
                   : 'border-border-subtle bg-surface-muted/30 text-text-muted hover:border-border hover:bg-surface-muted/60 hover:text-text',
@@ -299,7 +340,7 @@ export function LogExportDialog({
               aria-pressed={format === 'html'}
               onClick={() => setFormat('html')}
               className={cn(
-                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50',
+                'cursor-pointer rounded-card border px-3 py-2 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-50',
                 format === 'html'
                   ? 'border-accent bg-accent/10 text-accent'
                   : 'border-border-subtle bg-surface-muted/30 text-text-muted hover:border-border hover:bg-surface-muted/60 hover:text-text',
@@ -337,61 +378,69 @@ export function LogExportDialog({
               />
               <span>跳过已删除或空消息</span>
             </label>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-text">
+              <input
+                type="checkbox"
+                checked={excludeOoc}
+                onChange={(event) => setExcludeOoc(event.target.checked)}
+              />
+              <span>过滤场外消息</span>
+            </label>
           </div>
         </fieldset>
 
         <section
           aria-label="内容预览"
-          className="flex flex-col gap-2 rounded-card border border-border-subtle bg-surface-muted/30 p-3"
+          className="overflow-hidden rounded-card border border-border-subtle bg-app-bg"
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle bg-surface-muted/35 px-3 py-2">
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text">
               <Eye className="icon-stroke size-3.5 text-accent" />
               内容预览
             </span>
             <span className="text-2xs text-text-muted">
-              展示前 {previewMessages.length} 条 / 已加载 {filteredLoadedMessages.length} 条
-              {scope === 'all' && hasMoreHistory ? '（导出时将拉取全部历史）' : ''}
+              前 {previewMessages.length} 条 / 已加载 {filteredLoadedMessages.length} 条
+              {scope === 'all' && hasMoreHistory ? ' · 导出时拉取全部历史' : ''}
             </span>
           </div>
 
           {previewMessages.length === 0 ? (
-            <p className="rounded-control bg-app-bg px-3 py-4 text-center text-xs text-text-muted">
+            <div className="flex h-56 items-center justify-center px-3 text-center text-xs text-text-muted">
               当前筛选条件下暂无可预览的消息
-            </p>
+            </div>
           ) : format === 'html' ? (
             <div
               aria-label="导出内容预览"
-              className="flex max-h-56 flex-col gap-2 overflow-y-auto rounded-control border border-border-subtle bg-app-bg p-3"
+              className="scroll-thin flex h-56 flex-col overflow-y-auto"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-3 py-2">
                 <span className="text-xs font-semibold text-text">{previewLabel} · 跑团战报</span>
                 <div className="flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
-                  <span className="rounded-full bg-surface-muted px-2 py-0.5">
+                  <span className="rounded-sm bg-surface-muted px-2 py-0.5 font-medium">
                     叙事 {htmlPreviewStats.ic}
                   </span>
                   {htmlPreviewStats.result > 0 ? (
-                    <span className="rounded-full bg-accent/15 px-2 py-0.5 text-accent">
+                    <span className="rounded-sm bg-accent/15 px-2 py-0.5 font-medium text-accent">
                       判定 {htmlPreviewStats.result}
                     </span>
                   ) : null}
                   {htmlPreviewStats.ooc > 0 ? (
-                    <span className="rounded-full bg-surface-muted px-2 py-0.5">
+                    <span className="rounded-sm bg-surface-muted px-2 py-0.5 font-medium">
                       OOC {htmlPreviewStats.ooc}
                     </span>
                   ) : null}
                   {includeAudience && htmlPreviewStats.secretOrUnveiled > 0 ? (
-                    <span className="rounded-full bg-info/15 px-2 py-0.5 text-info">
+                    <span className="rounded-sm bg-info/15 px-2 py-0.5 font-medium text-info">
                       秘密/揭幕 {htmlPreviewStats.secretOrUnveiled}
                     </span>
                   ) : null}
                 </div>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="divide-y divide-border-subtle">
                 {previewMessages.map((msg) => {
                   const isResult = msg.source === 'result';
-                  const isOoc = !isResult && isOocMessage(msg.blocks, msg.invocationId);
+                  const isOoc = isOocMessage(msg);
                   const badge = includeAudience
                     ? audienceBadgeLabel(msg.audience, memberNames, ownerId)
                     : null;
@@ -401,12 +450,12 @@ export function LogExportDialog({
                     <div
                       key={msg.messageId}
                       className={cn(
-                        'rounded-control border px-2.5 py-2 text-xs',
+                        'px-3 py-2 text-xs',
                         isResult
-                          ? 'border-accent/35 bg-accent/8'
+                          ? 'bg-accent/6'
                           : isOoc
-                            ? 'border-dashed border-border bg-surface-muted/45 text-text-muted'
-                            : 'border-border-subtle bg-surface',
+                            ? 'bg-surface-muted/30 text-text-muted'
+                            : 'bg-app-bg',
                       )}
                     >
                       <div className="mb-1 flex flex-wrap items-center gap-1.5">
@@ -414,13 +463,13 @@ export function LogExportDialog({
                           {msg.senderSnapshot.name || '匿名'}
                         </span>
                         {isResult ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-accent/15 px-1.5 py-0.5 text-2xs font-medium text-accent">
+                          <span className="inline-flex items-center gap-1 rounded-sm bg-accent/15 px-1.5 py-0.5 text-2xs font-medium text-accent">
                             <Dices className="icon-stroke size-3" />
                             规则判定
                           </span>
                         ) : null}
                         {isOoc ? (
-                          <span className="rounded-full bg-surface-muted px-1.5 py-0.5 text-2xs text-text-muted">
+                          <span className="rounded-sm bg-surface-muted px-1.5 py-0.5 text-2xs font-medium text-text-muted">
                             OOC
                           </span>
                         ) : null}
@@ -431,13 +480,11 @@ export function LogExportDialog({
                         ) : null}
                         {badge ? (
                           unveiled ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-info/15 px-1.5 py-0.5 text-2xs font-medium text-info">
-                              <Unlock className="icon-stroke size-3" />
+                            <span className="inline-flex items-center rounded-sm bg-info/15 px-1.5 py-0.5 text-2xs font-medium text-info">
                               已揭幕 · 原{badge}
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-1.5 py-0.5 text-2xs font-medium text-warning">
-                              <Lock className="icon-stroke size-3" />
+                            <span className="inline-flex items-center rounded-sm bg-warning/15 px-1.5 py-0.5 text-2xs font-medium text-warning">
                               {badge}
                             </span>
                           )
@@ -457,65 +504,35 @@ export function LogExportDialog({
                   );
                 })}
               </div>
-              <p className="text-2xs text-text-muted">
-                导出的 .html 文件为独立单文件网页，内含深浅色自适应排版样式，可离线打开或打印保存。
+              <p className="border-t border-border-subtle bg-surface-muted/25 px-3 py-2 text-2xs text-text-muted">
+                导出的 .html 文件为独立单文件网页，支持离线打开与打印保存。
               </p>
             </div>
           ) : (
             <pre
               aria-label="导出内容预览"
-              className="max-h-52 overflow-auto rounded-control border border-border-subtle bg-app-bg p-3 font-mono text-xs/relaxed  whitespace-pre-wrap wrap-break-word text-text"
+              className="scroll-thin h-56 overflow-auto p-3 font-mono text-xs/relaxed whitespace-pre-wrap wrap-break-word text-text"
             >
               {textPreview}
             </pre>
           )}
         </section>
 
-        {exporting && scope === 'all' ? (
-          <div className="flex items-center gap-2 rounded-card border border-border-subtle bg-surface-muted/60 px-3 py-2 text-xs text-text-muted">
-            <Loader2 className="icon-stroke size-4 shrink-0 animate-spin text-accent" />
-            <span>
-              {progress
-                ? `正在拉取历史记录… 已获取 ${progress.loadedCount} 条（第 ${progress.pageCount} 页）`
-                : '正在连接并拉取房间历史记录…'}
-            </span>
-          </div>
-        ) : null}
-
-        {statusNote ? (
-          <p className="rounded-card border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning">
-            {statusNote}
-          </p>
-        ) : null}
-
-        {error ? (
-          <p className="rounded-card border border-danger/35 bg-danger/10 px-3 py-2 text-xs text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="flex items-center justify-end gap-2 border-t border-border-subtle pt-3">
-          <Button variant="secondary" size="sm" onClick={handleCancelOrClose}>
-            {exporting ? '取消拉取' : '取消'}
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={exporting}
-            onClick={() => void handleExport()}
-          >
-            {exporting ? (
-              <>
-                <Loader2 className="icon-stroke size-3.5 animate-spin" />
-                正在导出…
-              </>
-            ) : (
-              <>
-                <Download className="icon-stroke size-3.5" />
-                导出 .{format}
-              </>
-            )}
-          </Button>
+        <div
+          role={footerHint?.tone === 'danger' ? 'alert' : undefined}
+          className={cn(
+            'flex min-h-5 items-center gap-2 text-xs',
+            footerHint?.tone === 'danger'
+              ? 'text-danger'
+              : footerHint?.tone === 'warning'
+                ? 'text-warning'
+                : 'text-text-muted',
+          )}
+        >
+          {footerHint?.tone === 'muted' ? (
+            <Loader2 className="icon-stroke size-3.5 shrink-0 animate-spin text-accent" />
+          ) : null}
+          <span>{footerHint?.text ?? ''}</span>
         </div>
       </div>
     </Dialog>

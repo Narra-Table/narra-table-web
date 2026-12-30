@@ -34,7 +34,9 @@ import {
 } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
@@ -44,6 +46,10 @@ type StudioNotice = {
   kind: 'success' | 'error';
   text: string;
 };
+
+type PendingDeleteAction =
+  | { kind: 'mask'; mask: Mask }
+  | { kind: 'avatar'; mask: Mask; avatar: Avatar };
 
 function resolveDefaultAvatar(
   avatars: Avatar[] | null | undefined,
@@ -79,7 +85,12 @@ function MaskThumbnail({
       )}
     >
       {media.url ? (
-        <img src={media.url} alt="" className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt=""
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         (fallback || '面').slice(0, 1)
       )}
@@ -87,7 +98,7 @@ function MaskThumbnail({
   );
 }
 
-function AvatarExpressionCard({
+function AvatarExpressionRow({
   avatar,
   isDefault,
   busy,
@@ -101,15 +112,15 @@ function AvatarExpressionCard({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex flex-col justify-between gap-2.5 rounded-control border border-border-subtle bg-surface p-3">
-      <div className="flex items-center gap-3">
+    <div className="flex items-center justify-between gap-3 py-2.5">
+      <div className="flex min-w-0 items-center gap-3">
         <MaskThumbnail
           source={avatar.source}
           fallback={avatar.label || '图'}
-          sizeClass="size-12"
+          sizeClass="size-11"
           roundedClass="rounded-thumb"
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-sm font-medium text-text">
               {avatar.label || '未命名差分'}
@@ -122,13 +133,13 @@ function AvatarExpressionCard({
         </div>
       </div>
 
-      <div className="flex items-center justify-end gap-1.5 border-t border-border-subtle pt-2">
+      <div className="flex shrink-0 items-center gap-1.5">
         {!isDefault ? (
           <button
             type="button"
             disabled={busy}
             onClick={onSetDefault}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-surface px-2.5 py-1 text-2xs font-medium text-text transition-colors hover:text-accent disabled:opacity-50"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2.5 py-1 text-2xs font-medium text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
           >
             <Star className="icon-stroke size-3" aria-hidden="true" />
             设为默认
@@ -139,7 +150,7 @@ function AvatarExpressionCard({
           aria-label={`删除差分 ${avatar.label || avatar.avatarId}`}
           disabled={busy}
           onClick={onDelete}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2.5 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
+          className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2.5 py-1 text-2xs font-medium text-danger outline-none transition-colors hover:bg-danger/10 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
         >
           <Trash2 className="icon-stroke size-3" aria-hidden="true" />
           删除
@@ -171,25 +182,17 @@ function MaskListItem({
         onClick={onSelect}
         aria-current={selected ? 'true' : undefined}
         className={cn(
-          'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors',
+          'flex w-full cursor-pointer items-center gap-2.5 rounded-control px-2.5 py-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
           selected ? 'bg-accent/15 text-accent' : 'text-text hover:bg-surface-muted/70',
         )}
       >
         <MaskThumbnail source={defaultAvatar?.source} fallback={mask.name} sizeClass="size-9" />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold">{mask.name}</div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-2xs text-text-muted">
+          <div className="truncate text-sm font-medium">{mask.name}</div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-2xs text-text-muted">
             <span>{avatars.length} 差分</span>
-            {normalCount > 0 ? (
-              <span className="rounded-xs bg-surface-muted px-1 py-0.5 text-text">
-                {normalCount} 角色卡
-              </span>
-            ) : null}
-            {dicemaidCount > 0 ? (
-              <span className="rounded-xs bg-info/15 px-1 py-0.5 text-info">
-                {dicemaidCount} 骰娘卡
-              </span>
-            ) : null}
+            {normalCount > 0 ? <span>· {normalCount} 角色卡</span> : null}
+            {dicemaidCount > 0 ? <span>· {dicemaidCount} 骰娘文案卡</span> : null}
           </div>
         </div>
       </button>
@@ -224,7 +227,8 @@ export function MaskStudio({
 
   const [renamingMaskId, setRenamingMaskId] = useState<string | null>(null);
   const [nameDraft, setNameDraft] = useState('');
-  const [confirmDeleteMaskId, setConfirmDeleteMaskId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDeleteAction | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const [avatarMode, setAvatarMode] = useState<'upload' | 'external'>('upload');
   const [avatarLabel, setAvatarLabel] = useState('');
@@ -414,21 +418,39 @@ export function MaskStudio({
     }
   }
 
-  async function handleDeleteMask(mask: Mask) {
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setDeleteError(null);
     setNotice(null);
     try {
-      unwrapApiResponse(await deleteMaskMutation.mutateAsync({ maskId: mask.maskId }));
-      setConfirmDeleteMaskId(null);
-      if (selectedMaskId === mask.maskId) {
-        setSelectedMaskId('');
+      if (pendingDelete.kind === 'mask') {
+        unwrapApiResponse(
+          await deleteMaskMutation.mutateAsync({ maskId: pendingDelete.mask.maskId }),
+        );
+        if (selectedMaskId === pendingDelete.mask.maskId) {
+          setSelectedMaskId('');
+        }
+        await refreshMasks();
+        setNotice({ kind: 'success', text: `已删除角色面具「${pendingDelete.mask.name}」。` });
+      } else {
+        unwrapApiResponse(
+          await deleteMaskAvatarMutation.mutateAsync({
+            maskId: pendingDelete.mask.maskId,
+            avatarId: pendingDelete.avatar.avatarId,
+          }),
+        );
+        await refreshMasks();
+        setNotice({ kind: 'success', text: '已删除该表情差分。' });
       }
-      await refreshMasks();
-      setNotice({ kind: 'success', text: `已删除角色面具「${mask.name}」。` });
+      setPendingDelete(null);
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除面具失败',
-      });
+      setDeleteError(
+        err instanceof ApiError
+          ? err.message
+          : pendingDelete.kind === 'mask'
+            ? '删除面具失败'
+            : '删除差分失败',
+      );
     }
   }
 
@@ -518,25 +540,6 @@ export function MaskStudio({
     }
   }
 
-  async function handleDeleteAvatar(mask: Mask, avatarId: string) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await deleteMaskAvatarMutation.mutateAsync({
-          maskId: mask.maskId,
-          avatarId,
-        }),
-      );
-      await refreshMasks();
-      setNotice({ kind: 'success', text: '已删除该表情差分。' });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除差分失败',
-      });
-    }
-  }
-
   async function handleBindExistingCharacter(
     characterId: string,
     isFirstOfKind: boolean,
@@ -608,7 +611,7 @@ export function MaskStudio({
   }
 
   if (masksQuery.isLoading) {
-    return <p className="text-sm text-text-muted">正在加载面具列表...</p>;
+    return <p className="text-sm text-text-muted">正在加载面具列表…</p>;
   }
 
   const selectedAvatars = effectiveSelectedMask?.avatars ?? [];
@@ -618,8 +621,6 @@ export function MaskStudio({
   );
   const isRenamingSelected =
     effectiveSelectedMask !== null && renamingMaskId === effectiveSelectedMask.maskId;
-  const isConfirmingDelete =
-    effectiveSelectedMask !== null && confirmDeleteMaskId === effectiveSelectedMask.maskId;
 
   return (
     <div className="grid grid-cols-1 divide-y divide-border-subtle overflow-hidden rounded-card border border-border-subtle bg-surface lg:grid-cols-[264px_minmax(0,1fr)] lg:divide-x lg:divide-y-0">
@@ -636,14 +637,14 @@ export function MaskStudio({
         {createOpen ? (
           <form
             onSubmit={(e) => void handleCreateMask(e)}
-            className="flex flex-col gap-2 rounded-control bg-surface-muted/55 p-3"
+            className="flex flex-col gap-2 border-b border-border-subtle pb-3"
           >
             <Input
               aria-label="新面具名称"
               value={newMaskName}
               onChange={(e) => setNewMaskName(e.target.value)}
               maxLength={80}
-              placeholder="输入角色面具名称（如：林夏 / 月无）"
+              placeholder="输入面具名称，如林夏、月无"
               disabled={busy}
               className="py-1.5 text-xs"
             />
@@ -671,9 +672,7 @@ export function MaskStudio({
               角色面具（{roleMasks.length}）
             </h2>
             {roleMasks.length === 0 ? (
-              <p className="rounded-control bg-surface-muted/40 px-3 py-2.5 text-xs text-text-muted">
-                还没有角色面具，点击上方「新建面具」创建。
-              </p>
+              <p className="px-1 py-2 text-xs text-text-muted">暂无角色面具</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {roleMasks.map((mask) => (
@@ -684,7 +683,6 @@ export function MaskStudio({
                     onSelect={() => {
                       setSelectedMaskId(mask.maskId);
                       setRenamingMaskId(null);
-                      setConfirmDeleteMaskId(null);
                       setNotice(null);
                     }}
                   />
@@ -698,9 +696,7 @@ export function MaskStudio({
               自身面具（{selfMasks.length}）
             </h2>
             {selfMasks.length === 0 ? (
-              <p className="rounded-control bg-surface-muted/40 px-3 py-2.5 text-xs text-text-muted">
-                暂无自身面具。
-              </p>
+              <p className="px-1 py-2 text-xs text-text-muted">暂无自身面具</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {selfMasks.map((mask) => (
@@ -711,7 +707,6 @@ export function MaskStudio({
                     onSelect={() => {
                       setSelectedMaskId(mask.maskId);
                       setRenamingMaskId(null);
-                      setConfirmDeleteMaskId(null);
                       setNotice(null);
                     }}
                   />
@@ -741,10 +736,7 @@ export function MaskStudio({
         {!effectiveSelectedMask ? (
           <div className="flex min-h-72 flex-col items-center justify-center gap-2 p-8 text-center text-text-muted">
             <Drama className="icon-stroke size-10 text-accent/60" aria-hidden="true" />
-            <p className="text-base font-medium text-text">选择或新建一张面具开始配置</p>
-            <p className="text-sm">
-              同一面具可添加多表情差分头像，并分别挂载普通角色卡与骰娘文案卡。
-            </p>
+            <p className="text-base font-medium text-text">选择或新建面具</p>
           </div>
         ) : (
           <>
@@ -791,7 +783,7 @@ export function MaskStudio({
                   )}
                   <p className="mt-1 text-xs text-text-muted">
                     {selectedAvatars.length} 张表情差分 · {boundNormalCharacters.length} 张角色卡 ·{' '}
-                    {boundDicemaidCharacters.length} 张骰娘卡
+                    {boundDicemaidCharacters.length} 张骰娘文案卡
                   </p>
                 </div>
               </div>
@@ -813,36 +805,19 @@ export function MaskStudio({
                 ) : null}
 
                 {effectiveSelectedMask.kind === MaskKind.role && effectiveSelectedMask.isOwner ? (
-                  isConfirmingDelete ? (
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={busy}
-                        onClick={() => void handleDeleteMask(effectiveSelectedMask)}
-                      >
-                        确认删除
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setConfirmDeleteMaskId(null)}
-                      >
-                        取消
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      disabled={busy}
-                      onClick={() => setConfirmDeleteMaskId(effectiveSelectedMask.maskId)}
-                      className="text-danger hover:text-danger"
-                    >
-                      <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-                      删除面具
-                    </Button>
-                  )
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={() => {
+                      setDeleteError(null);
+                      setPendingDelete({ kind: 'mask', mask: effectiveSelectedMask });
+                    }}
+                    className="text-danger hover:text-danger"
+                  >
+                    <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+                    删除面具
+                  </Button>
                 ) : null}
               </div>
             </div>
@@ -850,25 +825,16 @@ export function MaskStudio({
             {/* Section 1: Expression avatars */}
             <div className="flex flex-col gap-4 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
-                    <ImagePlus className="icon-stroke size-4 text-accent" aria-hidden="true" />
-                    多表情差分头像
-                  </h3>
-                  <p className="mt-0.5 text-xs text-text-muted">
-                    扮演发言时可手动切换差分；作为骰娘使用时，台词中的{' '}
-                    <code className="rounded-xs bg-surface-muted px-1 py-0.5 font-mono text-2xs text-text">
-                      #标签#
-                    </code>{' '}
-                    将按名称自动匹配差分头像。
-                  </p>
-                </div>
+                <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
+                  <ImagePlus className="icon-stroke size-4 text-accent" aria-hidden="true" />
+                  表情差分头像（{selectedAvatars.length}）
+                </h3>
               </div>
 
               {selectedAvatars.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="divide-y divide-border-subtle/70">
                   {selectedAvatars.map((avatar) => (
-                    <AvatarExpressionCard
+                    <AvatarExpressionRow
                       key={avatar.avatarId}
                       avatar={avatar}
                       isDefault={avatar.avatarId === selectedDefaultAvatar?.avatarId}
@@ -876,29 +842,32 @@ export function MaskStudio({
                       onSetDefault={() =>
                         void handleSetDefaultAvatar(effectiveSelectedMask, avatar.avatarId)
                       }
-                      onDelete={() =>
-                        void handleDeleteAvatar(effectiveSelectedMask, avatar.avatarId)
-                      }
+                      onDelete={() => {
+                        setDeleteError(null);
+                        setPendingDelete({
+                          kind: 'avatar',
+                          mask: effectiveSelectedMask,
+                          avatar,
+                        });
+                      }}
                     />
                   ))}
                 </div>
               ) : (
-                <p className="rounded-control bg-surface-muted/40 px-4 py-3 text-xs text-text-muted">
-                  暂未添加表情差分头像，可在下方上传本地授权图片或填入图片外链。
-                </p>
+                <p className="text-xs text-text-muted">暂无表情差分</p>
               )}
 
-              <div className="flex flex-col gap-3 rounded-control border border-border-subtle bg-surface-muted/25 p-3.5">
+              <div className="flex flex-col gap-3 border-t border-border-subtle pt-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-text">新增表情差分</span>
-                  <div className="inline-flex items-center gap-1 rounded-control bg-surface p-0.5">
+                  <span className="text-xs font-medium text-text-muted">新增表情差分</span>
+                  <div className="inline-flex items-center gap-0.5 rounded-control bg-surface-muted/70 p-0.5">
                     <button
                       type="button"
                       onClick={() => setAvatarMode('upload')}
                       className={cn(
                         'inline-flex cursor-pointer items-center gap-1 rounded-sm px-2.5 py-1 text-2xs font-medium transition-colors',
                         avatarMode === 'upload'
-                          ? 'bg-accent/15 text-accent'
+                          ? 'bg-surface text-accent'
                           : 'text-text-muted hover:text-text',
                       )}
                     >
@@ -911,7 +880,7 @@ export function MaskStudio({
                       className={cn(
                         'inline-flex cursor-pointer items-center gap-1 rounded-sm px-2.5 py-1 text-2xs font-medium transition-colors',
                         avatarMode === 'external'
-                          ? 'bg-accent/15 text-accent'
+                          ? 'bg-surface text-accent'
                           : 'text-text-muted hover:text-text',
                       )}
                     >
@@ -927,7 +896,7 @@ export function MaskStudio({
                     value={avatarLabel}
                     onChange={(e) => setAvatarLabel(e.target.value)}
                     maxLength={64}
-                    placeholder="表情标签（如：常态 / 微笑 / 惊恐 / 高兴）"
+                    placeholder="表情标签，如常态、微笑、惊恐、高兴"
                     disabled={busy}
                     className="min-w-0 flex-1 py-1.5 text-xs"
                   />
@@ -948,7 +917,7 @@ export function MaskStudio({
                         onClick={() => fileInputRef.current?.click()}
                       >
                         <Upload className="icon-stroke size-3.5" aria-hidden="true" />
-                        {uploading ? '上传中...' : '选择图片上传'}
+                        {uploading ? '上传中…' : '选择图片上传'}
                       </Button>
                     </>
                   ) : null}
@@ -979,42 +948,37 @@ export function MaskStudio({
             {/* Section 2: Role mask preferred Dice Maid */}
             {effectiveSelectedMask.kind === MaskKind.role ? (
               <div className="flex flex-col gap-3 p-5">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
-                    <Bot className="icon-stroke size-4 text-accent" aria-hidden="true" />
-                    专属骰娘面具（覆盖空间默认）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-text-muted">
-                    该面具发言并触发掷骰时，若空间允许角色自定义骰娘，将优先使用此骰娘回复。
-                  </p>
-                </div>
+                <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
+                  <Bot className="icon-stroke size-4 text-accent" aria-hidden="true" />
+                  专属骰娘面具
+                </h3>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
+                    size="sm"
                     aria-label="专属骰娘面具"
                     value={preferredBotDraft}
-                    onChange={(e) =>
+                    onValueChange={(value) =>
                       setPreferredBotDraftByMask((prev) => ({
                         ...prev,
-                        [effectiveSelectedMask.maskId]: e.target.value,
+                        [effectiveSelectedMask.maskId]: value,
                       }))
                     }
                     disabled={busy}
-                    className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-1.5 text-xs text-text outline-none transition-colors focus:border-accent"
-                  >
-                    <option value="">跟随空间默认骰娘</option>
-                    {preferredBotCandidateMasks.map((candidate) => {
-                      const dcCount = (candidate.characters ?? []).filter(
-                        (c) => c.kind === 'dicemaid',
-                      ).length;
-                      return (
-                        <option key={candidate.maskId} value={candidate.maskId}>
-                          {candidate.name} · {(candidate.avatars ?? []).length} 差分
-                          {dcCount > 0 ? ` · ${dcCount} 骰娘卡` : ''}
-                        </option>
-                      );
-                    })}
-                  </select>
+                    className="min-w-0 flex-1"
+                    options={[
+                      { value: '', label: '跟随空间默认骰娘' },
+                      ...preferredBotCandidateMasks.map((candidate) => {
+                        const dcCount = (candidate.characters ?? []).filter(
+                          (c) => c.kind === 'dicemaid',
+                        ).length;
+                        return {
+                          value: candidate.maskId,
+                          label: `${candidate.name} · ${(candidate.avatars ?? []).length} 差分${dcCount > 0 ? ` · ${dcCount} 骰娘文案卡` : ''}`,
+                        };
+                      }),
+                    ]}
+                  />
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1029,19 +993,11 @@ export function MaskStudio({
 
             {/* Section 3: Bound normal character cards */}
             <div className="flex flex-col gap-4 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
-                    <FileSpreadsheet
-                      className="icon-stroke size-4 text-accent"
-                      aria-hidden="true"
-                    />
-                    关联普通角色卡（调查员 / 数据）（{boundNormalCharacters.length}）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-text-muted">
-                    同一面具可挂载多张、跨规则的普通角色卡；拉入房间时将自动带入匹配当前规则的角色数据卡。
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
+                  <FileSpreadsheet className="icon-stroke size-4 text-accent" aria-hidden="true" />
+                  关联角色卡（{boundNormalCharacters.length}）
+                </h3>
 
                 <Button
                   size="sm"
@@ -1068,7 +1024,7 @@ export function MaskStudio({
                           <span className="truncate text-sm font-semibold text-text">
                             {card.name}
                           </span>
-                          <Badge variant="info">{card.ruleId}</Badge>
+                          <Badge>{card.ruleId}</Badge>
                           {card.isDefault ? <Badge variant="warning">默认卡</Badge> : null}
                         </div>
 
@@ -1082,7 +1038,7 @@ export function MaskStudio({
                             }}
                           >
                             <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
-                            编辑数据卡
+                            编辑角色卡
                           </Button>
                           {!card.isDefault ? (
                             <Button
@@ -1112,29 +1068,25 @@ export function MaskStudio({
                   })}
                 </ul>
               ) : (
-                <p className="rounded-control bg-surface-muted/40 px-4 py-3 text-xs text-text-muted">
-                  暂未挂载普通角色卡。点击右上角「新建并挂载角色卡」，或从下方选择已有普通角色卡挂载。
-                </p>
+                <p className="text-xs text-text-muted">暂未挂载角色卡</p>
               )}
 
-              {/* Bind existing normal character card */}
               <div className="flex flex-col gap-2 border-t border-border-subtle pt-3.5">
-                <span className="text-xs font-medium text-text-muted">挂载已有普通角色卡</span>
+                <span className="text-xs font-medium text-text-muted">挂载已有角色卡</span>
                 {bindableNormalCharacters.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="选择已有普通角色卡"
+                    <Select
+                      size="sm"
+                      aria-label="选择已有角色卡"
                       value={effectiveBindNormalId}
-                      onChange={(e) => setSelectedNormalCardToBind(e.target.value)}
+                      onValueChange={setSelectedNormalCardToBind}
                       disabled={busy}
-                      className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-1.5 text-xs text-text outline-none transition-colors focus:border-accent"
-                    >
-                      {bindableNormalCharacters.map((c) => (
-                        <option key={c.characterId} value={c.characterId}>
-                          {c.presentation.name}（{c.ruleId}）
-                        </option>
-                      ))}
-                    </select>
+                      className="min-w-0 flex-1"
+                      options={bindableNormalCharacters.map((c) => ({
+                        value: c.characterId,
+                        label: `${c.presentation.name}（${c.ruleId}）`,
+                      }))}
+                    />
                     <Button
                       size="sm"
                       variant="secondary"
@@ -1152,25 +1104,18 @@ export function MaskStudio({
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-xs text-text-muted">
-                    暂无其他未挂载的普通角色卡，可点击上方「新建并挂载角色卡」。
-                  </p>
+                  <p className="text-xs text-text-muted">暂无其他可挂载的角色卡</p>
                 )}
               </div>
             </div>
 
-            {/* Section 4: Bound Dice Maid cards (rule copywriting) */}
+            {/* Section 4: Bound Dice Maid cards */}
             <div className="flex flex-col gap-4 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
-                    <Bot className="icon-stroke size-4 text-accent" aria-hidden="true" />
-                    关联骰娘角色卡（规则文案）（{boundDicemaidCharacters.length}）
-                  </h3>
-                  <p className="mt-0.5 text-xs text-text-muted">
-                    面具可同时兼任角色与骰娘；挂载骰娘文案卡后，在空间设置或角色专属骰娘中选用本面具即可生效。
-                  </p>
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="flex items-center gap-1.5 text-base font-semibold text-text">
+                  <Bot className="icon-stroke size-4 text-accent" aria-hidden="true" />
+                  关联骰娘文案卡（{boundDicemaidCharacters.length}）
+                </h3>
 
                 <Button
                   size="sm"
@@ -1181,7 +1126,7 @@ export function MaskStudio({
                   }
                 >
                   <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                  新建并挂载骰娘卡
+                  新建并挂载骰娘文案卡
                 </Button>
               </div>
 
@@ -1199,7 +1144,7 @@ export function MaskStudio({
                           <span className="truncate text-sm font-semibold text-text">
                             {card.name}
                           </span>
-                          <Badge variant="info">{card.ruleId}</Badge>
+                          <Badge>{card.ruleId}</Badge>
                           {card.isDefault ? <Badge variant="warning">默认卡</Badge> : null}
                           {stats ? (
                             <span className="text-2xs text-text-muted">
@@ -1227,7 +1172,9 @@ export function MaskStudio({
                               size="sm"
                               variant="ghost"
                               disabled={busy}
-                              onClick={() => void handleSetDefaultCard(card.characterId, '骰娘卡')}
+                              onClick={() =>
+                                void handleSetDefaultCard(card.characterId, '骰娘文案卡')
+                              }
                             >
                               <Star className="icon-stroke size-3.5" aria-hidden="true" />
                               设为默认卡
@@ -1236,7 +1183,7 @@ export function MaskStudio({
                           <Button
                             size="sm"
                             variant="ghost"
-                            aria-label={`解绑骰娘卡 ${card.name}`}
+                            aria-label={`解绑骰娘文案卡 ${card.name}`}
                             disabled={busy}
                             onClick={() => void handleUnbindCharacter(card.characterId, card.name)}
                             className="text-text-muted hover:text-danger"
@@ -1250,29 +1197,25 @@ export function MaskStudio({
                   })}
                 </ul>
               ) : (
-                <p className="rounded-control bg-surface-muted/40 px-4 py-3 text-xs text-text-muted">
-                  暂未挂载骰娘角色卡。点击右上角「新建并挂载骰娘卡」，或从下方选择已有骰娘文案卡挂载。
-                </p>
+                <p className="text-xs text-text-muted">暂未挂载骰娘文案卡</p>
               )}
 
-              {/* Bind existing dicemaid card */}
               <div className="flex flex-col gap-2 border-t border-border-subtle pt-3.5">
-                <span className="text-xs font-medium text-text-muted">挂载已有骰娘角色卡</span>
+                <span className="text-xs font-medium text-text-muted">挂载已有骰娘文案卡</span>
                 {bindableDicemaidCharacters.length > 0 ? (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      aria-label="选择已有骰娘角色卡"
+                    <Select
+                      size="sm"
+                      aria-label="选择已有骰娘文案卡"
                       value={effectiveBindDicemaidId}
-                      onChange={(e) => setSelectedDicemaidCardToBind(e.target.value)}
+                      onValueChange={setSelectedDicemaidCardToBind}
                       disabled={busy}
-                      className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-1.5 text-xs text-text outline-none transition-colors focus:border-accent"
-                    >
-                      {bindableDicemaidCharacters.map((c) => (
-                        <option key={c.characterId} value={c.characterId}>
-                          {c.presentation.name}（{c.ruleId}）
-                        </option>
-                      ))}
-                    </select>
+                      className="min-w-0 flex-1"
+                      options={bindableDicemaidCharacters.map((c) => ({
+                        value: c.characterId,
+                        label: `${c.presentation.name}（${c.ruleId}）`,
+                      }))}
+                    />
                     <Button
                       size="sm"
                       variant="secondary"
@@ -1281,24 +1224,50 @@ export function MaskStudio({
                         void handleBindExistingCharacter(
                           effectiveBindDicemaidId,
                           boundDicemaidCharacters.length === 0,
-                          '骰娘卡',
+                          '骰娘文案卡',
                         )
                       }
                     >
                       <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                      挂载已有骰娘卡
+                      挂载已有骰娘文案卡
                     </Button>
                   </div>
                 ) : (
-                  <p className="text-xs text-text-muted">
-                    暂无其他未挂载的骰娘角色卡，可点击上方「新建并挂载骰娘卡」。
-                  </p>
+                  <p className="text-xs text-text-muted">暂无其他可挂载的骰娘文案卡</p>
                 )}
               </div>
             </div>
           </>
         )}
       </section>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
+        }}
+        title={pendingDelete?.kind === 'mask' ? '删除面具' : '删除表情差分'}
+        description={
+          pendingDelete?.kind === 'mask'
+            ? `确定删除角色面具「${pendingDelete.mask.name}」吗？`
+            : pendingDelete?.kind === 'avatar'
+              ? `确定删除表情差分「${pendingDelete.avatar.label || '未命名差分'}」吗？`
+              : undefined
+        }
+        consequence={
+          pendingDelete?.kind === 'mask'
+            ? `将一并清除该面具的 ${(pendingDelete.mask.avatars ?? []).length} 张表情差分，并解除与 ${(pendingDelete.mask.characters ?? []).length} 张卡片的关联，且无法恢复。`
+            : '删除后该表情差分将从当前面具中移除，无法用于发言或骰娘切换。'
+        }
+        confirmLabel="确认删除"
+        variant="destructive"
+        pending={deleteMaskMutation.isPending || deleteMaskAvatarMutation.isPending}
+        error={deleteError}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

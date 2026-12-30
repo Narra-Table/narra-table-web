@@ -4,11 +4,11 @@ import { cn } from '@/lib/classNames';
 export type BadgeVariant = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
 const variants: Record<BadgeVariant, string> = {
-  neutral: 'bg-surface-muted text-text-muted',
-  success: 'bg-success/15 text-success',
-  warning: 'bg-warning/15 text-warning',
-  danger: 'bg-danger/15 text-danger',
-  info: 'bg-info/15 text-info',
+  neutral: 'border-border-subtle bg-surface-muted/70 text-text-muted',
+  success: 'border-success/25 bg-success/10 text-success',
+  warning: 'border-warning/25 bg-warning/10 text-warning',
+  danger: 'border-danger/25 bg-danger/10 text-danger',
+  info: 'border-info/25 bg-info/10 text-info',
 };
 
 export function Badge({
@@ -19,7 +19,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex rounded-sm px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-sm border px-2 py-0.5 text-xs font-medium',
         variants[variant],
         className,
       )}

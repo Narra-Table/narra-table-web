@@ -15,10 +15,10 @@ import { Button } from '@/components/ui/button';
 import { Dialog } from '@/components/ui/dialog';
 import { FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
-import { cn } from '@/lib/classNames';
 import {
   createDefaultCoc7Data,
   normalizeCoc7Data,
@@ -36,6 +36,8 @@ import {
 import { formatRuleDataJson, parseRuleDataJson } from '../model/characterData';
 import { Coc7CharacterEditor, type Coc7EditorTab } from './Coc7CharacterEditor';
 import { DicemaidCardEditor, type DicemaidEditorTab } from './DicemaidCardEditor';
+
+const FORM_ID = 'character-editor-form';
 
 export function CharacterEditorDialog({
   initial,
@@ -126,6 +128,12 @@ export function CharacterEditorDialog({
   const copywritingKeys = useMemo(() => selectedPlugin?.copywritingKeys ?? [], [selectedPlugin]);
 
   const isCoc7Character = !isDicemaid && effectiveRuleId === 'coc7';
+
+  const advancedFieldCount = useMemo(() => {
+    const parsed = parseRuleDataJson(jsonText);
+    if (!parsed.ok) return null;
+    return Object.keys(parsed.value).length;
+  }, [jsonText]);
 
   const previewSource: MediaSource | undefined =
     avatarMedia ?? (avatarUrl.trim() ? { kind: 'external', url: avatarUrl.trim() } : undefined);
@@ -221,7 +229,7 @@ export function CharacterEditorDialog({
     event.preventDefault();
     const cleanName = name.trim();
     if (!cleanName) {
-      setError(isDicemaid ? '请填写骰娘卡名称' : '请填写角色名称');
+      setError(isDicemaid ? '请填写骰娘文案卡名称' : '请填写角色名称');
       return;
     }
 
@@ -336,7 +344,7 @@ export function CharacterEditorDialog({
           // Keep existing revision if refresh fails
         }
         void queryClient.invalidateQueries({ queryKey: getCharactersQueryKey() });
-        setError('角色卡已在其他窗口更新，已同步最新版本号并保留当前修改，请确认后再次保存');
+        setError('角色卡已在其他窗口更新，已同步最新版本，请确认后再次保存');
       } else {
         setError(err instanceof ApiError ? `保存失败：${err.message}` : '保存角色卡失败');
       }
@@ -347,63 +355,68 @@ export function CharacterEditorDialog({
 
   const dialogLabel = isDicemaid
     ? isEdit
-      ? '编辑骰娘角色卡'
-      : '新建骰娘角色卡'
+      ? '编辑骰娘文案卡'
+      : '新建骰娘文案卡'
     : isEdit
-      ? '编辑角色'
-      : '新建角色';
+      ? '编辑角色卡'
+      : '新建角色卡';
 
   const dialogTitle = isDicemaid
     ? isEdit
-      ? `编辑骰娘角色卡 · ${initial?.presentation.name}`
-      : '新建骰娘角色卡'
+      ? `编辑骰娘文案卡 · ${initial?.presentation.name}`
+      : '新建骰娘文案卡'
     : isEdit
-      ? `编辑角色 · ${initial?.presentation.name}`
-      : '新建角色';
-
-  const dialogDescription = isDicemaid
-    ? '按规则系统维护骰娘台词文案池，支持按权重随机与 #标签# 切换面具差分头像；可挂载到任意共用面具。'
-    : isCoc7Character
-      ? '支持 CoC7 可视化车卡、.st 一键导入与高级 JSON 编辑，保存后可直接导入任意 CoC7 房间。'
-      : '个人角色库保存通用角色身份与规则绑定；具体规则属性请在导入房间后通过插件窗口或聊天指令维护。';
-
-  const isWideDialog = isCoc7Character || isDicemaid;
+      ? `编辑角色卡 · ${initial?.presentation.name}`
+      : '新建角色卡';
 
   return (
     <Dialog
       label={dialogLabel}
+      title={dialogTitle}
       closeDisabled={pending}
       onClose={onClose}
-      className={cn('max-h-[90vh] overflow-y-auto p-6', isWideDialog ? 'max-w-3xl' : 'max-w-xl')}
-    >
-      <div className="border-b border-border-subtle pb-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xl font-semibold text-text">{dialogTitle}</h2>
-          <div className="flex items-center gap-1.5">
-            {isDicemaid ? <Badge variant="info">骰娘角色卡</Badge> : null}
-            {initial ? <Badge variant="info">{initial.ruleId}</Badge> : null}
+      className="h-[min(46rem,85dvh)] max-w-3xl"
+      footer={
+        <div className="flex flex-col gap-2">
+          <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+            {error}
+          </p>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
+              取消
+            </Button>
+            <Button type="submit" form={FORM_ID} disabled={pending || uploading}>
+              {pending
+                ? '保存中…'
+                : isEdit
+                  ? '保存修改'
+                  : isDicemaid
+                    ? '创建骰娘文案卡'
+                    : '创建角色卡'}
+            </Button>
           </div>
         </div>
-        <p className="mt-1 text-xs text-text-muted">{dialogDescription}</p>
-      </div>
-
-      <form onSubmit={(e) => void handleSubmit(e)} className="mt-5 flex flex-col gap-5">
+      }
+    >
+      <form id={FORM_ID} onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-5">
         <div className="flex items-center gap-4">
           <Avatar className="size-16 shrink-0 rounded-full">
             {resolvedAvatar ? (
               <AvatarImage
                 src={resolvedAvatar}
-                alt={name || (isDicemaid ? '骰娘卡头像' : '角色头像')}
+                alt={name || (isDicemaid ? '骰娘文案卡头像' : '角色头像')}
+                draggable={false}
+                className="select-none"
               />
             ) : null}
             <AvatarFallback className="rounded-full bg-surface-muted text-lg font-semibold text-accent">
               {(name || (isDicemaid ? '骰' : '角')).slice(0, 1)}
             </AvatarFallback>
           </Avatar>
-          <div className="flex flex-col gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-control bg-surface-muted/80 px-3 py-1.5 text-xs font-medium text-text transition-colors hover:bg-surface-muted hover:text-accent">
-              <Upload className="icon-stroke size-3.5 text-accent" />
-              {uploading ? '上传中...' : '上传授权头像图片'}
+          <div className="flex flex-col gap-1.5">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-control border border-border-subtle bg-surface-muted/60 px-3 py-1.5 text-xs font-medium text-text transition-colors hover:border-border hover:text-accent">
+              <Upload className="icon-stroke size-3.5 text-accent" aria-hidden="true" />
+              {uploading ? '上传中…' : '上传头像图片'}
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
@@ -418,17 +431,17 @@ export function CharacterEditorDialog({
                 onClick={() => setAvatarMedia(undefined)}
                 className="cursor-pointer text-left text-xs text-text-muted hover:text-danger"
               >
-                清除已上传头像（改用外链或默认头像）
+                清除已上传头像
               </button>
             ) : null}
           </div>
         </div>
 
-        <div
-          className={cn('grid gap-4', isWideDialog ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1')}
-        >
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <FieldLabel htmlFor="char-name">{isDicemaid ? '骰娘卡名称' : '角色名称'}</FieldLabel>
+            <FieldLabel htmlFor="char-name">
+              {isDicemaid ? '骰娘文案卡名称' : '角色名称'}
+            </FieldLabel>
             <Input
               id="char-name"
               value={name}
@@ -440,7 +453,7 @@ export function CharacterEditorDialog({
           </div>
 
           <div>
-            <FieldLabel htmlFor="char-avatar-url">头像外链（可选）</FieldLabel>
+            <FieldLabel htmlFor="char-avatar-url">头像外链</FieldLabel>
             <Input
               id="char-avatar-url"
               value={avatarUrl}
@@ -450,33 +463,26 @@ export function CharacterEditorDialog({
                   setAvatarMedia(undefined);
                 }
               }}
-              placeholder={
-                avatarMedia ? '当前使用已上传的授权图片' : 'https://example.com/avatar.png'
-              }
+              placeholder={avatarMedia ? '当前使用已上传图片' : 'https://example.com/avatar.png'}
               disabled={pending || uploading}
             />
           </div>
         </div>
 
         {initial || lockRuleId ? (
-          <div>
-            <FieldLabel>绑定规则系统（创建后不可更改）</FieldLabel>
-            <div className="flex items-center gap-2 rounded-control bg-surface-muted/60 px-3 py-2 text-sm text-text">
-              <Badge>{effectiveRuleId}</Badge>
-              {initial ? (
-                <span className="text-xs text-text-muted">rev {expectedRevision}</span>
-              ) : null}
-            </div>
+          <div className="flex items-center gap-2 border-t border-border-subtle pt-4 text-xs text-text-muted">
+            <span>所属规则系统</span>
+            <Badge>{effectiveRuleId}</Badge>
           </div>
         ) : (
           <div>
             <FieldLabel htmlFor="char-rule-select">所属规则系统</FieldLabel>
             {rulePlugins.length > 0 ? (
-              <select
+              <Select
                 id="char-rule-select"
+                aria-label="所属规则系统"
                 value={effectiveRuleId}
-                onChange={(e) => {
-                  const nextRule = e.target.value;
+                onValueChange={(nextRule) => {
                   setSelectedRuleId(nextRule);
                   setError('');
                   if (isDicemaid) {
@@ -492,14 +498,11 @@ export function CharacterEditorDialog({
                   }
                 }}
                 disabled={pending}
-                className="w-full rounded-control border border-border bg-surface-muted px-4 py-2 text-sm text-text focus:border-accent focus:outline-none"
-              >
-                {rulePlugins.map((plugin) => (
-                  <option key={plugin.pluginId} value={plugin.pluginId}>
-                    {plugin.pluginId} (v{plugin.implementationVersion})
-                  </option>
-                ))}
-              </select>
+                options={rulePlugins.map((plugin) => ({
+                  value: plugin.pluginId,
+                  label: `${plugin.pluginId} (v${plugin.implementationVersion})`,
+                }))}
+              />
             ) : (
               <Input
                 id="char-rule-select"
@@ -513,83 +516,73 @@ export function CharacterEditorDialog({
           </div>
         )}
 
-        {isDicemaid ? (
-          <DicemaidCardEditor
-            activeTab={dicemaidTab}
-            onTabChange={handleDicemaidTabChange}
-            data={dicemaidData}
-            onChangeData={handleDicemaidDataChange}
-            jsonText={jsonText}
-            onChangeJsonText={(next) => {
-              setJsonText(next);
-              setJsonDirty(true);
-            }}
-            copywritingKeys={copywritingKeys}
-            disabled={pending}
-          />
-        ) : isCoc7Character ? (
-          <Coc7CharacterEditor
-            activeTab={coc7Tab}
-            onTabChange={handleCoc7TabChange}
-            data={coc7Data}
-            onChangeData={handleCoc7DataChange}
-            jsonText={jsonText}
-            onChangeJsonText={(next) => {
-              setJsonText(next);
-              setJsonDirty(true);
-            }}
-            disabled={pending}
-          />
-        ) : (
-          <div className="overflow-hidden rounded-card bg-surface-muted/45">
-            <button
-              type="button"
-              aria-expanded={showAdvanced}
-              onClick={() => setShowAdvanced((prev) => !prev)}
-              className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-text transition-colors hover:text-accent"
-            >
-              <span>高级规则数据 (JSON)</span>
-              {showAdvanced ? (
-                <ChevronDown className="icon-stroke size-4 text-text-muted" />
-              ) : (
-                <ChevronRight className="icon-stroke size-4 text-text-muted" />
-              )}
-            </button>
+        <div className="border-t border-border-subtle pt-4">
+          {isDicemaid ? (
+            <DicemaidCardEditor
+              activeTab={dicemaidTab}
+              onTabChange={handleDicemaidTabChange}
+              data={dicemaidData}
+              onChangeData={handleDicemaidDataChange}
+              jsonText={jsonText}
+              onChangeJsonText={(next) => {
+                setJsonText(next);
+                setJsonDirty(true);
+              }}
+              copywritingKeys={copywritingKeys}
+              disabled={pending}
+            />
+          ) : isCoc7Character ? (
+            <Coc7CharacterEditor
+              activeTab={coc7Tab}
+              onTabChange={handleCoc7TabChange}
+              data={coc7Data}
+              onChangeData={handleCoc7DataChange}
+              jsonText={jsonText}
+              onChangeJsonText={(next) => {
+                setJsonText(next);
+                setJsonDirty(true);
+              }}
+              disabled={pending}
+            />
+          ) : (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                aria-expanded={showAdvanced}
+                onClick={() => setShowAdvanced((prev) => !prev)}
+                className="flex w-full cursor-pointer items-center justify-between rounded-control py-1.5 text-left text-xs font-medium text-text outline-none transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+              >
+                <span>
+                  高级规则数据 ·{' '}
+                  {advancedFieldCount === null
+                    ? '待校验'
+                    : advancedFieldCount > 0
+                      ? `${advancedFieldCount} 项`
+                      : '空'}
+                </span>
+                {showAdvanced ? (
+                  <ChevronDown className="icon-stroke size-4 text-text-muted" aria-hidden="true" />
+                ) : (
+                  <ChevronRight className="icon-stroke size-4 text-text-muted" aria-hidden="true" />
+                )}
+              </button>
 
-            {showAdvanced ? (
-              <div className="border-t border-border-subtle p-3">
+              {showAdvanced ? (
                 <Textarea
-                  aria-label="高级规则数据 (JSON)"
+                  aria-label="高级规则数据"
                   value={jsonText}
                   onChange={(e) => {
                     setJsonText(e.target.value);
                     setJsonDirty(true);
                   }}
-                  rows={6}
+                  rows={8}
+                  placeholder="{}"
                   disabled={pending}
                   className="font-mono text-xs"
                 />
-                <p className="mt-1.5 text-2xs text-text-muted">
-                  请填写合法的 JSON 对象（默认为 {'{}'}）。未改动此项时将原样保留已有规则数据。
-                </p>
-              </div>
-            ) : null}
-          </div>
-        )}
-
-        {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="flex justify-end gap-2 border-t border-border-subtle pt-4">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
-            取消
-          </Button>
-          <Button type="submit" disabled={pending || uploading}>
-            {pending ? '保存中...' : isEdit ? '保存修改' : isDicemaid ? '创建骰娘卡' : '创建角色'}
-          </Button>
+              ) : null}
+            </div>
+          )}
         </div>
       </form>
     </Dialog>

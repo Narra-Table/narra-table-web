@@ -28,18 +28,28 @@ import {
 import type { Space } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { uploadMediaFile, useMediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
+import { cn } from '@/lib/classNames';
 import { DiceMaidSettingsSection } from './DiceMaidSettingsSection';
 
 type Notice = {
   kind: 'success' | 'error';
   text: string;
 };
+
+type ConfirmAction =
+  | { kind: 'archive' }
+  | { kind: 'archiveAndUnveil' }
+  | { kind: 'unveil' }
+  | { kind: 'transfer'; userId: string; userName: string }
+  | { kind: 'leave' };
 
 function formatUnveiledTime(value: string): string {
   const date = new Date(value);
@@ -62,6 +72,7 @@ export function SpaceSettingsDialog({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const coverInputRef = useRef<HTMLInputElement>(null);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
 
   const isOwner = Boolean(currentUserId && space.ownerId === currentUserId);
   const coverMedia = useMediaSource(space.coverMedia);
@@ -84,17 +95,25 @@ export function SpaceSettingsDialog({
   const [description, setDescription] = useState(space.description);
   const [uploadingCover, setUploadingCover] = useState(false);
   const [transferTargetId, setTransferTargetId] = useState('');
-  const [confirmingArchiveAndUnveil, setConfirmingArchiveAndUnveil] = useState(false);
-  const [confirmingUnveil, setConfirmingUnveil] = useState(false);
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteConfirmName, setDeleteConfirmName] = useState('');
-  const [confirmingLeave, setConfirmingLeave] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const effectiveTransferId =
     transferTargetId && transferableMembers.some((m) => m.userId === transferTargetId)
       ? transferTargetId
       : (transferableMembers[0]?.userId ?? '');
+
+  const selectedTransferMember = transferableMembers.find(
+    (member) => member.userId === effectiveTransferId,
+  );
+  const transferOptions: SelectOption[] = transferableMembers.map((member) => ({
+    value: member.userId,
+    label: `${member.name} · ${member.role === 'observer' ? '观战' : '玩家'}`,
+  }));
 
   const busy =
     updateSpaceMutation.isPending ||
@@ -187,8 +206,9 @@ export function SpaceSettingsDialog({
     }
   }
 
-  async function handleArchive(archived: boolean, unveil?: boolean) {
+  async function handleArchive(archived: boolean, unveil?: boolean): Promise<boolean> {
     setNotice(null);
+    setConfirmError(null);
     try {
       unwrapApiResponse(
         await archiveSpaceMutation.mutateAsync({
@@ -200,8 +220,6 @@ export function SpaceSettingsDialog({
         invalidateSpaceQueries(),
         queryClient.invalidateQueries({ queryKey: getRoomsQueryKey(space.spaceId) }),
       ]);
-      setConfirmingArchiveAndUnveil(false);
-      setConfirmingUnveil(false);
       setNotice({
         kind: 'success',
         text: !archived
@@ -210,16 +228,18 @@ export function SpaceSettingsDialog({
             ? '空间已归档，并向全员揭开历史帷幕。'
             : '空间已归档为只读状态。',
       });
+      return true;
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '切换归档状态失败',
-      });
+      const message = err instanceof ApiError ? err.message : '切换归档状态失败';
+      if (confirmAction) setConfirmError(message);
+      else setNotice({ kind: 'error', text: message });
+      return false;
     }
   }
 
-  async function handleUnveilSpace() {
+  async function handleUnveilSpace(): Promise<boolean> {
     setNotice(null);
+    setConfirmError(null);
     try {
       unwrapApiResponse(
         await unveilSpaceMutation.mutateAsync({
@@ -230,49 +250,46 @@ export function SpaceSettingsDialog({
         invalidateSpaceQueries(),
         queryClient.invalidateQueries({ queryKey: getRoomsQueryKey(space.spaceId) }),
       ]);
-      setConfirmingArchiveAndUnveil(false);
-      setConfirmingUnveil(false);
       setNotice({
         kind: 'success',
-        text: '已向全员揭开历史帷幕，所有历史暗骰、私密发言与密室记录现已开放回顾。',
+        text: '已向全员揭开历史帷幕，历史私密记录现已开放回顾。',
       });
+      return true;
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '揭开历史帷幕失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '揭开历史帷幕失败');
+      return false;
     }
   }
 
-  async function handleTransferOwner() {
-    if (!effectiveTransferId) return;
+  async function handleTransferOwner(userId: string): Promise<boolean> {
+    if (!userId) return false;
     setNotice(null);
+    setConfirmError(null);
     try {
       unwrapApiResponse(
         await transferSpaceMutation.mutateAsync({
           spaceId: space.spaceId,
-          data: { newOwnerUserId: effectiveTransferId },
+          data: { newOwnerUserId: userId },
         }),
       );
       await Promise.all([
         invalidateSpaceQueries(),
         queryClient.invalidateQueries({ queryKey: getSpaceMembersQueryKey(space.spaceId) }),
       ]);
-      setNotice({ kind: 'success', text: '已成功转让守密人（KP）权限。' });
+      setNotice({ kind: 'success', text: '已转让守密人权限。' });
+      return true;
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '转让 KP 失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '转让守密人失败');
+      return false;
     }
   }
 
   async function handleDeleteSpace() {
     if (deleteConfirmName.trim() !== space.name) {
-      setNotice({ kind: 'error', text: `请输入完整空间名称「${space.name}」以确认解散` });
+      setDeleteError(`请输入完整空间名称「${space.name}」以确认解散`);
       return;
     }
-    setNotice(null);
+    setDeleteError(null);
     try {
       unwrapApiResponse(
         await deleteSpaceMutation.mutateAsync({
@@ -280,19 +297,17 @@ export function SpaceSettingsDialog({
         }),
       );
       await queryClient.invalidateQueries({ queryKey: getSpacesQueryKey() });
+      setDeleteDialogOpen(false);
       onClose();
       await navigate({ to: '/' });
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '解散空间失败',
-      });
+      setDeleteError(err instanceof ApiError ? err.message : '解散空间失败');
     }
   }
 
-  async function handleLeaveSpace() {
-    if (!currentUserId) return;
-    setNotice(null);
+  async function handleLeaveSpace(): Promise<boolean> {
+    if (!currentUserId) return false;
+    setConfirmError(null);
     try {
       unwrapApiResponse(
         await removeSpaceMemberMutation.mutateAsync({
@@ -301,49 +316,126 @@ export function SpaceSettingsDialog({
         }),
       );
       await queryClient.invalidateQueries({ queryKey: getSpacesQueryKey() });
+      setConfirmAction(null);
       onClose();
       await navigate({ to: '/' });
+      return true;
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '退出空间失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '退出空间失败');
+      return false;
     }
   }
 
+  async function handleConfirmSubmit() {
+    if (!confirmAction) return;
+    let ok = false;
+    if (confirmAction.kind === 'archive') {
+      ok = await handleArchive(true);
+    } else if (confirmAction.kind === 'archiveAndUnveil') {
+      ok = await handleArchive(true, true);
+    } else if (confirmAction.kind === 'unveil') {
+      ok = await handleUnveilSpace();
+    } else if (confirmAction.kind === 'transfer') {
+      ok = await handleTransferOwner(confirmAction.userId);
+    } else if (confirmAction.kind === 'leave') {
+      ok = await handleLeaveSpace();
+    }
+    if (ok) {
+      setConfirmAction(null);
+      setConfirmError(null);
+    }
+  }
+
+  const confirmDialogConfig = (() => {
+    if (!confirmAction) return null;
+    if (confirmAction.kind === 'archive') {
+      return {
+        title: '归档空间',
+        description: `确认将空间「${space.name}」归档为只读状态？`,
+        consequence: '归档后所有成员将无法继续发言或掷骰，可随时取消归档恢复。',
+        confirmLabel: archiveSpaceMutation.isPending ? '归档中…' : '确认归档',
+        variant: 'default' as const,
+        pending: archiveSpaceMutation.isPending,
+      };
+    }
+    if (confirmAction.kind === 'archiveAndUnveil') {
+      return {
+        title: '归档并揭开历史帷幕',
+        description: `确认将空间「${space.name}」归档并向全体成员公开历史私密内容？`,
+        consequence:
+          '此操作不可撤销。揭幕后，归档前的所有暗骰、盲骰、私语与密室记录将对全体成员永久可见；重开后仅新暗骰受帷幕保护。',
+        confirmLabel: archiveSpaceMutation.isPending ? '处理中…' : '确认归档并揭幕',
+        variant: 'destructive' as const,
+        pending: archiveSpaceMutation.isPending,
+      };
+    }
+    if (confirmAction.kind === 'unveil') {
+      return {
+        title: '揭开历史帷幕',
+        description: `确认向全体成员公开空间「${space.name}」的历史私密记录？`,
+        consequence:
+          '此操作不可撤销。揭幕后，历史暗骰、私语与密室记录将对空间全体成员永久可见；重开后仅新暗骰受帷幕保护。',
+        confirmLabel: unveilSpaceMutation.isPending ? '揭幕中…' : '确认揭开历史帷幕',
+        variant: 'destructive' as const,
+        pending: unveilSpaceMutation.isPending,
+      };
+    }
+    if (confirmAction.kind === 'transfer') {
+      return {
+        title: '转让守密人权限',
+        description: `确认将空间「${space.name}」的守密人权限转让给「${confirmAction.userName}」？`,
+        consequence: '转让后你将转为普通玩家，失去空间设置、房间管理与帷幕控制等守密人权限。',
+        confirmLabel: transferSpaceMutation.isPending ? '转让中…' : '确认转让',
+        variant: 'destructive' as const,
+        pending: transferSpaceMutation.isPending,
+      };
+    }
+    return {
+      title: '退出空间',
+      description: `确认退出空间「${space.name}」？`,
+      consequence: '退出后将无法访问该空间内的房间与历史消息，需重新受邀才可加入。',
+      confirmLabel: removeSpaceMemberMutation.isPending ? '退出中…' : '确认退出空间',
+      variant: 'destructive' as const,
+      pending: removeSpaceMemberMutation.isPending,
+    };
+  })();
+
   const roleLabel =
-    space.myRole === 'owner' || isOwner
-      ? '守密人 KP'
-      : space.myRole === 'observer'
-        ? '观战 OB'
-        : '玩家 PL';
+    space.myRole === 'owner' || isOwner ? '守密人' : space.myRole === 'observer' ? '观战' : '玩家';
 
   return (
     <Dialog
       title={isOwner ? '空间设置与治理' : '空间信息'}
       onClose={onClose}
       closeDisabled={busy}
-      className="max-h-[85vh] max-w-xl overflow-y-auto"
+      className="h-[min(42rem,85dvh)] max-w-xl"
     >
       <div className="flex flex-col gap-5">
-        {notice ? (
-          <p
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              notice.kind === 'error'
-                ? 'rounded-control bg-danger/10 px-3 py-2 text-xs text-danger'
-                : 'rounded-control bg-success/10 px-3 py-2 text-xs text-success'
-            }
-          >
-            {notice.text}
-          </p>
-        ) : null}
+        <div
+          role={notice ? (notice.kind === 'error' ? 'alert' : 'status') : undefined}
+          aria-live="polite"
+          className={cn(
+            'flex min-h-8 items-center rounded-control px-3 py-1.5 text-xs transition-colors',
+            notice
+              ? notice.kind === 'error'
+                ? 'bg-danger/10 text-danger'
+                : 'bg-success/10 text-success'
+              : 'select-none bg-transparent text-transparent',
+          )}
+        >
+          {notice?.text ?? '\u00A0'}
+        </div>
 
-        {/* Cover preview & metadata badges */}
+        {/* Cover preview & metadata */}
         <div className="flex flex-col gap-3 border-b border-border-subtle pb-4">
           <div className="relative h-32 w-full overflow-hidden rounded-control bg-surface-muted">
             {coverMedia.url ? (
-              <img src={coverMedia.url} alt="空间封面" className="size-full object-cover" />
+              <img
+                src={coverMedia.url}
+                alt="空间封面"
+                draggable={false}
+                className="size-full select-none object-cover"
+              />
             ) : (
               <div className="grid size-full place-items-center text-xs text-text-muted">
                 暂未设置空间封面
@@ -351,13 +443,14 @@ export function SpaceSettingsDialog({
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="info">
-                <Shield className="icon-stroke mr-1 size-3" aria-hidden="true" />
+            <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+              <span className="inline-flex items-center gap-1 font-medium text-text">
+                <Shield className="icon-stroke size-3.5 text-accent" aria-hidden="true" />
                 {space.pluginId.toUpperCase()}
                 {space.pluginVersion ? ` v${space.pluginVersion}` : ''}
-              </Badge>
-              <Badge variant={isOwner ? 'warning' : 'neutral'}>{roleLabel}</Badge>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>{roleLabel}</span>
               {space.archived ? <Badge variant="neutral">已归档</Badge> : null}
               {space.unveiledAt ? <Badge variant="success">已揭幕</Badge> : null}
               {space.frozen ? <Badge variant="warning">版本冻结</Badge> : null}
@@ -441,18 +534,16 @@ export function SpaceSettingsDialog({
 
             {/* Archive & Unveil */}
             <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <Sparkles className="icon-stroke size-4 text-accent" aria-hidden="true" />
-                    <p className="text-sm font-medium text-text">结团归档与揭开帷幕（Unveil）</p>
-                  </div>
-                  <p className="mt-1 text-xs text-text-muted">
-                    {space.archived
-                      ? '当前空间处于归档只读状态。可随时取消归档恢复发言，或一键向全员揭开历史暗骰与密语帷幕。'
-                      : '结团后可将空间归档为只读复盘，或直接归档并向全员揭开历史帷幕。'}
-                  </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <Sparkles className="icon-stroke size-4 text-accent" aria-hidden="true" />
+                  <p className="text-sm font-medium text-text">结团归档与揭开帷幕</p>
                 </div>
+                <p className="mt-1 text-xs text-text-muted">
+                  {space.archived
+                    ? '当前空间已归档为只读状态，可随时取消归档恢复发言。'
+                    : '归档为可逆的只读复盘状态；揭开历史帷幕不可撤销。'}
+                </p>
               </div>
 
               {space.unveiledAt ? (
@@ -460,139 +551,99 @@ export function SpaceSettingsDialog({
                   <Eye className="icon-stroke mt-0.5 size-4 shrink-0" aria-hidden="true" />
                   <span>
                     已于 {formatUnveiledTime(space.unveiledAt)}{' '}
-                    向全员揭开历史帷幕（重开空间后，旧秘密保持可读，新发暗骰依然受帷幕保护）
+                    向全员揭开历史帷幕，重开后新产生的暗骰仍受帷幕保护。
                   </span>
                 </div>
               ) : null}
 
               {!space.archived ? (
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmError(null);
+                      setConfirmAction({ kind: 'archive' });
+                    }}
+                  >
+                    <Archive className="icon-stroke size-4" aria-hidden="true" />
+                    仅归档空间
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirmError(null);
+                      setConfirmAction({ kind: 'archiveAndUnveil' });
+                    }}
+                  >
+                    <Sparkles className="icon-stroke size-4" aria-hidden="true" />
+                    归档并揭开历史帷幕
+                  </Button>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void handleArchive(false)}
+                  >
+                    <ArchiveRestore className="icon-stroke size-4" aria-hidden="true" />
+                    取消归档
+                  </Button>
+
+                  {!space.unveiledAt ? (
                     <Button
-                      variant="secondary"
                       size="sm"
                       disabled={busy}
                       onClick={() => {
-                        setConfirmingArchiveAndUnveil(false);
-                        void handleArchive(true);
+                        setConfirmError(null);
+                        setConfirmAction({ kind: 'unveil' });
                       }}
                     >
-                      <Archive className="icon-stroke size-4" aria-hidden="true" />
-                      仅归档空间
+                      <Sparkles className="icon-stroke size-4" aria-hidden="true" />
+                      揭开历史帷幕
                     </Button>
-                    {!confirmingArchiveAndUnveil ? (
-                      <Button
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setConfirmingArchiveAndUnveil(true)}
-                      >
-                        <Sparkles className="icon-stroke size-4" aria-hidden="true" />
-                        归档并向全员揭开历史帷幕
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {confirmingArchiveAndUnveil ? (
-                    <div className="flex flex-col gap-2 rounded-control border border-warning/30 bg-warning/10 p-3 text-xs">
-                      <p className="font-medium text-text">
-                        揭开后，全空间成员将永久可见归档前的所有历史暗骰与私语（重开后新暗骰仍受保护）。确认归档并揭幕？
-                      </p>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setConfirmingArchiveAndUnveil(false)}
-                        >
-                          取消
-                        </Button>
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => void handleArchive(true, true)}
-                        >
-                          {archiveSpaceMutation.isPending ? '处理中…' : '确认归档并揭幕'}
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleArchive(false)}
-                    >
-                      <ArchiveRestore className="icon-stroke size-4" aria-hidden="true" />
-                      取消归档
-                    </Button>
-
-                    {!space.unveiledAt && !confirmingUnveil ? (
-                      <Button size="sm" disabled={busy} onClick={() => setConfirmingUnveil(true)}>
-                        <Sparkles className="icon-stroke size-4" aria-hidden="true" />
-                        一键揭开历史帷幕
-                      </Button>
-                    ) : null}
-                  </div>
-
-                  {!space.unveiledAt && confirmingUnveil ? (
-                    <div className="flex flex-col gap-2 rounded-control border border-warning/30 bg-warning/10 p-3 text-xs">
-                      <p className="font-medium text-text">
-                        确认向全体成员揭开历史帷幕？揭幕后，历史暗骰、私聊与密室记录将对空间成员开放复盘，且不可撤销。
-                      </p>
-                      <div className="flex justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={busy}
-                          onClick={() => setConfirmingUnveil(false)}
-                        >
-                          取消
-                        </Button>
-                        <Button size="sm" disabled={busy} onClick={() => void handleUnveilSpace()}>
-                          {unveilSpaceMutation.isPending ? '揭幕中…' : '确认揭开历史帷幕'}
-                        </Button>
-                      </div>
-                    </div>
                   ) : null}
                 </div>
               )}
             </section>
 
-            {/* Transfer KP */}
+            {/* Transfer Owner */}
             <section className="flex flex-col gap-2.5 border-t border-border-subtle pt-4">
               <div className="flex items-center gap-1.5">
                 <Crown className="icon-stroke size-4 text-accent" aria-hidden="true" />
-                <p className="text-sm font-medium text-text">转让守密人（KP）</p>
+                <p className="text-sm font-medium text-text">转让守密人</p>
               </div>
-              <p className="text-xs text-text-muted">
-                将空间所有权转让给其他成员后，你将降为普通玩家（PL）。
-              </p>
+              <p className="text-xs text-text-muted">转让空间所有权后，你将转为普通玩家。</p>
               {transferableMembers.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
-                    aria-label="选择新 KP 成员"
+                  <Select
+                    size="sm"
+                    aria-label="选择新守密人"
                     value={effectiveTransferId}
-                    onChange={(e) => setTransferTargetId(e.target.value)}
+                    onValueChange={setTransferTargetId}
+                    options={transferOptions}
                     disabled={busy}
-                    className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-xs text-text outline-none focus:border-accent"
-                  >
-                    {transferableMembers.map((member) => (
-                      <option key={member.userId} value={member.userId}>
-                        {member.name}（{member.role === 'observer' ? 'OB' : 'PL'}）
-                      </option>
-                    ))}
-                  </select>
+                    className="min-w-0 flex-1"
+                  />
                   <Button
                     variant="secondary"
                     size="sm"
-                    disabled={busy || !effectiveTransferId}
-                    onClick={() => void handleTransferOwner()}
+                    disabled={busy || !selectedTransferMember}
+                    onClick={() => {
+                      if (!selectedTransferMember) return;
+                      setConfirmError(null);
+                      setConfirmAction({
+                        kind: 'transfer',
+                        userId: selectedTransferMember.userId,
+                        userName: selectedTransferMember.name,
+                      });
+                    }}
                   >
-                    确认转让 KP
+                    转让守密人
                   </Button>
                 </div>
               ) : (
@@ -600,74 +651,34 @@ export function SpaceSettingsDialog({
               )}
             </section>
 
-            {/* Danger Zone: Delete Space */}
-            <section className="flex flex-col gap-3 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            {/* Danger Zone: Dissolve Space */}
+            <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
                 <div>
                   <p className="text-sm font-semibold text-danger">解散空间</p>
                   <p className="mt-0.5 text-xs text-text-muted">
-                    解散后空间及所有房间、消息记录将不可恢复。
+                    永久删除空间及所有房间、消息记录，不可恢复；如需保留复盘请使用上方归档。
                   </p>
                 </div>
-                {!confirmingDelete ? (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => {
-                      setConfirmingDelete(true);
-                      setDeleteConfirmName('');
-                    }}
-                  >
-                    <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-                    解散空间
-                  </Button>
-                ) : null}
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setDeleteConfirmName('');
+                    setDeleteError(null);
+                    setDeleteDialogOpen(true);
+                  }}
+                >
+                  <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+                  解散空间
+                </Button>
               </div>
-
-              {confirmingDelete ? (
-                <div className="flex flex-col gap-2 border-t border-danger/30 pt-2.5">
-                  <p className="text-xs text-text">
-                    请输入空间名称 <span className="font-semibold text-danger">
-                      {space.name}
-                    </span>{' '}
-                    以确认永久解散：
-                  </p>
-                  <Input
-                    aria-label="确认空间名称"
-                    value={deleteConfirmName}
-                    onChange={(e) => setDeleteConfirmName(e.target.value)}
-                    placeholder={space.name}
-                    disabled={busy}
-                  />
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => {
-                        setConfirmingDelete(false);
-                        setDeleteConfirmName('');
-                      }}
-                    >
-                      取消
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      disabled={busy || deleteConfirmName.trim() !== space.name}
-                      onClick={() => void handleDeleteSpace()}
-                    >
-                      {deleteSpaceMutation.isPending ? '解散中…' : '确认永久解散'}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
             </section>
           </>
         ) : (
           <>
-            {/* Read-only space details for non-KP */}
+            {/* Read-only space details for non-owner */}
             <div className="flex flex-col gap-2">
               <h3 className="text-base font-semibold text-text">{space.name}</h3>
               <p className="whitespace-pre-wrap text-sm text-text-muted">
@@ -676,7 +687,7 @@ export function SpaceSettingsDialog({
               {space.unveiledAt ? (
                 <p className="mt-1 rounded-control border border-success/30 bg-success/10 px-2.5 py-1.5 text-xs text-success">
                   已于 {formatUnveiledTime(space.unveiledAt)}{' '}
-                  向全员揭开历史帷幕（重开空间后，旧秘密保持可读，新发暗骰依然受帷幕保护）
+                  向全员揭开历史帷幕，重开后新产生的暗骰仍受帷幕保护。
                 </p>
               ) : null}
             </div>
@@ -687,49 +698,114 @@ export function SpaceSettingsDialog({
               isOwner={false}
             />
 
-            <section className="flex flex-col gap-2.5 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
                 <div>
                   <p className="text-sm font-semibold text-danger">退出空间</p>
                   <p className="mt-0.5 text-xs text-text-muted">
-                    退出后你将无法访问该空间内的房间与历史消息，需重新受邀加入。
+                    退出后将无法访问该空间内的房间与历史消息，需重新受邀加入。
                   </p>
                 </div>
-                {!confirmingLeave ? (
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => setConfirmingLeave(true)}
-                  >
-                    <LogOut className="icon-stroke size-3.5" aria-hidden="true" />
-                    退出空间
-                  </Button>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => setConfirmingLeave(false)}
-                    >
-                      取消
-                    </Button>
-                    <Button
-                      variant="destructive"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void handleLeaveSpace()}
-                    >
-                      {removeSpaceMemberMutation.isPending ? '退出中…' : '确认退出空间'}
-                    </Button>
-                  </div>
-                )}
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmError(null);
+                    setConfirmAction({ kind: 'leave' });
+                  }}
+                >
+                  <LogOut className="icon-stroke size-3.5" aria-hidden="true" />
+                  退出空间
+                </Button>
               </div>
             </section>
           </>
         )}
       </div>
+
+      {confirmDialogConfig ? (
+        <ConfirmDialog
+          open={Boolean(confirmAction)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setConfirmAction(null);
+              setConfirmError(null);
+            }
+          }}
+          title={confirmDialogConfig.title}
+          description={confirmDialogConfig.description}
+          consequence={confirmDialogConfig.consequence}
+          confirmLabel={confirmDialogConfig.confirmLabel}
+          variant={confirmDialogConfig.variant}
+          pending={confirmDialogConfig.pending}
+          error={confirmError}
+          onConfirm={handleConfirmSubmit}
+        />
+      ) : null}
+
+      <Dialog
+        open={deleteDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteDialogOpen(false);
+            setDeleteConfirmName('');
+            setDeleteError(null);
+          }
+        }}
+        title="解散空间"
+        initialFocusRef={deleteCancelRef}
+        closeDisabled={deleteSpaceMutation.isPending}
+        className="max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              ref={deleteCancelRef}
+              variant="secondary"
+              disabled={deleteSpaceMutation.isPending}
+              onClick={() => {
+                setDeleteDialogOpen(false);
+                setDeleteConfirmName('');
+                setDeleteError(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteSpaceMutation.isPending || deleteConfirmName.trim() !== space.name}
+              onClick={() => void handleDeleteSpace()}
+            >
+              {deleteSpaceMutation.isPending ? '解散中…' : '确认永久解散'}
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="rounded-control border border-danger/25 bg-danger/10 px-3 py-2 text-xs/relaxed text-danger">
+            解散后，空间「{space.name}」及所有房间、消息与线索记录将被永久删除且不可恢复。
+          </p>
+          <Field>
+            <FieldLabel htmlFor="space-delete-confirm-name">
+              输入空间名称「{space.name}」以确认
+            </FieldLabel>
+            <Input
+              id="space-delete-confirm-name"
+              aria-label="确认空间名称"
+              value={deleteConfirmName}
+              onChange={(e) => {
+                setDeleteConfirmName(e.target.value);
+                if (deleteError) setDeleteError(null);
+              }}
+              placeholder={space.name}
+              disabled={deleteSpaceMutation.isPending}
+            />
+          </Field>
+          <p role={deleteError ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+            {deleteError ?? ''}
+          </p>
+        </div>
+      </Dialog>
     </Dialog>
   );
 }

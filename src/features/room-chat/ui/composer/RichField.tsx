@@ -130,7 +130,7 @@ export const RichField = forwardRef<
     editorProps: {
       attributes: {
         class:
-          'min-h-10 max-h-[25dvh] w-full overflow-y-auto bg-transparent px-1.5 py-2 text-base leading-relaxed text-text outline-none',
+          'scroll-thin min-h-10 max-h-[25dvh] w-full overflow-y-auto bg-transparent px-1.5 py-2 text-base leading-relaxed text-text outline-none',
         'aria-label': '发言',
       },
       handleKeyDown: (_view, event) => {
@@ -494,7 +494,7 @@ export const RichField = forwardRef<
               aria-label="注音"
               value={ruby}
               maxLength={32}
-              placeholder="注音（最多 32 字）"
+              placeholder="注音"
               autoComplete="off"
               spellCheck={false}
               onMouseDown={() => {
@@ -569,8 +569,8 @@ function StyleButton({
       type="button"
       aria-pressed={active}
       className={cn(
-        'rounded-control px-3 py-1.5 text-sm text-text',
-        active ? 'bg-surface-muted font-semibold' : 'hover:bg-surface-muted',
+        'rounded-control px-3 py-1.5 text-sm font-medium transition-colors',
+        active ? 'bg-accent/15 text-accent' : 'text-text hover:bg-surface-muted',
       )}
       onClick={onClick}
     >

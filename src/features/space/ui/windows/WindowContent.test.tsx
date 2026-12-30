@@ -331,16 +331,16 @@ describe('WindowContent', () => {
     expect(screen.getByText('密室密谈')).toBeDefined();
     expect(screen.getByText('私密')).toBeDefined();
     expect(screen.getByLabelText('3 条未读')).toBeDefined();
-    expect(screen.getByText('邀请调查员加入空间')).toBeDefined();
-    expect(screen.getByText('守密人 KP')).toBeDefined();
-    expect(screen.getByText('玩家 PL')).toBeDefined();
-    expect(screen.getByText('观战 OB')).toBeDefined();
+    expect(screen.getByText('邀请成员加入空间')).toBeDefined();
+    expect(screen.getAllByText('守密人').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('玩家').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('观战').length).toBeGreaterThan(0);
     expect(screen.getByText('当前有效邀请（1）')).toBeDefined();
 
     fireEvent.click(screen.getByRole('button', { name: '加入' }));
     expect(onJoinRoom).toHaveBeenCalledWith('room-1');
 
-    fireEvent.click(screen.getByRole('button', { name: '降为 OB' }));
+    fireEvent.click(screen.getByRole('button', { name: '设为观战' }));
     await waitFor(() => {
       expect(updateMemberRoleMutate).toHaveBeenCalledWith({
         spaceId: 'space-1',
@@ -350,6 +350,8 @@ describe('WindowContent', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: '撤销' }));
+    expect(revokeInviteMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认撤销' }));
     await waitFor(() => {
       expect(revokeInviteMutate).toHaveBeenCalledWith({
         spaceId: 'space-1',
@@ -421,7 +423,7 @@ describe('WindowContent', () => {
     expect(screen.getByText('林夏·伪装')).toBeDefined();
 
     // Open rule window for active card
-    const sheetButtons = screen.getAllByRole('button', { name: '人物卡' });
+    const sheetButtons = screen.getAllByRole('button', { name: '角色卡' });
     fireEvent.click(sheetButtons[0]!);
     expect(onOpenRuleWindow).toHaveBeenCalledWith('rc-1');
 
@@ -446,7 +448,7 @@ describe('WindowContent', () => {
     });
 
     // Toggle member grant checkbox
-    fireEvent.click(screen.getByRole('button', { name: '授权成员' }));
+    fireEvent.click(screen.getByRole('button', { name: '授权成员 · 0' }));
     fireEvent.click(screen.getByLabelText('授权 林夏 使用 林夏面具'));
     await waitFor(() => {
       expect(grantRoomMaskMutate).toHaveBeenCalledWith({
@@ -468,8 +470,10 @@ describe('WindowContent', () => {
       });
     });
 
-    // Unbind card from mask
+    // Unbind card from mask requires ConfirmDialog
     fireEvent.click(screen.getByRole('button', { name: '解绑角色卡 林夏·伪装' }));
+    expect(unbindRoomMaskCharacterMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认解绑' }));
     await waitFor(() => {
       expect(unbindRoomMaskCharacterMutate).toHaveBeenCalledWith({
         roomId: 'room-1',

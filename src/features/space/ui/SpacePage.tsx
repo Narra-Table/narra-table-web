@@ -11,15 +11,25 @@ import {
   useRooms,
   useSpace,
 } from '@/api';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Select, type SelectOption } from '@/components/ui/select';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { useAppToolbar, type AppToolbarDefinition } from '@/features/app-toolbar';
 import {
   WindowManager,
   useWindowManagerStore,
   type WindowInstance,
+  type WindowManagerHandle,
+  type WindowWidth,
 } from '@/features/window-manager';
-import { unwrapApiResponse } from '@/lib/apiClient';
+import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { realtimeCoordinator } from '@/lib/realtimeClient';
+import {
+  setActiveWindowInstance,
+  useGlobalShortcutListener,
+  useShortcutLayer,
+} from '@/lib/shortcuts';
 import { useWindowEdgeAutoScroll } from '@/lib/useWindowBehaviorSettings';
 import { useSpacePersistence } from '../hooks/useSpacePersistence';
 import {
@@ -32,6 +42,11 @@ import {
   withWindowRoomId,
 } from '../lib/persistence';
 import { isSpaceWindowKind, type WindowKind } from '../model/window';
+import {
+  WORKSPACE_SHORTCUT_SCOPE,
+  createWorkspaceShortcutHandlers,
+  ensureWorkspaceShortcutsRegistered,
+} from '../model/workspaceShortcuts';
 import { MasksManagementDialog } from './dialogs/MasksManagementDialog';
 import { SpaceSettingsDialog } from './dialogs/SpaceSettingsDialog';
 import { SpaceTopbar } from './SpaceTopbar';
@@ -52,6 +67,19 @@ const ROOM_OVERLAY_LABELS: Partial<Record<WindowKind, string>> = {
   rule: '切换规则房间',
 };
 
+function formatRoomOptionLabel(room: {
+  name: string;
+  visibility: string;
+  unreadCount: number;
+  joined: boolean;
+}): string {
+  const tags: string[] = [];
+  if (room.visibility === 'private') tags.push('私密');
+  if (room.unreadCount > 0) tags.push(`${room.unreadCount} 条未读`);
+  if (!room.joined) tags.push('未加入');
+  return tags.length > 0 ? `${room.name} · ${tags.join(' · ')}` : room.name;
+}
+
 export function SpacePage({
   spaceId,
   initialRoomId,
@@ -67,6 +95,12 @@ export function SpacePage({
   const queryClient = useQueryClient();
   const [runtime] = useState(() => createSpaceRuntime(spaceId, initialRoomId));
   const [busyMembershipRoomId, setBusyMembershipRoomId] = useState<string | null>(null);
+  const [pendingLeaveRoom, setPendingLeaveRoom] = useState<{
+    roomId: string;
+    name: string;
+    isPrivate: boolean;
+  } | null>(null);
+  const [leaveRoomError, setLeaveRoomError] = useState<string | null>(null);
   const [visibleWindowIds, setVisibleWindowIds] = useState<readonly string[]>([]);
   const [spaceSettingsOpen, setSpaceSettingsOpen] = useState(false);
   const [masksDialogOpen, setMasksDialogOpen] = useState(false);
@@ -83,6 +117,10 @@ export function SpacePage({
   const { manager, workspace } = runtime;
   const managerState = useWindowManagerStore(manager);
   const edgeAutoScroll = useWindowEdgeAutoScroll();
+  const windowManagerRef = useRef<WindowManagerHandle>(null);
+  const prevWindowWidthsRef = useRef<Map<string, WindowWidth>>(new Map());
+  ensureWorkspaceShortcutsRegistered();
+  useGlobalShortcutListener();
 
   const meQuery = useMe();
   const currentUserId = meQuery.data?.status === 200 ? meQuery.data.data.userId : '';
@@ -94,6 +132,14 @@ export function SpacePage({
   const chatRooms = useMemo(
     () => (roomsQuery.data?.status === 200 ? (roomsQuery.data.data ?? []) : []),
     [roomsQuery.data],
+  );
+  const roomOptions = useMemo<SelectOption[]>(
+    () =>
+      chatRooms.map((room) => ({
+        value: room.roomId,
+        label: formatRoomOptionLabel(room),
+      })),
+    [chatRooms],
   );
   const totalUnread = useMemo(
     () => chatRooms.reduce((sum, room) => sum + (room.unreadCount || 0), 0),
@@ -174,6 +220,28 @@ export function SpacePage({
     (window) => window.instanceId === managerState.focusedWindowId,
   );
   const focusedRoomId = resolveWindowRoomId(focusedWindow, chatRooms, defaultRoomId);
+
+  useEffect(() => {
+    setActiveWindowInstance(managerState.focusedWindowId ?? null);
+  }, [managerState.focusedWindowId]);
+
+  useEffect(() => {
+    return () => {
+      setActiveWindowInstance(null);
+    };
+  }, []);
+
+  useShortcutLayer({
+    scopeId: WORKSPACE_SHORTCUT_SCOPE.id,
+    tier: 'shell',
+    handlers: createWorkspaceShortcutHandlers({
+      manager,
+      getWindowManagerHandle: () => windowManagerRef.current,
+      prevWindowWidths: prevWindowWidthsRef.current,
+      onOpenMaskManager: () => setMasksDialogOpen(true),
+      onOpenSettings: () => setSpaceSettingsOpen(true),
+    }),
+  });
 
   const setWindowRoomId = useCallback(
     (instanceId: string, roomId: string) => {
@@ -281,6 +349,7 @@ export function SpacePage({
     return (
       <Suspense fallback={<div className="p-4 text-sm text-text-muted">加载中…</div>}>
         <WindowContent
+          windowId={window.instanceId}
           kind={window.windowTypeId}
           spaceId={spaceId}
           space={currentSpace}
@@ -320,48 +389,48 @@ export function SpacePage({
     );
 
     return (
-      <div className="flex max-w-full items-center gap-1.5">
-        <select
+      <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-hidden">
+        <Select
+          size="sm"
           aria-label={selectLabel}
           value={windowRoomId ?? ''}
-          className="min-w-0 max-w-52 truncate cursor-pointer rounded-control bg-transparent px-2 py-1 text-xs font-medium text-text outline-none transition-colors hover:bg-surface-muted/70 focus-visible:ring-2 focus-visible:ring-accent"
-          onChange={(event) => setWindowRoomId(window.instanceId, event.target.value)}
-        >
-          {chatRooms.map((room) => (
-            <option key={room.roomId} value={room.roomId}>
-              {room.name}
-              {room.visibility === 'private' ? ' [私密]' : ''}
-              {room.unreadCount > 0 ? ` (${room.unreadCount})` : ''}
-              {room.joined ? '' : '（未加入）'}
-            </option>
-          ))}
-        </select>
+          onValueChange={(nextRoomId) => setWindowRoomId(window.instanceId, nextRoomId)}
+          options={roomOptions}
+          className="h-7 w-auto min-w-0 max-w-52 flex-1 border-transparent bg-transparent px-2 py-1 hover:bg-surface-muted/70"
+        />
         {window.windowTypeId === 'chat' && otherUnreadCount > 0 ? (
-          <span
-            aria-label={`其他房间有 ${otherUnreadCount} 条未读`}
-            title={`其他房间有 ${otherUnreadCount} 条未读`}
-            className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-2xs font-semibold text-accent-text"
-          >
-            {otherUnreadCount > 99 ? '99+' : otherUnreadCount}
-          </span>
+          <ActionTooltip content="其他房间未读" side="bottom">
+            <span
+              aria-label={`其他房间有 ${otherUnreadCount} 条未读`}
+              className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-2xs font-semibold text-accent-text"
+            >
+              {otherUnreadCount > 99 ? '99+' : otherUnreadCount}
+            </span>
+          </ActionTooltip>
         ) : null}
         {window.windowTypeId === 'chat' && windowRoom ? (
           <button
             type="button"
             disabled={busyMembershipRoomId === windowRoom.roomId}
             onClick={() => {
+              if (windowRoom.joined) {
+                setLeaveRoomError(null);
+                setPendingLeaveRoom({
+                  roomId: windowRoom.roomId,
+                  name: windowRoom.name,
+                  isPrivate: windowRoom.visibility === 'private',
+                });
+                return;
+              }
               setBusyMembershipRoomId(windowRoom.roomId);
-              const op = windowRoom.joined
-                ? handleLeaveRoom(windowRoom.roomId)
-                : handleJoinRoom(windowRoom.roomId);
-              void op.finally(() =>
+              void handleJoinRoom(windowRoom.roomId).finally(() =>
                 setBusyMembershipRoomId((current) =>
                   current === windowRoom.roomId ? null : current,
                 ),
               );
             }}
             className={cn(
-              'shrink-0 cursor-pointer rounded-control px-2 py-1 text-2xs font-medium transition-colors disabled:opacity-50',
+              'focus-ring-inset shrink-0 cursor-pointer whitespace-nowrap rounded-control px-2 py-1 text-2xs font-medium transition-colors disabled:opacity-50',
               windowRoom.joined
                 ? 'text-text-muted hover:bg-surface-muted hover:text-text'
                 : 'bg-accent/12 text-accent hover:bg-accent/20',
@@ -377,6 +446,7 @@ export function SpacePage({
   return (
     <div className="h-full min-h-0 overflow-hidden">
       <WindowManager
+        ref={windowManagerRef}
         edgeAutoScroll={edgeAutoScroll}
         onVisibleWindowsChange={setVisibleWindowIds}
         store={manager}
@@ -427,6 +497,45 @@ export function SpacePage({
           onClose={() => setMasksDialogOpen(false)}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(pendingLeaveRoom)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingLeaveRoom(null);
+            setLeaveRoomError(null);
+          }
+        }}
+        title={pendingLeaveRoom ? `离开房间「${pendingLeaveRoom.name}」` : '离开房间'}
+        description="确认离开当前房间？"
+        consequence={
+          pendingLeaveRoom?.isPrivate
+            ? '此房间为私密房，退出后需由守密人重新受邀才可再次进入。'
+            : '离开后将停止接收该房间的新消息提醒，之后可随时重新加入。'
+        }
+        confirmLabel={
+          pendingLeaveRoom && busyMembershipRoomId === pendingLeaveRoom.roomId
+            ? '离开中…'
+            : '确认离开'
+        }
+        variant="destructive"
+        pending={Boolean(pendingLeaveRoom && busyMembershipRoomId === pendingLeaveRoom.roomId)}
+        error={leaveRoomError}
+        onConfirm={async () => {
+          if (!pendingLeaveRoom) return;
+          const targetRoomId = pendingLeaveRoom.roomId;
+          setBusyMembershipRoomId(targetRoomId);
+          setLeaveRoomError(null);
+          try {
+            await handleLeaveRoom(targetRoomId);
+            setPendingLeaveRoom(null);
+          } catch (err) {
+            setLeaveRoomError(err instanceof ApiError ? err.message : '离开房间失败');
+          } finally {
+            setBusyMembershipRoomId((current) => (current === targetRoomId ? null : current));
+          }
+        }}
+      />
     </div>
   );
 }

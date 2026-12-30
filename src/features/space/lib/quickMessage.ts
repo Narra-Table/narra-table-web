@@ -129,5 +129,5 @@ export function formatQuickMessagePlaceholder({
         : '公开';
   const replySuffix = draft.reply ? `回复 ${draft.reply.senderName}` : '快捷发言';
 
-  return `${identityPrefix}${audienceTag}${replySuffix}（回车发送）`;
+  return `${identityPrefix}${audienceTag}${replySuffix}`;
 }

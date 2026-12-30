@@ -43,6 +43,7 @@ MiSans
 | `bg-app-bg`            | 页面底层背景             |
 | `bg-surface`           | 卡片、侧边栏、浮层背景   |
 | `bg-surface-muted`     | 悬停、选中、输入框背景   |
+| `bg-backdrop`          | 弹窗与浮层背景遮罩       |
 | `text-text`            | 主要文字                 |
 | `text-text-muted`      | 次要文字、占位符、禁用态 |
 | `border-border-subtle` | 分割线、卡片边框（淡）   |
@@ -81,17 +82,19 @@ MiSans
 
 | 工具类              | 大小  | 用途                         |
 | ------------------- | ----- | ---------------------------- |
-| `rounded-xs`        | 3 px  | 极小预览块、微标             |
-| `rounded-sm`        | 4 px  | 标签、紧凑徽标               |
-| `rounded-thumb`     | 4 px  | 缩略图、轻浮角标按钮         |
-| `rounded-md`        | 6 px  | 常规内联容器                 |
-| `rounded-control`   | 6 px  | 按钮、输入框、选择器、紧凑项 |
-| `rounded-lg`        | 8 px  | 分组区块                     |
-| `rounded-card`      | 8 px  | 独立卡片、语义提示块         |
-| `rounded-xl`        | 10 px | 弹出浮层                     |
-| `rounded-overlay`   | 10 px | 弹窗、下拉菜单、悬浮工具板   |
-| `rounded-2xl`       | 12 px | 大型展示容器                 |
-| `rounded-home-card` | 10 px | 空间大厅卡片与精选横幅       |
+| `rounded-xs`        | 4 px  | 极小预览块、微标             |
+| `rounded-sm`        | 6 px  | 标签、紧凑徽标               |
+| `rounded-thumb`     | 6 px  | 缩略图、轻浮角标按钮         |
+| `rounded-md`        | 8 px  | 常规内联容器                 |
+| `rounded-control`   | 8 px  | 按钮、输入框、选择器、紧凑项 |
+| `rounded-lg`        | 12 px | 分组区块                     |
+| `rounded-card`      | 12 px | 独立卡片、语义提示块         |
+| `rounded-xl`        | 16 px | 弹出浮层                     |
+| `rounded-overlay`   | 16 px | 弹窗、下拉菜单、悬浮工具板   |
+| `rounded-home-card` | 16 px | 空间大厅卡片与精选横幅       |
+| `rounded-2xl`       | 18 px | 大型展示容器                 |
+| `rounded-3xl`       | 20 px | 强调展示容器                 |
+| `rounded-4xl`       | 24 px | 特大展示容器                 |
 
 用户头像、角色头像、开关滑块与未读角标使用 `rounded-full`。
 
@@ -151,6 +154,7 @@ MiSans
 
 ## 工具类
 
-| 类名                          | 说明                                      |
-| ----------------------------- | ----------------------------------------- |
-| `scroll-subtle-native-hidden` | 隐藏原生滚动条（`scrollbar-width: none`） |
+| 类名                          | 说明                                         |
+| ----------------------------- | -------------------------------------------- |
+| `scroll-subtle-native-hidden` | 隐藏原生滚动条（`scrollbar-width: none`）    |
+| `scroll-gutter-stable`        | 预留滚动条通道（`scrollbar-gutter: stable`） |

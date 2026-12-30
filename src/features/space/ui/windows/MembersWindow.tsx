@@ -44,17 +44,30 @@ import {
   type Room,
 } from '@/api/model';
 import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { Select } from '@/components/ui/select';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { useMediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { RoomSettingsDialog } from '../dialogs/RoomSettingsDialog';
+
+type PendingConfirm =
+  | { kind: 'revokeInvite'; inviteId: string }
+  | { kind: 'leaveSpace' }
+  | { kind: 'kickMember'; member: Member };
 
 function MemberAvatar({ member }: { member: Member }) {
   const media = useMediaSource(member.avatarMedia);
   return (
     <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-muted text-xs font-semibold text-accent">
       {media.url ? (
-        <img src={media.url} alt="" className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt=""
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         (member.name || '员').slice(0, 1)
       )}
@@ -67,7 +80,12 @@ function RoomAvatar({ room }: { room: Room }) {
   if (!media.url) return null;
   return (
     <span className="grid size-5 shrink-0 place-items-center overflow-hidden rounded-thumb bg-surface-muted">
-      <img src={media.url} alt="" className="size-full object-cover" />
+      <img
+        src={media.url}
+        alt=""
+        draggable={false}
+        className="size-full select-none object-cover"
+      />
     </span>
   );
 }
@@ -140,8 +158,8 @@ export function MembersWindow({
   const [notice, setNotice] = useState<string | null>(null);
   const [busyRoomId, setBusyRoomId] = useState<string | null>(null);
   const [busyMemberId, setBusyMemberId] = useState<string | null>(null);
-  const [confirmKickUserId, setConfirmKickUserId] = useState<string | null>(null);
-  const [confirmLeaveSpace, setConfirmLeaveSpace] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [editingRoom, setEditingRoom] = useState<Room | null>(null);
 
   const activeRoom = rooms.find((r) => r.roomId === activeRoomId);
@@ -258,24 +276,6 @@ export function MembersWindow({
     }
   }
 
-  async function handleRevokeInvite(inviteId: string) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await revokeInviteMutation.mutateAsync({
-          spaceId,
-          inviteId,
-        }),
-      );
-      if (generatedInvite?.inviteId === inviteId) {
-        setGeneratedInvite(null);
-      }
-      await queryClient.invalidateQueries({ queryKey: getListInvitesQueryKey(spaceId) });
-    } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : '撤销邀请失败');
-    }
-  }
-
   async function handleToggleMemberRole(member: Member) {
     const nextRole =
       member.role === 'observer'
@@ -304,17 +304,41 @@ export function MembersWindow({
     }
   }
 
-  async function handleRemoveSpaceMember(userId: string, isSelf: boolean) {
-    setBusyMemberId(userId);
+  async function handleConfirmDestructiveAction() {
+    if (!pendingConfirm) return;
+    setConfirmError(null);
     setNotice(null);
+    if (pendingConfirm.kind === 'revokeInvite') {
+      try {
+        unwrapApiResponse(
+          await revokeInviteMutation.mutateAsync({
+            spaceId,
+            inviteId: pendingConfirm.inviteId,
+          }),
+        );
+        if (generatedInvite?.inviteId === pendingConfirm.inviteId) {
+          setGeneratedInvite(null);
+        }
+        await queryClient.invalidateQueries({ queryKey: getListInvitesQueryKey(spaceId) });
+        setPendingConfirm(null);
+      } catch (err) {
+        setConfirmError(err instanceof ApiError ? err.message : '撤销邀请失败');
+      }
+      return;
+    }
+
+    const targetUserId =
+      pendingConfirm.kind === 'leaveSpace' ? currentUserId : pendingConfirm.member.userId;
+    const isSelf = pendingConfirm.kind === 'leaveSpace';
+    setBusyMemberId(targetUserId);
     try {
       unwrapApiResponse(
         await removeSpaceMemberMutation.mutateAsync({
           spaceId,
-          userId,
+          userId: targetUserId,
         }),
       );
-      setConfirmKickUserId(null);
+      setPendingConfirm(null);
       if (isSelf) {
         await queryClient.invalidateQueries({ queryKey: getSpacesQueryKey() });
         await navigate({ to: '/' });
@@ -327,7 +351,9 @@ export function MembersWindow({
           : Promise.resolve(),
       ]);
     } catch (err) {
-      setNotice(err instanceof ApiError ? err.message : isSelf ? '退出空间失败' : '移出成员失败');
+      setConfirmError(
+        err instanceof ApiError ? err.message : isSelf ? '退出空间失败' : '移出成员失败',
+      );
     } finally {
       setBusyMemberId(null);
     }
@@ -353,6 +379,32 @@ export function MembersWindow({
 
   const resolvedEditingRoom = editingRoom
     ? (rooms.find((r) => r.roomId === editingRoom.roomId) ?? editingRoom)
+    : null;
+
+  const confirmDialogConfig = pendingConfirm
+    ? pendingConfirm.kind === 'revokeInvite'
+      ? {
+          title: '撤销邀请链接',
+          description: '确定撤销这条邀请链接吗？',
+          consequence: '撤销后该链接将立即失效，未加入的成员无法再通过它进入空间。',
+          confirmLabel: '确认撤销',
+          pending: revokeInviteMutation.isPending,
+        }
+      : pendingConfirm.kind === 'leaveSpace'
+        ? {
+            title: '退出空间',
+            description: '确定退出当前跑团空间吗？',
+            consequence: '退出后将无法访问空间内房间，需重新获得邀请链接才能加入。',
+            confirmLabel: '确认退出',
+            pending: removeSpaceMemberMutation.isPending,
+          }
+        : {
+            title: '踢出成员',
+            description: `确定将成员「${pendingConfirm.member.name}」移出空间吗？`,
+            consequence: '移出后该成员将失去本空间及全部房间的访问权限。',
+            confirmLabel: '确认踢出',
+            pending: removeSpaceMemberMutation.isPending,
+          }
     : null;
 
   return (
@@ -383,7 +435,7 @@ export function MembersWindow({
                 <li
                   key={room.roomId}
                   className={cn(
-                    'flex items-center justify-between gap-2 p-2  text-xs transition-colors',
+                    'flex items-center justify-between gap-2 p-2 text-xs transition-colors',
                     active
                       ? 'rounded-r-control border-l-2 border-accent bg-accent/8'
                       : 'rounded-control hover:bg-surface-muted/45',
@@ -392,7 +444,7 @@ export function MembersWindow({
                   <button
                     type="button"
                     onClick={() => onSelectRoom(room.roomId)}
-                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left font-medium text-text hover:text-accent"
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-control text-left font-medium text-text outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                   >
                     <RoomAvatar room={room} />
                     {isPrivate ? (
@@ -410,7 +462,7 @@ export function MembersWindow({
                     {unreadCount > 0 ? (
                       <span
                         aria-label={`${unreadCount} 条未读`}
-                        className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-2xs font-semibold text-accent-text"
+                        className="inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 py-0.5 text-2xs font-semibold text-surface"
                       >
                         {unreadCount > 99 ? '99+' : unreadCount}
                       </span>
@@ -422,15 +474,16 @@ export function MembersWindow({
 
                   <div className="flex shrink-0 items-center gap-1">
                     {isOwner ? (
-                      <button
-                        type="button"
-                        aria-label={`房间设置 ${room.name}`}
-                        title="房间设置"
-                        onClick={() => setEditingRoom(room)}
-                        className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
-                      >
-                        <Settings className="icon-stroke size-3.5" aria-hidden="true" />
-                      </button>
+                      <ActionTooltip content="房间设置">
+                        <button
+                          type="button"
+                          aria-label={`房间设置 ${room.name}`}
+                          onClick={() => setEditingRoom(room)}
+                          className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                        >
+                          <Settings className="icon-stroke size-3.5" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
                     ) : null}
 
                     <button
@@ -444,7 +497,7 @@ export function MembersWindow({
                         void action.finally(() => setBusyRoomId(null));
                       }}
                       className={cn(
-                        'shrink-0 cursor-pointer rounded-control px-2.5 py-1 text-2xs font-medium transition-colors disabled:opacity-50',
+                        'shrink-0 cursor-pointer rounded-control px-2.5 py-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50',
                         room.joined
                           ? 'bg-surface-muted/70 text-text-muted hover:bg-danger/10 hover:text-danger'
                           : 'bg-accent text-accent-text hover:opacity-90',
@@ -471,7 +524,7 @@ export function MembersWindow({
                   value={newRoomName}
                   onFocus={() => setShowCreateOptions(true)}
                   onChange={(e) => setNewRoomName(e.target.value)}
-                  placeholder="新建子房间名称（如：调查员讨论室）"
+                  placeholder="新建子房间名称"
                   className="min-w-0 flex-1 rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-xs text-text outline-none transition-colors focus:border-accent"
                 />
                 <button
@@ -516,7 +569,7 @@ export function MembersWindow({
                     )}
                   >
                     <Lock className="icon-stroke size-3" aria-hidden="true" />
-                    私密房（仅指定成员）
+                    私密房
                   </button>
                 </div>
                 <button
@@ -536,17 +589,15 @@ export function MembersWindow({
                     maxLength={1000}
                     value={newRoomDescription}
                     onChange={(e) => setNewRoomDescription(e.target.value)}
-                    placeholder="房间简介（可选）"
+                    placeholder="房间简介"
                     className="w-full rounded-control border border-border-subtle bg-surface-muted/50 px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
                   />
 
                   {newRoomVisibility === CreateRoomVisibility.private ? (
                     <div className="flex flex-col gap-1.5">
-                      <span className="text-2xs font-medium text-text-muted">
-                        勾选初始拉入私密房的成员（KP 默认可见）：
-                      </span>
+                      <span className="text-2xs font-medium text-text-muted">选择私密房成员：</span>
                       {selectablePrivateMembers.length === 0 ? (
-                        <span className="text-2xs text-text-muted">暂无其他空间成员可勾选</span>
+                        <span className="text-2xs text-text-muted">暂无其他空间成员可选</span>
                       ) : (
                         <div className="flex flex-wrap gap-1.5">
                           {selectablePrivateMembers.map((member) => {
@@ -555,9 +606,9 @@ export function MembersWindow({
                               <label
                                 key={member.userId}
                                 className={cn(
-                                  'inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 text-2xs transition-colors',
+                                  'inline-flex cursor-pointer items-center gap-1.5 rounded-control px-2.5 py-1 text-2xs font-medium transition-colors',
                                   checked
-                                    ? 'bg-accent/15 font-medium text-accent'
+                                    ? 'bg-accent/15 text-accent'
                                     : 'bg-surface-muted/60 text-text hover:bg-surface-muted',
                                 )}
                               >
@@ -587,33 +638,37 @@ export function MembersWindow({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="inline-flex items-center gap-1.5 text-xs font-semibold text-text">
                 <Link2 className="icon-stroke size-3.5 text-accent" aria-hidden="true" />
-                邀请调查员加入空间
+                邀请成员加入空间
               </h3>
               <div className="flex flex-wrap items-center gap-1.5">
-                <select
+                <Select
+                  size="sm"
                   aria-label="默认加入身份"
                   value={inviteRole}
-                  onChange={(e) => setInviteRole(e.target.value as InviteInputDefaultRoleType)}
-                  className="cursor-pointer rounded-control border border-border-subtle bg-surface px-2.5 py-1 text-xs text-text outline-none focus:border-accent"
-                >
-                  <option value={InviteInputDefaultRole.member}>PL 玩家</option>
-                  <option value={InviteInputDefaultRole.observer}>OB 观战</option>
-                </select>
-                <select
+                  onValueChange={(value) => setInviteRole(value as InviteInputDefaultRoleType)}
+                  className="w-auto min-w-20 py-1"
+                  options={[
+                    { value: InviteInputDefaultRole.member, label: '玩家' },
+                    { value: InviteInputDefaultRole.observer, label: '观战' },
+                  ]}
+                />
+                <Select
+                  size="sm"
                   aria-label="邀请有效期"
-                  value={expirySeconds}
-                  onChange={(e) => setExpirySeconds(Number(e.target.value))}
-                  className="cursor-pointer rounded-control border border-border-subtle bg-surface px-2.5 py-1 text-xs text-text outline-none focus:border-accent"
-                >
-                  <option value={3600}>1 小时有效</option>
-                  <option value={86400}>24 小时有效</option>
-                  <option value={604800}>7 天有效</option>
-                </select>
+                  value={String(expirySeconds)}
+                  onValueChange={(value) => setExpirySeconds(Number(value))}
+                  className="w-auto min-w-28 py-1"
+                  options={[
+                    { value: '3600', label: '1 小时有效' },
+                    { value: '86400', label: '24 小时有效' },
+                    { value: '604800', label: '7 天有效' },
+                  ]}
+                />
                 <button
                   type="button"
                   disabled={inviteMutation.isPending}
                   onClick={() => void handleGenerateInvite()}
-                  className="cursor-pointer rounded-control bg-accent px-3 py-1 text-xs font-semibold text-accent-text transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="cursor-pointer rounded-control bg-accent px-3 py-1 text-xs font-semibold text-accent-text outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                 >
                   {inviteMutation.isPending ? '生成中…' : '生成邀请'}
                 </button>
@@ -632,7 +687,7 @@ export function MembersWindow({
                 <div className="flex items-center justify-between gap-2 text-2xs text-text-muted">
                   <span className="min-w-0 truncate">
                     邀请码：{generatedInvite.inviteToken} ·{' '}
-                    {generatedInvite.defaultRole === 'observer' ? 'OB 观战' : 'PL 玩家'}
+                    {generatedInvite.defaultRole === 'observer' ? '观战' : '玩家'}
                   </span>
                   <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
                     <button
@@ -655,7 +710,13 @@ export function MembersWindow({
                     <button
                       type="button"
                       disabled={revokeInviteMutation.isPending}
-                      onClick={() => void handleRevokeInvite(generatedInvite.inviteId)}
+                      onClick={() => {
+                        setConfirmError(null);
+                        setPendingConfirm({
+                          kind: 'revokeInvite',
+                          inviteId: generatedInvite.inviteId,
+                        });
+                      }}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-danger hover:bg-danger/10"
                     >
                       <Trash2 className="icon-stroke size-3" aria-hidden="true" />
@@ -679,15 +740,8 @@ export function MembersWindow({
                       className="flex items-center justify-between gap-2 px-1 py-1.5 text-2xs"
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={cn(
-                            'shrink-0 rounded-sm px-1.5 py-0.5 font-medium',
-                            invite.defaultRole === 'observer'
-                              ? 'bg-info/15 text-info'
-                              : 'bg-surface-muted text-text',
-                          )}
-                        >
-                          {invite.defaultRole === 'observer' ? 'OB 观战' : 'PL 玩家'}
+                        <span className="shrink-0 rounded-sm border border-border-subtle bg-surface-muted/60 px-1.5 py-0.5 font-medium text-text-muted">
+                          {invite.defaultRole === 'observer' ? '观战' : '玩家'}
                         </span>
                         <span className="truncate text-text-muted">
                           到期：{formatExpiry(invite.expiresAt)}
@@ -696,7 +750,10 @@ export function MembersWindow({
                       <button
                         type="button"
                         disabled={revokeInviteMutation.isPending}
-                        onClick={() => void handleRevokeInvite(invite.inviteId)}
+                        onClick={() => {
+                          setConfirmError(null);
+                          setPendingConfirm({ kind: 'revokeInvite', inviteId: invite.inviteId });
+                        }}
                         className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-control px-1.5 py-0.5 text-danger hover:bg-danger/10 disabled:opacity-50"
                       >
                         <Trash2 className="icon-stroke size-3" aria-hidden="true" />
@@ -767,35 +824,17 @@ export function MembersWindow({
             </div>
 
             {!isOwner && currentUserId ? (
-              confirmLeaveSpace ? (
-                <div className="flex items-center gap-1.5 text-2xs">
-                  <span className="text-danger">确认退出空间？</span>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmLeaveSpace(false)}
-                    className="cursor-pointer rounded-control bg-surface px-2 py-1 text-text-muted hover:text-text"
-                  >
-                    取消
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyMemberId === currentUserId}
-                    onClick={() => void handleRemoveSpaceMember(currentUserId, true)}
-                    className="cursor-pointer rounded-control bg-danger/15 px-2 py-1 font-medium text-danger hover:bg-danger/25 disabled:opacity-50"
-                  >
-                    确认退出
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmLeaveSpace(true)}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2.5 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20"
-                >
-                  <LogOut className="icon-stroke size-3" aria-hidden="true" />
-                  退出空间
-                </button>
-              )
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmError(null);
+                  setPendingConfirm({ kind: 'leaveSpace' });
+                }}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2.5 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20"
+              >
+                <LogOut className="icon-stroke size-3" aria-hidden="true" />
+                退出空间
+              </button>
             ) : null}
           </div>
 
@@ -814,12 +853,11 @@ export function MembersWindow({
                   const memberIsOwner = member.isOwner || member.role === 'owner';
                   const memberIsObserver = !memberIsOwner && member.role === 'observer';
                   const memberBusy = busyMemberId === member.userId;
-                  const confirmingKick = confirmKickUserId === member.userId;
 
                   return (
                     <li
                       key={member.userId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-control p-2  transition-colors hover:bg-surface-muted/45"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-control p-2 transition-colors hover:bg-surface-muted/45"
                     >
                       <div className="flex min-w-0 items-center gap-2.5">
                         <MemberAvatar member={member} />
@@ -827,19 +865,19 @@ export function MembersWindow({
                           {member.name}
                         </span>
                         {memberIsOwner ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent/15 px-2 py-0.5 text-2xs font-semibold text-accent">
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent/12 px-1.5 py-0.5 text-2xs font-medium text-accent">
                             <Shield className="icon-stroke size-3" aria-hidden="true" />
-                            守密人 KP
+                            守密人
                           </span>
                         ) : memberIsObserver ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-info/15 px-2 py-0.5 text-2xs font-semibold text-info">
+                          <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-text-muted">
                             <Eye className="icon-stroke size-3" aria-hidden="true" />
-                            观战 OB
+                            观战
                           </span>
                         ) : (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-muted px-2 py-0.5 text-2xs font-medium text-text-muted">
+                          <span className="inline-flex shrink-0 items-center gap-1 text-2xs text-text-muted">
                             <Users className="icon-stroke size-3" aria-hidden="true" />
-                            玩家 PL
+                            玩家
                           </span>
                         )}
                       </div>
@@ -852,39 +890,22 @@ export function MembersWindow({
                             onClick={() => void handleToggleMemberRole(member)}
                             className="cursor-pointer rounded-control bg-surface-muted/70 px-2.5 py-1 text-2xs font-medium text-text transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
                           >
-                            {memberIsObserver ? '设为 PL' : '降为 OB'}
+                            {memberIsObserver ? '设为玩家' : '设为观战'}
                           </button>
 
-                          {confirmingKick ? (
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                disabled={memberBusy}
-                                onClick={() => void handleRemoveSpaceMember(member.userId, false)}
-                                className="cursor-pointer rounded-control bg-danger/15 px-2 py-1 text-2xs font-medium text-danger hover:bg-danger/25 disabled:opacity-50"
-                              >
-                                确认踢出
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmKickUserId(null)}
-                                className="cursor-pointer rounded-control bg-surface-muted/70 px-2 py-1 text-2xs text-text-muted hover:text-text"
-                              >
-                                取消
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              aria-label={`踢出成员 ${member.name}`}
-                              disabled={memberBusy}
-                              onClick={() => setConfirmKickUserId(member.userId)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
-                            >
-                              <UserMinus className="icon-stroke size-3" aria-hidden="true" />
-                              踢出
-                            </button>
-                          )}
+                          <button
+                            type="button"
+                            aria-label={`踢出成员 ${member.name}`}
+                            disabled={memberBusy}
+                            onClick={() => {
+                              setConfirmError(null);
+                              setPendingConfirm({ kind: 'kickMember', member });
+                            }}
+                            className="inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
+                          >
+                            <UserMinus className="icon-stroke size-3" aria-hidden="true" />
+                            踢出
+                          </button>
                         </div>
                       ) : null}
                     </li>
@@ -911,6 +932,24 @@ export function MembersWindow({
           }}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDialogConfig !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingConfirm(null);
+            setConfirmError(null);
+          }
+        }}
+        title={confirmDialogConfig?.title ?? ''}
+        description={confirmDialogConfig?.description}
+        consequence={confirmDialogConfig?.consequence}
+        confirmLabel={confirmDialogConfig?.confirmLabel}
+        variant="destructive"
+        pending={confirmDialogConfig?.pending ?? false}
+        error={confirmError}
+        onConfirm={handleConfirmDestructiveAction}
+      />
     </AutoHideScrollArea>
   );
 }

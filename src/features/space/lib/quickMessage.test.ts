@@ -17,6 +17,7 @@ function makeDraft(overrides: Partial<RoomComposeDraft> = {}): RoomComposeDraft 
     overrideAvatarMedia: undefined,
     audienceKind: 'room',
     selectedMemberIds: [],
+    oocMode: false,
     quickText: '你好，调查员',
     ...overrides,
   };
@@ -114,7 +115,7 @@ describe('quickMessage', () => {
         synced: true,
         currentUserName: '社老师',
       }),
-    ).toBe('以角色「林夏」[仅 KP 可见] 快捷发言（回车发送）');
+    ).toBe('以角色「林夏」[仅 KP 可见] 快捷发言');
 
     expect(
       formatQuickMessagePlaceholder({
@@ -125,7 +126,7 @@ describe('quickMessage', () => {
         synced: true,
         currentUserName: '社老师',
       }),
-    ).toBe('以「社老师」[私语 1 人] 快捷发言（回车发送）');
+    ).toBe('以「社老师」[私语 1 人] 快捷发言');
 
     expect(
       formatQuickMessagePlaceholder({

@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useCapabilities } from '@/api';
 import type { CommandMeta } from '@/api/model';
 import { cn } from '@/lib/classNames';
 import { queryClient } from '@/lib/queryClient';
+import { AnchoredPopover } from './AnchoredPopover';
 
 export function normalizeCommandToken(raw: string): string {
   return raw
@@ -70,12 +71,14 @@ export function findExactCommand(
 export interface CommandAutocompleteController {
   visible: boolean;
   stage: CommandInputStage['stage'];
+  commands: CommandMeta[];
   candidates: CommandMeta[];
   matchedCommand: CommandMeta | undefined;
   activeIndex: number;
   setActiveIndex: (index: number) => void;
   selectCandidate: (cmd: CommandMeta) => void;
   selectExample: (example: string) => void;
+  dismiss: () => void;
   handleKeyDown: (event: KeyboardEvent) => boolean;
 }
 
@@ -96,7 +99,7 @@ export function useCommandAutocomplete({
   const capabilitiesQuery = useCapabilities(
     {
       query: {
-        enabled: enabled && parsed.stage !== 'none',
+        enabled,
         staleTime: 5 * 60_000,
       },
     },
@@ -159,12 +162,16 @@ export function useCommandAutocomplete({
     onComplete(trimmed);
   }
 
+  function dismiss() {
+    setDismissedText(text);
+  }
+
   function handleKeyDown(event: KeyboardEvent): boolean {
     if (!visible) return false;
 
     if (event.key === 'Escape') {
       event.preventDefault();
-      setDismissedText(text);
+      dismiss();
       return true;
     }
 
@@ -194,27 +201,40 @@ export function useCommandAutocomplete({
   return {
     visible,
     stage: parsed.stage,
+    commands,
     candidates,
     matchedCommand,
     activeIndex,
     setActiveIndex,
     selectCandidate,
     selectExample,
+    dismiss,
     handleKeyDown,
   };
 }
 
-export function CommandAutocomplete({ controller }: { controller: CommandAutocompleteController }) {
+export function CommandAutocomplete({
+  controller,
+  anchorRef,
+}: {
+  controller: CommandAutocompleteController;
+  anchorRef: RefObject<HTMLElement | null>;
+}) {
   if (!controller.visible) return null;
 
   if (controller.stage === 'list') {
     return (
-      <div
+      <AnchoredPopover
+        anchorRef={anchorRef}
+        align="left"
+        matchAnchorWidth
+        gap={8}
         role="listbox"
-        aria-label="指令补全"
-        className="absolute inset-x-0 bottom-full z-30 mb-2 flex max-h-64 flex-col overflow-hidden rounded-overlay border border-border bg-surface shadow-md"
+        ariaLabel="指令补全"
+        onEscape={controller.dismiss}
+        className="flex max-h-64 flex-col overflow-hidden"
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
+        <div className="scroll-thin flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5">
           {controller.candidates.map((cmd, idx) => {
             const active = idx === controller.activeIndex;
             const aliases = (cmd.aliases ?? []).map(formatCommandDisplay);
@@ -230,10 +250,8 @@ export function CommandAutocomplete({ controller }: { controller: CommandAutocom
                   controller.selectCandidate(cmd);
                 }}
                 className={cn(
-                  'flex w-full cursor-pointer items-center justify-between gap-3 rounded-control px-3 py-1.5 text-left text-xs transition-colors',
-                  active
-                    ? 'bg-accent/15 font-medium text-accent'
-                    : 'text-text hover:bg-surface-muted',
+                  'flex w-full cursor-pointer items-center justify-between gap-3 rounded-control px-3 py-1.5 text-left text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                  active ? 'bg-accent/15 text-accent' : 'text-text hover:bg-surface-muted',
                 )}
               >
                 <span className="flex min-w-0 items-baseline gap-1.5">
@@ -251,10 +269,7 @@ export function CommandAutocomplete({ controller }: { controller: CommandAutocom
             );
           })}
         </div>
-        <div className="shrink-0 border-t border-border-subtle bg-surface-muted/30 px-3 py-1.5 text-2xs text-text-muted">
-          ↑ / ↓ 选择 · Enter / Tab 补全 · Esc 关闭
-        </div>
-      </div>
+      </AnchoredPopover>
     );
   }
 
@@ -263,10 +278,15 @@ export function CommandAutocomplete({ controller }: { controller: CommandAutocom
     const aliases = (cmd.aliases ?? []).map(formatCommandDisplay);
     const examples = (cmd.examples ?? []).filter((ex) => ex.trim().length > 0);
     return (
-      <div
+      <AnchoredPopover
+        anchorRef={anchorRef}
+        align="left"
+        matchAnchorWidth
+        gap={8}
         role="region"
-        aria-label="指令用法提示"
-        className="absolute inset-x-0 bottom-full z-30 mb-2 flex flex-col gap-2 rounded-overlay border border-border bg-surface p-3 shadow-md"
+        ariaLabel="指令用法提示"
+        onEscape={controller.dismiss}
+        className="scroll-thin flex max-h-64 flex-col gap-2 overflow-y-auto p-3"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-1.5">
@@ -278,12 +298,12 @@ export function CommandAutocomplete({ controller }: { controller: CommandAutocom
             ) : null}
           </div>
           {cmd.action ? (
-            <span className="rounded-full bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
+            <span className="rounded-sm bg-surface-muted px-2 py-0.5 text-2xs text-text-muted">
               {cmd.action}
             </span>
           ) : null}
         </div>
-        {cmd.summary ? <p className="text-xs/relaxed  text-text">{cmd.summary}</p> : null}
+        {cmd.summary ? <p className="text-xs/relaxed text-text">{cmd.summary}</p> : null}
         {cmd.usage ? (
           <div className="rounded-control bg-surface-muted/70 px-2.5 py-1.5 font-mono text-xs text-text">
             {cmd.usage}
@@ -300,14 +320,14 @@ export function CommandAutocomplete({ controller }: { controller: CommandAutocom
                   event.preventDefault();
                   controller.selectExample(ex);
                 }}
-                className="cursor-pointer rounded-full border border-border-subtle bg-surface-muted/60 px-2.5 py-0.5 font-mono text-2xs text-text transition-colors hover:border-accent/60 hover:bg-accent/10 hover:text-accent"
+                className="cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2.5 py-0.5 font-mono text-2xs text-text outline-none transition-colors hover:border-accent/60 hover:bg-accent/10 hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
               >
                 {ex}
               </button>
             ))}
           </div>
         ) : null}
-      </div>
+      </AnchoredPopover>
     );
   }
 

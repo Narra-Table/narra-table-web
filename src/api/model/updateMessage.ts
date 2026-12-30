@@ -11,5 +11,6 @@ export interface UpdateMessage {
   /** @nullable */
   blocks?: UpdateMessageBlocksItem[] | null;
   expectedRevision: string;
+  ooc?: boolean;
   presentation?: UpdateMessagePresentation;
 }

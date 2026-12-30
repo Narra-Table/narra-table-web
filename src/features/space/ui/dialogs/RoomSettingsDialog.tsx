@@ -18,17 +18,29 @@ import {
 } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { uploadMediaFile, useMediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
+import { cn } from '@/lib/classNames';
 
 type Notice = {
   kind: 'success' | 'error';
   text: string;
 };
+
+type RoomConfirmAction =
+  | { kind: 'removeMember'; userId: string; userName: string }
+  | { kind: 'deleteRoom' };
+
+function formatRoleLabel(member: Pick<Member, 'isOwner' | 'role'>): string {
+  if (member.isOwner) return '守密人';
+  return member.role === 'observer' ? '观战' : '玩家';
+}
 
 export function RoomSettingsDialog({
   spaceId,
@@ -57,7 +69,8 @@ export function RoomSettingsDialog({
   );
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [selectedAddUserId, setSelectedAddUserId] = useState('');
-  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<RoomConfirmAction | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const avatarMedia = useMediaSource(room.avatarMedia);
@@ -84,6 +97,15 @@ export function RoomSettingsDialog({
     selectedAddUserId && addableMembers.some((member) => member.userId === selectedAddUserId)
       ? selectedAddUserId
       : (addableMembers[0]?.userId ?? '');
+
+  const addableMemberOptions = useMemo<SelectOption[]>(
+    () =>
+      addableMembers.map((member) => ({
+        value: member.userId,
+        label: `${member.name} · ${formatRoleLabel(member)}`,
+      })),
+    [addableMembers],
+  );
 
   const updateRoomMutation = useUpdateRoom();
   const deleteRoomMutation = useDeleteRoom();
@@ -201,27 +223,26 @@ export function RoomSettingsDialog({
     }
   }
 
-  async function handleRemoveMember(userId: string) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await removeRoomMemberMutation.mutateAsync({
-          roomId: room.roomId,
-          userId,
-        }),
-      );
-      await refreshAll();
-      setNotice({ kind: 'success', text: '已将该成员移出房间。' });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '移出成员失败',
-      });
+  async function handleConfirmSubmit() {
+    if (!confirmAction) return;
+    setConfirmError(null);
+    if (confirmAction.kind === 'removeMember') {
+      try {
+        unwrapApiResponse(
+          await removeRoomMemberMutation.mutateAsync({
+            roomId: room.roomId,
+            userId: confirmAction.userId,
+          }),
+        );
+        await refreshAll();
+        setConfirmAction(null);
+        setNotice({ kind: 'success', text: `已将「${confirmAction.userName}」移出房间。` });
+      } catch (err) {
+        setConfirmError(err instanceof ApiError ? err.message : '移出成员失败');
+      }
+      return;
     }
-  }
 
-  async function handleDeleteRoom() {
-    setNotice(null);
     try {
       unwrapApiResponse(
         await deleteRoomMutation.mutateAsync({
@@ -232,13 +253,11 @@ export function RoomSettingsDialog({
         onRoomsChanged(),
         queryClient.invalidateQueries({ queryKey: getRoomsQueryKey(spaceId) }),
       ]);
+      setConfirmAction(null);
       onRoomDeleted?.(room.roomId);
       onClose();
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除房间失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '删除房间失败');
     }
   }
 
@@ -249,27 +268,34 @@ export function RoomSettingsDialog({
       title={`房间设置 · ${room.name}`}
       onClose={onClose}
       closeDisabled={busy}
-      className="max-h-[85vh] max-w-xl overflow-y-auto"
+      className="h-[min(42rem,85dvh)] max-w-xl"
     >
       <div className="flex flex-col gap-5">
-        {notice ? (
-          <p
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              notice.kind === 'error'
-                ? 'rounded-control bg-danger/10 px-3 py-2 text-xs text-danger'
-                : 'rounded-control bg-success/10 px-3 py-2 text-xs text-success'
-            }
-          >
-            {notice.text}
-          </p>
-        ) : null}
+        <div
+          role={notice ? (notice.kind === 'error' ? 'alert' : 'status') : undefined}
+          aria-live="polite"
+          className={cn(
+            'flex min-h-8 items-center rounded-control px-3 py-1.5 text-xs transition-colors',
+            notice
+              ? notice.kind === 'error'
+                ? 'bg-danger/10 text-danger'
+                : 'bg-success/10 text-success'
+              : 'select-none bg-transparent text-transparent',
+          )}
+        >
+          {notice?.text ?? '\u00A0'}
+        </div>
 
         {/* Room avatar */}
         <div className="flex flex-wrap items-center gap-3 border-b border-border-subtle pb-4">
           <div className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-control border border-border-subtle bg-surface-muted text-base font-semibold text-accent">
             {avatarMedia.url ? (
-              <img src={avatarMedia.url} alt="房间头像" className="size-full object-cover" />
+              <img
+                src={avatarMedia.url}
+                alt="房间头像"
+                draggable={false}
+                className="size-full select-none object-cover"
+              />
             ) : (
               (room.name || '房').slice(0, 1)
             )}
@@ -280,9 +306,8 @@ export function RoomSettingsDialog({
               <Badge variant={room.visibility === 'private' ? 'warning' : 'neutral'}>
                 {room.visibility === 'private' ? '私密房' : '空间公开'}
               </Badge>
-              {isFirstRoom ? <Badge variant="info">主房间</Badge> : null}
+              {isFirstRoom ? <span className="text-2xs text-text-muted">主房间</span> : null}
             </div>
-            <p className="mt-0.5 text-xs text-text-muted">可为场景房间设置专属头像便于辨识。</p>
           </div>
           <div className="flex items-center gap-1.5">
             <input
@@ -350,8 +375,8 @@ export function RoomSettingsDialog({
                 onClick={() => setVisibility(UpdateRoomVisibility.space)}
                 className={
                   visibility === UpdateRoomVisibility.space
-                    ? 'flex cursor-pointer items-center gap-2 rounded-control bg-accent/15 px-3 py-2.5 text-left text-xs text-accent ring-1 ring-accent/40 transition-colors'
-                    : 'flex cursor-pointer items-center gap-2 rounded-control bg-surface-muted/45 px-3 py-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-text'
+                    ? 'focus-ring-inset flex cursor-pointer items-center gap-2 rounded-control bg-accent/15 px-3 py-2.5 text-left text-xs text-accent ring-1 ring-accent/40 transition-colors'
+                    : 'focus-ring-inset flex cursor-pointer items-center gap-2 rounded-control bg-surface-muted/45 px-3 py-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-text'
                 }
               >
                 <Globe className="icon-stroke size-4 shrink-0" aria-hidden="true" />
@@ -366,8 +391,8 @@ export function RoomSettingsDialog({
                 onClick={() => setVisibility(UpdateRoomVisibility.private)}
                 className={
                   visibility === UpdateRoomVisibility.private
-                    ? 'flex cursor-pointer items-center gap-2 rounded-control bg-accent/15 px-3 py-2.5 text-left text-xs text-accent ring-1 ring-accent/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
-                    : 'flex cursor-pointer items-center gap-2 rounded-control bg-surface-muted/45 px-3 py-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-50'
+                    ? 'focus-ring-inset flex cursor-pointer items-center gap-2 rounded-control bg-accent/15 px-3 py-2.5 text-left text-xs text-accent ring-1 ring-accent/40 transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+                    : 'focus-ring-inset flex cursor-pointer items-center gap-2 rounded-control bg-surface-muted/45 px-3 py-2.5 text-left text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-text disabled:cursor-not-allowed disabled:opacity-50'
                 }
               >
                 <Lock className="icon-stroke size-4 shrink-0" aria-hidden="true" />
@@ -388,37 +413,30 @@ export function RoomSettingsDialog({
           </div>
         </form>
 
-        {/* Room member management (especially for private rooms) */}
+        {/* Room member management */}
         <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-text">
-                {isPrivate ? '私密房可见成员' : '当前房间成员'}（{roomMembers.length}）
-              </h3>
-              <p className="mt-0.5 text-xs text-text-muted">
-                {isPrivate
-                  ? '仅以下成员（及守密人 KP）可看到并进入此私密房。'
-                  : '可将空间成员拉入房间或移出当前房间。'}
-              </p>
-            </div>
+          <div>
+            <h3 className="text-sm font-semibold text-text">
+              {isPrivate ? '私密房成员' : '房间成员'}（{roomMembers.length}）
+            </h3>
+            <p className="mt-0.5 text-xs text-text-muted">
+              {isPrivate
+                ? '仅以下成员与守密人可看到并进入此私密房。'
+                : '可将空间成员拉入或移出当前房间。'}
+            </p>
           </div>
 
           {addableMembers.length > 0 ? (
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <Select
+                size="sm"
                 aria-label="选择要拉入房间的成员"
                 value={effectiveAddUserId}
-                onChange={(e) => setSelectedAddUserId(e.target.value)}
+                onValueChange={setSelectedAddUserId}
+                options={addableMemberOptions}
                 disabled={busy}
-                className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-xs text-text outline-none focus:border-accent"
-              >
-                {addableMembers.map((member) => (
-                  <option key={member.userId} value={member.userId}>
-                    {member.name}（
-                    {member.isOwner ? 'KP' : member.role === 'observer' ? 'OB' : 'PL'}）
-                  </option>
-                ))}
-              </select>
+                className="min-w-0 flex-1"
+              />
               <Button
                 size="sm"
                 variant="secondary"
@@ -441,20 +459,24 @@ export function RoomSettingsDialog({
               >
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="truncate font-medium text-text">{member.name}</span>
-                  <Badge
-                    variant={
-                      member.isOwner ? 'warning' : member.role === 'observer' ? 'info' : 'neutral'
-                    }
-                  >
-                    {member.isOwner ? 'KP' : member.role === 'observer' ? 'OB' : 'PL'}
-                  </Badge>
+                  <span className="shrink-0 text-2xs text-text-muted">
+                    {formatRoleLabel(member)}
+                  </span>
                 </div>
                 {!member.isOwner ? (
                   <Button
                     size="sm"
                     variant="ghost"
+                    aria-label={`移出 ${member.name}`}
                     disabled={busy}
-                    onClick={() => void handleRemoveMember(member.userId)}
+                    onClick={() => {
+                      setConfirmError(null);
+                      setConfirmAction({
+                        kind: 'removeMember',
+                        userId: member.userId,
+                        userName: member.name,
+                      });
+                    }}
                     className="text-danger hover:text-danger"
                   >
                     <UserMinus className="icon-stroke size-3.5" aria-hidden="true" />
@@ -467,54 +489,69 @@ export function RoomSettingsDialog({
         </section>
 
         {/* Delete room */}
-        <section className="flex flex-col gap-2 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-r-control border-l-2 border-danger bg-danger/8 px-3.5 py-3">
             <div>
               <p className="text-sm font-semibold text-danger">删除房间</p>
               <p className="mt-0.5 text-xs text-text-muted">
                 {isFirstRoom
                   ? '主房间作为空间入口，不可删除。'
-                  : '删除后该房间将不再显示在房间列表中。'}
+                  : '删除后该房间将从列表中移除，无法继续访问或发言。'}
               </p>
             </div>
-            {!isFirstRoom && !confirmingDelete ? (
+            {!isFirstRoom ? (
               <Button
                 variant="destructive"
                 size="sm"
                 disabled={busy}
-                onClick={() => setConfirmingDelete(true)}
+                onClick={() => {
+                  setConfirmError(null);
+                  setConfirmAction({ kind: 'deleteRoom' });
+                }}
               >
                 <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
                 删除房间
               </Button>
             ) : null}
           </div>
-
-          {!isFirstRoom && confirmingDelete ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-danger/30 pt-2">
-              <span className="text-xs text-text">确认删除房间「{room.name}」？</span>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  取消
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => void handleDeleteRoom()}
-                >
-                  {deleteRoomMutation.isPending ? '删除中…' : '确认删除'}
-                </Button>
-              </div>
-            </div>
-          ) : null}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmAction(null);
+            setConfirmError(null);
+          }
+        }}
+        title={confirmAction?.kind === 'removeMember' ? '移出房间成员' : '删除房间'}
+        description={
+          confirmAction?.kind === 'removeMember'
+            ? `确认将「${confirmAction.userName}」移出房间「${room.name}」？`
+            : `确认删除房间「${room.name}」？`
+        }
+        consequence={
+          confirmAction?.kind === 'removeMember'
+            ? isPrivate
+              ? '此房间为私密房，移出后该成员将无法继续查看或进入，需重新拉入。'
+              : '移出后该成员将退出当前房间，之后仍可自行重新加入。'
+            : '删除后该房间将从房间列表中移除，无法继续访问或发言。'
+        }
+        confirmLabel={
+          confirmAction?.kind === 'removeMember'
+            ? removeRoomMemberMutation.isPending
+              ? '移出中…'
+              : '确认移出'
+            : deleteRoomMutation.isPending
+              ? '删除中…'
+              : '确认删除'
+        }
+        variant="destructive"
+        pending={removeRoomMemberMutation.isPending || deleteRoomMutation.isPending}
+        error={confirmError}
+        onConfirm={handleConfirmSubmit}
+      />
     </Dialog>
   );
 }

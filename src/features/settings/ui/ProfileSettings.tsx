@@ -12,6 +12,7 @@ import {
 } from '@/api';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { uploadMediaFile, useMediaSource } from '@/features/resources';
@@ -56,6 +57,7 @@ export function ProfileSettings() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [revokeOtherSessions, setRevokeOtherSessions] = useState(false);
   const [passwordNotice, setPasswordNotice] = useState<Notice | null>(null);
+  const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
 
   useEffect(() => {
     if (user && !nicknameInitialized) {
@@ -175,10 +177,17 @@ export function ProfileSettings() {
   const profileBusy = updateMeMutation.isPending || uploadingAvatar;
 
   return (
-    <section className="grid gap-6">
-      <div className="flex flex-wrap items-center gap-4 rounded-card border border-border-subtle bg-surface p-5">
+    <section className="flex flex-col divide-y divide-border-subtle">
+      <div className="flex flex-wrap items-center gap-4 pb-6">
         <Avatar className="size-16 rounded-full">
-          {avatarMedia.url ? <AvatarImage src={avatarMedia.url} alt="用户头像" /> : null}
+          {avatarMedia.url ? (
+            <AvatarImage
+              src={avatarMedia.url}
+              alt="用户头像"
+              draggable={false}
+              className="select-none"
+            />
+          ) : null}
           <AvatarFallback className="rounded-full bg-surface-muted text-lg font-semibold text-accent">
             {displayName.slice(0, 1)}
           </AvatarFallback>
@@ -221,24 +230,12 @@ export function ProfileSettings() {
               移除头像
             </Button>
           ) : null}
-          <Button variant="destructive" size="sm" onClick={() => logout()} disabled={loggingOut}>
-            <LogOut className="icon-stroke size-4" aria-hidden="true" />
-            登出
-          </Button>
         </div>
       </div>
 
-      <form
-        onSubmit={(e) => void handleSaveNickname(e)}
-        className="grid gap-4 rounded-card border border-border-subtle bg-surface p-5"
-      >
-        <div>
-          <h3 className="text-base font-semibold text-text">基本资料</h3>
-          <p className="mt-1 text-xs text-text-muted">
-            修改昵称后会在空间成员列表与自身面具中同步展示。
-          </p>
-        </div>
-        <Field>
+      <form onSubmit={(e) => void handleSaveNickname(e)} className="grid gap-4 py-6">
+        <h3 className="text-base font-semibold text-text">基本资料</h3>
+        <Field className="sm:max-w-md">
           <FieldLabel htmlFor="profile-nickname">昵称</FieldLabel>
           <div className="flex flex-wrap items-center gap-2">
             <Input
@@ -255,22 +252,19 @@ export function ProfileSettings() {
             </Button>
           </div>
         </Field>
-        {profileNotice ? (
-          <p
-            role={profileNotice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              profileNotice.kind === 'error' ? 'text-xs text-danger' : 'text-xs text-success'
-            }
-          >
-            {profileNotice.text}
-          </p>
-        ) : null}
+        <p
+          role={profileNotice ? (profileNotice.kind === 'error' ? 'alert' : 'status') : undefined}
+          className={
+            profileNotice?.kind === 'error'
+              ? 'min-h-5 text-xs text-danger'
+              : 'min-h-5 text-xs text-success'
+          }
+        >
+          {profileNotice?.text ?? ''}
+        </p>
       </form>
 
-      <form
-        onSubmit={(e) => void handleChangePassword(e)}
-        className="grid gap-4 rounded-card border border-border-subtle bg-surface p-5"
-      >
+      <form onSubmit={(e) => void handleChangePassword(e)} className="grid gap-4 py-6">
         <div className="flex items-center gap-2">
           <KeyRound className="icon-stroke size-4 text-accent" aria-hidden="true" />
           <h3 className="text-base font-semibold text-text">修改密码</h3>
@@ -330,22 +324,52 @@ export function ProfileSettings() {
             修改后同时退出其他设备的登录状态
           </label>
         </div>
-        {passwordNotice ? (
-          <p
-            role={passwordNotice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              passwordNotice.kind === 'error' ? 'text-xs text-danger' : 'text-xs text-success'
-            }
-          >
-            {passwordNotice.text}
-          </p>
-        ) : null}
+        <p
+          role={passwordNotice ? (passwordNotice.kind === 'error' ? 'alert' : 'status') : undefined}
+          className={
+            passwordNotice?.kind === 'error'
+              ? 'min-h-5 text-xs text-danger'
+              : 'min-h-5 text-xs text-success'
+          }
+        >
+          {passwordNotice?.text ?? ''}
+        </p>
         <div>
           <Button type="submit" disabled={changePasswordMutation.isPending}>
             {changePasswordMutation.isPending ? '提交中…' : '更新密码'}
           </Button>
         </div>
       </form>
+
+      <div className="flex flex-wrap items-center justify-between gap-4 pt-6">
+        <div>
+          <h3 className="text-base font-semibold text-text">退出登录</h3>
+          <p className="mt-1 text-xs text-text-muted">退出当前账号在本地浏览器的登录状态</p>
+        </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          onClick={() => setConfirmLogoutOpen(true)}
+          disabled={loggingOut}
+        >
+          <LogOut className="icon-stroke size-4" aria-hidden="true" />
+          登出
+        </Button>
+      </div>
+
+      <ConfirmDialog
+        open={confirmLogoutOpen}
+        onOpenChange={setConfirmLogoutOpen}
+        title="退出登录"
+        description="确定退出当前账号吗？"
+        consequence="退出后需要重新输入账号和密码登录。"
+        confirmLabel={loggingOut ? '登出中…' : '确认登出'}
+        variant="destructive"
+        pending={loggingOut}
+        onConfirm={() => {
+          logout();
+        }}
+      />
     </section>
   );
 }

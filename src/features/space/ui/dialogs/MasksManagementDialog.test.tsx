@@ -5,8 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MasksManagementDialog } from './MasksManagementDialog';
 
 const createMaskMutate = vi.hoisted(() => vi.fn());
+const deleteMaskMutate = vi.hoisted(() => vi.fn());
 const addMaskAvatarMutate = vi.hoisted(() => vi.fn());
+const deleteMaskAvatarMutate = vi.hoisted(() => vi.fn());
 const addRoomMaskMutate = vi.hoisted(() => vi.fn());
+const removeRoomMaskMutate = vi.hoisted(() => vi.fn());
 const grantRoomMaskMutate = vi.hoisted(() => vi.fn());
 const revokeRoomMaskMutate = vi.hoisted(() => vi.fn());
 
@@ -39,7 +42,13 @@ vi.mock('@/api', () => ({
           isOwner: true,
           revision: '2',
           createdAt: '2026-01-01T00:00:00Z',
-          avatars: [],
+          avatars: [
+            {
+              avatarId: 'av-normal',
+              label: '常态',
+              source: { kind: 'external', url: 'https://example.com/npc.png' },
+            },
+          ],
         },
         {
           maskId: 'm-unmounted',
@@ -83,11 +92,11 @@ vi.mock('@/api', () => ({
   }),
   useCreateMask: () => ({ mutateAsync: createMaskMutate, isPending: false }),
   useUpdateMask: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useDeleteMask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteMask: () => ({ mutateAsync: deleteMaskMutate, isPending: false }),
   useAddMaskAvatar: () => ({ mutateAsync: addMaskAvatarMutate, isPending: false }),
-  useDeleteMaskAvatar: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeleteMaskAvatar: () => ({ mutateAsync: deleteMaskAvatarMutate, isPending: false }),
   useAddRoomMask: () => ({ mutateAsync: addRoomMaskMutate, isPending: false }),
-  useRemoveRoomMask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRemoveRoomMask: () => ({ mutateAsync: removeRoomMaskMutate, isPending: false }),
   useGrantRoomMask: () => ({ mutateAsync: grantRoomMaskMutate, isPending: false }),
   useRevokeRoomMask: () => ({ mutateAsync: revokeRoomMaskMutate, isPending: false }),
 }));
@@ -160,13 +169,87 @@ describe('MasksManagementDialog', () => {
       });
     });
 
-    // Revoke grant from 陈墨
-    fireEvent.click(screen.getByRole('button', { name: '撤销 陈墨 的面具使用权' }));
+    // Revoke grant from 陈墨 and verify granted chip has visible border/surface styling
+    const revokeBtn = screen.getByRole('button', { name: '撤销 陈墨 的面具使用权' });
+    expect(revokeBtn.parentElement?.className).toContain('border-border-subtle');
+    expect(revokeBtn.parentElement?.className).toContain('bg-surface-muted/70');
+    fireEvent.click(revokeBtn);
     await waitFor(() => {
       expect(revokeRoomMaskMutate).toHaveBeenCalledWith({
         roomId: 'room-1',
         maskId: 'm-npc',
         userId: 'u-pl2',
+      });
+    });
+  });
+
+  it('requires ConfirmDialog for deleting mask, deleting expression avatar, and removing room mask', async () => {
+    deleteMaskMutate.mockResolvedValue({ status: 200, data: { ok: true } });
+    deleteMaskAvatarMutate.mockResolvedValue({ status: 200, data: { ok: true } });
+    removeRoomMaskMutate.mockResolvedValue({ status: 200, data: { ok: true } });
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <MasksManagementDialog
+          spaceId="space-1"
+          spaceOwnerId="u-kp"
+          currentUserId="u-kp"
+          rooms={[
+            {
+              roomId: 'room-1',
+              spaceId: 'space-1',
+              name: '大厅',
+              description: '',
+              visibility: 'space',
+              unreadCount: 0,
+              orderRevision: '1',
+              joined: true,
+            },
+          ]}
+          initialRoomId="room-1"
+          onClose={vi.fn()}
+        />
+      </QueryClientProvider>,
+    );
+
+    // Delete avatar requires ConfirmDialog
+    const manageButtons = screen.getAllByRole('button', { name: '管理差分' });
+    fireEvent.click(manageButtons[1]!);
+    fireEvent.click(screen.getByRole('button', { name: '删除差分 常态' }));
+    expect(deleteMaskAvatarMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '删除表情差分' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      expect(deleteMaskAvatarMutate).toHaveBeenCalledWith({
+        maskId: 'm-npc',
+        avatarId: 'av-normal',
+      });
+    });
+
+    // Delete mask requires ConfirmDialog (cancel leaves it intact)
+    fireEvent.click(screen.getByRole('button', { name: '删除面具 旅店老板' }));
+    expect(deleteMaskMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '删除角色面具' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '取消' }));
+    expect(deleteMaskMutate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: '删除面具 旅店老板' }));
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      expect(deleteMaskMutate).toHaveBeenCalledWith({ maskId: 'm-npc' });
+    });
+
+    // Remove mask from room requires ConfirmDialog
+    fireEvent.click(screen.getByRole('tab', { name: '房间面具与授权' }));
+    fireEvent.click(screen.getByRole('button', { name: '移出房间' }));
+    expect(removeRoomMaskMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '移出房间面具' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '确认移出' }));
+    await waitFor(() => {
+      expect(removeRoomMaskMutate).toHaveBeenCalledWith({
+        roomId: 'room-1',
+        maskId: 'm-npc',
       });
     });
   });

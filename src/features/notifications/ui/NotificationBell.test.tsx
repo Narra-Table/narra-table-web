@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as ApiModule from '@/api';
 import type { NotificationList, NotificationView } from '@/api/model';
+import { Dialog } from '@/components/ui/dialog';
 import type { NotificationsChangedEvent } from '@/lib/realtimeClient';
 import { NotificationBell } from './NotificationBell';
 
@@ -107,7 +108,7 @@ afterEach(() => {
 });
 
 describe('NotificationBell', () => {
-  it('renders unread badge (capped at 99+), opens popover, and closes on Escape / outside click', async () => {
+  it('renders unread badge (capped at 99+), portals popover to body, and closes on Escape / outside click / window blur', async () => {
     const payload: NotificationList = {
       unreadCount: 128,
       items: [
@@ -128,22 +129,29 @@ describe('NotificationBell', () => {
     const badge = await screen.findByTestId('notification-unread-badge');
     expect(badge.textContent).toBe('99+');
 
-    const trigger = screen.getByRole('button', { name: '提醒（99+ 条未读）' });
+    const trigger = screen.getByRole('button', { name: '通知（99+ 条未读）' });
     fireEvent.click(trigger);
 
-    expect(screen.getByRole('dialog', { name: '通知提醒' })).toBeDefined();
+    const dialog = screen.getByRole('dialog', { name: '通知' });
+    expect(dialog.parentElement).toBe(document.body);
     expect(screen.getByText('提及了你')).toBeDefined();
     expect(screen.getByText('私语')).toBeDefined();
     expect(screen.getByText('守密人')).toBeDefined();
     expect(screen.getAllByText('阿卡姆雨夜 · 主大厅')).toHaveLength(2);
 
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog', { name: '通知提醒' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
 
     fireEvent.click(trigger);
-    expect(screen.getByRole('dialog', { name: '通知提醒' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: '通知' })).toBeDefined();
     fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole('dialog', { name: '通知提醒' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
+
+    // Window blur (e.g., clicking into a sandboxed PluginWindow iframe) closes popover
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: '通知' })).toBeDefined();
+    fireEvent.blur(window);
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
   });
 
   it('marks unread item read and navigates to the target room on click', async () => {
@@ -177,7 +185,7 @@ describe('NotificationBell', () => {
     renderBell(makeQueryClient());
 
     await screen.findByTestId('notification-unread-badge');
-    fireEvent.click(screen.getByRole('button', { name: '提醒（1 条未读）' }));
+    fireEvent.click(screen.getByRole('button', { name: '通知（1 条未读）' }));
 
     fireEvent.click(screen.getByText('@调查员 请过一个侦查检定'));
 
@@ -189,12 +197,12 @@ describe('NotificationBell', () => {
         search: { messageId: 'msg-1', jump: expect.any(Number) },
       });
     });
-    expect(screen.queryByRole('dialog', { name: '通知提醒' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
 
     // Clicking an already-read item navigates without re-marking read.
     markReadMutateAsync.mockClear();
     navigate.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: '提醒' }));
+    fireEvent.click(screen.getByRole('button', { name: '通知' }));
     fireEvent.click(screen.getByText('已读历史提醒'));
     expect(markReadMutateAsync).not.toHaveBeenCalled();
     expect(navigate).toHaveBeenCalledWith({
@@ -226,7 +234,7 @@ describe('NotificationBell', () => {
 
     renderBell(makeQueryClient());
     await screen.findByTestId('notification-unread-badge');
-    fireEvent.click(screen.getByRole('button', { name: '提醒（2 条未读）' }));
+    fireEvent.click(screen.getByRole('button', { name: '通知（2 条未读）' }));
 
     const markAllButton = screen.getByRole('button', { name: '全部已读' }) as HTMLButtonElement;
     expect(markAllButton.disabled).toBe(false);
@@ -257,9 +265,9 @@ describe('NotificationBell', () => {
 
     renderBell(makeQueryClient());
 
-    const trigger = screen.getByRole('button', { name: '提醒' });
+    const trigger = screen.getByRole('button', { name: '通知' });
     fireEvent.click(trigger);
-    expect(await screen.findByText('暂无通知提醒')).toBeDefined();
+    expect(await screen.findByText('暂无通知')).toBeDefined();
     expect((screen.getByRole('button', { name: '全部已读' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -274,5 +282,32 @@ describe('NotificationBell', () => {
     expect(await screen.findByText('神秘访客')).toBeDefined();
     expect(screen.getByText('午夜钟声响起了')).toBeDefined();
     expect(screen.getByText('私语')).toBeDefined();
+  });
+
+  it('coordinates Escape via top overlay stack without closing an underlying Dialog', async () => {
+    fetchNotificationsMock.mockResolvedValue({
+      status: 200,
+      data: { unreadCount: 0, items: [] },
+    });
+    const onDialogClose = vi.fn();
+
+    render(
+      <QueryClientProvider client={makeQueryClient()}>
+        <Dialog title="背景弹窗" onClose={onDialogClose}>
+          <p>弹窗正文</p>
+        </Dialog>
+        <NotificationBell />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '通知' }));
+    expect(screen.getByRole('dialog', { name: '通知' })).toBeDefined();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: '通知' })).toBeNull();
+    expect(onDialogClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onDialogClose).toHaveBeenCalledOnce();
   });
 });

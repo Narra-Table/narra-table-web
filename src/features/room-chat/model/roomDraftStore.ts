@@ -20,6 +20,7 @@ export interface RoomComposeDraft {
   overrideAvatarMedia?: MediaSourceValue;
   audienceKind: ComposerAudienceKind;
   selectedMemberIds: string[];
+  oocMode: boolean;
   quickText: string;
 }
 
@@ -104,6 +105,7 @@ function createEmptyDraft(): RoomComposeDraft {
     overrideAvatarMedia: undefined,
     audienceKind: 'room',
     selectedMemberIds: [],
+    oocMode: false,
     quickText: '',
   };
 }
@@ -265,6 +267,14 @@ export class RoomDraftStore {
 
   setAudienceKind(roomId: string, audienceKind: ComposerAudienceKind) {
     this.update(roomId, (prev) => ({ ...prev, audienceKind }));
+  }
+
+  setOocMode(roomId: string, oocMode: boolean) {
+    this.update(roomId, (prev) => (prev.oocMode === oocMode ? prev : { ...prev, oocMode }));
+  }
+
+  toggleOocMode(roomId: string) {
+    this.update(roomId, (prev) => ({ ...prev, oocMode: !prev.oocMode }));
   }
 
   toggleAudienceMember(roomId: string, userId: string) {

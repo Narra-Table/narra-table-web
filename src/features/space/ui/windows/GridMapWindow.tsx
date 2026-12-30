@@ -1,11 +1,24 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Eraser, Grid3x3, ImagePlus, Map as MapIcon, Plus, RotateCcw, X } from 'lucide-react';
+import {
+  Drama,
+  Eraser,
+  Grid3x3,
+  ImagePlus,
+  Map as MapIcon,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import { getListRoomStatesQueryKey, useListRoomStates, usePutRoomState, useRoomMasks } from '@/api';
 import type { Avatar, Room, RoomMaskView } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { ActionTooltip, TooltipProvider } from '@/components/ui/tooltip';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
@@ -44,6 +57,20 @@ const CELL_SIZE_CLASS: Record<ZoomLevel, string> = {
   100: 'size-14',
   125: 'size-16',
   150: 'size-20',
+};
+
+const CELL_WIDTH_CLASS: Record<ZoomLevel, string> = {
+  75: 'w-11',
+  100: 'w-14',
+  125: 'w-16',
+  150: 'w-20',
+};
+
+const CELL_HEIGHT_CLASS: Record<ZoomLevel, string> = {
+  75: 'h-11',
+  100: 'h-14',
+  125: 'h-16',
+  150: 'h-20',
 };
 
 const GRID_COLS_CLASS: Record<number, string> = {
@@ -97,6 +124,10 @@ const DIMENSION_OPTIONS = Array.from(
   (_, index) => MIN_GRID_SIZE + index,
 );
 
+function colLabel(col: number): string {
+  return String.fromCharCode(65 + col);
+}
+
 function resolveMaskAvatarMedia(mask: RoomMaskView): MediaSource | undefined {
   const list: Avatar[] = mask.avatars ?? [];
   if (list.length === 0) return undefined;
@@ -124,7 +155,12 @@ function TokenAvatar({
       )}
     >
       {media.url ? (
-        <img src={media.url} alt="" className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt=""
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         (label || '棋').slice(0, 1)
       )}
@@ -164,11 +200,14 @@ export function GridMapWindow({
   const [notice, setNotice] = useState<Notice | null>(null);
   const [zoom, setZoom] = useState<ZoomLevel>(100);
   const [showGrid, setShowGrid] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [trayOpen, setTrayOpen] = useState(false);
   const [selectedTokenId, setSelectedTokenId] = useState<string | null>(null);
   const [pendingPlacement, setPendingPlacement] = useState<PendingPlacement | null>(null);
   const [customTokenLabel, setCustomTokenLabel] = useState('');
   const [dragOverCellKey, setDragOverCellKey] = useState<string | null>(null);
   const [confirmAction, setConfirmAction] = useState<'clearTokens' | 'resetMap' | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const queryStates = useMemo(
     () => (statesQuery.data?.status === 200 ? (statesQuery.data.data ?? []) : []),
@@ -213,7 +252,7 @@ export function GridMapWindow({
   if (!room) {
     return (
       <div className="grid min-h-0 flex-1 place-items-center bg-surface p-6 text-sm text-text-muted">
-        暂无可用房间，请在「房间与成员」窗口中创建或选择房间。
+        暂无可用房间。
       </div>
     );
   }
@@ -224,7 +263,6 @@ export function GridMapWindow({
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
           <MapIcon className="icon-stroke size-8 text-accent" aria-hidden="true" />
           <p className="text-sm font-medium text-text">尚未加入房间「{room.name}」</p>
-          <p className="text-xs text-text-muted">加入房间后即可查看并同步操作轻量格子地图。</p>
           <Button
             size="sm"
             disabled={joining}
@@ -412,7 +450,6 @@ export function GridMapWindow({
     setSelectedTokenId(null);
     setPendingPlacement({ label });
     setCustomTokenLabel('');
-    setNotice({ kind: 'success', text: `已选中自定义棋子「${label}」，请点击地图格子落子。` });
   }
 
   function handleDragStartPayload(event: DragEvent, payload: DragPayload) {
@@ -460,12 +497,15 @@ export function GridMapWindow({
   }
 
   async function handleConfirmBulkAction() {
+    setConfirmError(null);
     if (confirmAction === 'clearTokens') {
       const ok = await commitMap({ ...gridMap, tokens: [] });
       if (ok) {
         setSelectedTokenId(null);
         setConfirmAction(null);
         setNotice({ kind: 'success', text: '已清空地图上的全部棋子。' });
+      } else {
+        setConfirmError('清空棋子失败，请重试。');
       }
       return;
     }
@@ -480,6 +520,8 @@ export function GridMapWindow({
         setPendingPlacement(null);
         setConfirmAction(null);
         setNotice({ kind: 'success', text: '已重置地图底图、网格尺寸与棋子。' });
+      } else {
+        setConfirmError('重置地图失败，请重试。');
       }
     }
   }
@@ -493,91 +535,14 @@ export function GridMapWindow({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
-      {/* Compact top control bar */}
-      <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle px-4 py-2.5">
-        {!readOnly ? (
-          <>
-            {isOwner ? (
-              <>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  className="hidden"
-                  aria-label="上传地图底图"
-                  onChange={(e) => void handleUploadBackground(e)}
-                />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <ImagePlus className="icon-stroke size-3.5" aria-hidden="true" />
-                  {uploadingBg ? '上传中…' : gridMap.imageMedia ? '更换底图' : '上传底图'}
-                </Button>
-              </>
-            ) : null}
+      {/* Single-row streamlined top bar */}
+      <div className="scroll-subtle-native-hidden flex items-center gap-1.5 overflow-x-auto border-b border-border-subtle px-3 py-2">
+        {readOnly ? <Badge variant="neutral">只读观战</Badge> : null}
 
-            <div className="flex items-center gap-1 rounded-control bg-surface-muted/60 p-0.5">
-              {GRID_PRESETS.map((preset) => {
-                const active = gridMap.rows === preset.rows && gridMap.cols === preset.cols;
-                return (
-                  <button
-                    key={preset.label}
-                    type="button"
-                    disabled={busy}
-                    onClick={() => void handleResize(preset.rows, preset.cols)}
-                    className={cn(
-                      'cursor-pointer rounded-sm px-2 py-1 text-2xs font-medium transition-colors',
-                      active ? 'bg-accent/15 text-accent' : 'text-text-muted hover:text-text',
-                    )}
-                  >
-                    {preset.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-1 text-xs text-text-muted">
-              <select
-                aria-label="地图行数"
-                value={gridMap.rows}
-                disabled={busy}
-                onChange={(e) => void handleResize(Number(e.target.value), gridMap.cols)}
-                className="cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2 py-1 text-xs text-text outline-none focus:border-accent"
-              >
-                {DIMENSION_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n} 行
-                  </option>
-                ))}
-              </select>
-              <span>×</span>
-              <select
-                aria-label="地图列数"
-                value={gridMap.cols}
-                disabled={busy}
-                onChange={(e) => void handleResize(gridMap.rows, Number(e.target.value))}
-                className="cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2 py-1 text-xs text-text outline-none focus:border-accent"
-              >
-                {DIMENSION_OPTIONS.map((n) => (
-                  <option key={n} value={n}>
-                    {n} 列
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        ) : (
-          <Badge variant="neutral">只读观战</Badge>
-        )}
-
-        {/* Zoom selector */}
         <div
           role="group"
           aria-label="地图缩放"
-          className="flex items-center gap-0.5 rounded-control bg-surface-muted/60 p-0.5"
+          className="flex shrink-0 items-center gap-0.5 rounded-control bg-surface-muted/60 p-0.5"
         >
           {ZOOM_LEVELS.map((level) => (
             <button
@@ -605,63 +570,226 @@ export function GridMapWindow({
           {showGrid ? '隐藏网格' : '显示网格'}
         </Button>
 
+        {!readOnly ? (
+          <>
+            <Button
+              size="sm"
+              variant={trayOpen ? 'secondary' : 'ghost'}
+              aria-expanded={trayOpen}
+              onClick={() => setTrayOpen((prev) => !prev)}
+            >
+              <Drama className="icon-stroke size-3.5" aria-hidden="true" />
+              棋子托盘 · {gridMap.tokens.length}
+            </Button>
+            <Button
+              size="sm"
+              variant={settingsOpen ? 'secondary' : 'ghost'}
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((prev) => !prev)}
+            >
+              <SlidersHorizontal className="icon-stroke size-3.5" aria-hidden="true" />
+              地图设置 · {gridMap.cols}×{gridMap.rows}
+              {gridMap.imageMedia ? ' · 底图' : ''}
+            </Button>
+          </>
+        ) : null}
+
+        {pendingPlacement ? (
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-accent/15 px-2 py-1 text-2xs font-medium text-accent">
+            待落子：{pendingPlacement.label}
+            <button
+              type="button"
+              aria-label="取消落子"
+              onClick={() => setPendingPlacement(null)}
+              className="cursor-pointer rounded-xs p-0.5 hover:bg-accent/20"
+            >
+              <X className="icon-stroke size-3" aria-hidden="true" />
+            </button>
+          </span>
+        ) : null}
+
         {!readOnly && isOwner ? (
-          <div className="ml-auto flex items-center gap-1.5">
-            {confirmAction ? (
-              <>
-                <span className="text-xs text-warning">
-                  {confirmAction === 'clearTokens' ? '确认清空全部棋子？' : '确认重置整张地图？'}
-                </span>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setConfirmAction(null)}
-                >
-                  取消
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => void handleConfirmBulkAction()}
-                >
-                  确认
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy || gridMap.tokens.length === 0}
-                  onClick={() => setConfirmAction('clearTokens')}
-                >
-                  <Eraser className="icon-stroke size-3.5" aria-hidden="true" />
-                  清空棋子
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  className="text-danger hover:text-danger"
-                  disabled={busy}
-                  onClick={() => setConfirmAction('resetMap')}
-                >
-                  <RotateCcw className="icon-stroke size-3.5" aria-hidden="true" />
-                  重置地图
-                </Button>
-              </>
-            )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={busy || gridMap.tokens.length === 0}
+              onClick={() => {
+                setConfirmError(null);
+                setConfirmAction('clearTokens');
+              }}
+            >
+              <Eraser className="icon-stroke size-3.5" aria-hidden="true" />
+              清空棋子
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-danger hover:text-danger"
+              disabled={busy}
+              onClick={() => {
+                setConfirmError(null);
+                setConfirmAction('resetMap');
+              }}
+            >
+              <RotateCcw className="icon-stroke size-3.5" aria-hidden="true" />
+              重置地图
+            </Button>
           </div>
         ) : null}
       </div>
 
+      {/* Collapsible map settings drawer */}
+      {!readOnly && settingsOpen ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-surface-muted/20 px-3 py-2">
+          {isOwner ? (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                className="hidden"
+                aria-label="上传地图底图"
+                onChange={(e) => void handleUploadBackground(e)}
+              />
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={busy}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImagePlus className="icon-stroke size-3.5" aria-hidden="true" />
+                {uploadingBg ? '上传中…' : gridMap.imageMedia ? '更换底图' : '上传底图'}
+              </Button>
+            </>
+          ) : null}
+
+          <div className="flex items-center gap-1 rounded-control bg-surface-muted/60 p-0.5">
+            {GRID_PRESETS.map((preset) => {
+              const active = gridMap.rows === preset.rows && gridMap.cols === preset.cols;
+              return (
+                <button
+                  key={preset.label}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleResize(preset.rows, preset.cols)}
+                  className={cn(
+                    'cursor-pointer rounded-sm px-2 py-1 text-2xs font-medium transition-colors',
+                    active ? 'bg-accent/15 text-accent' : 'text-text-muted hover:text-text',
+                  )}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-1 text-xs text-text-muted">
+            <Select
+              size="sm"
+              aria-label="地图行数"
+              value={String(gridMap.rows)}
+              disabled={busy}
+              onValueChange={(value) => void handleResize(Number(value), gridMap.cols)}
+              className="w-auto min-w-20 py-1"
+              options={DIMENSION_OPTIONS.map((n) => ({
+                value: String(n),
+                label: `${n} 行`,
+              }))}
+            />
+            <span>×</span>
+            <Select
+              size="sm"
+              aria-label="地图列数"
+              value={String(gridMap.cols)}
+              disabled={busy}
+              onValueChange={(value) => void handleResize(gridMap.rows, Number(value))}
+              className="w-auto min-w-20 py-1"
+              options={DIMENSION_OPTIONS.map((n) => ({
+                value: String(n),
+                label: `${n} 列`,
+              }))}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* Collapsible token tray drawer */}
+      {!readOnly && trayOpen ? (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border-subtle bg-surface-muted/20 px-3 py-2">
+          {roomMasks.length === 0 ? (
+            <span className="text-xs text-text-muted">暂无角色面具</span>
+          ) : (
+            roomMasks.map((mask) => {
+              const onMap = placedMaskIds.has(mask.maskId);
+              const avatarMedia = resolveMaskAvatarMedia(mask);
+              const selectedForPlacement = pendingPlacement?.maskId === mask.maskId;
+              return (
+                <button
+                  key={mask.maskId}
+                  type="button"
+                  draggable
+                  aria-pressed={selectedForPlacement}
+                  onDragStart={(e) =>
+                    handleDragStartPayload(e, {
+                      kind: 'tray',
+                      label: mask.name,
+                      maskId: mask.maskId,
+                      avatarMedia,
+                    })
+                  }
+                  onClick={() => {
+                    setSelectedTokenId(null);
+                    setPendingPlacement((prev) =>
+                      prev?.maskId === mask.maskId
+                        ? null
+                        : { label: mask.name, maskId: mask.maskId, avatarMedia },
+                    );
+                  }}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1.5 rounded-control border px-2 py-1 text-xs transition-colors',
+                    selectedForPlacement
+                      ? 'border-accent bg-accent/15 text-accent'
+                      : 'border-border-subtle bg-surface text-text hover:bg-surface-muted',
+                  )}
+                >
+                  <TokenAvatar source={avatarMedia} label={mask.name} sizeClass="size-5" />
+                  <span className="max-w-24 truncate font-medium">{mask.name}</span>
+                  {onMap ? <Badge variant="success">在图上</Badge> : null}
+                </button>
+              );
+            })
+          )}
+
+          <form onSubmit={handleAddCustomToken} className="ml-auto flex items-center gap-1.5">
+            <Input
+              aria-label="自定义棋子名称"
+              value={customTokenLabel}
+              onChange={(e) => setCustomTokenLabel(e.target.value)}
+              placeholder="NPC / 怪物名…"
+              maxLength={40}
+              className="h-7 w-32 py-1 text-xs"
+              disabled={busy}
+            />
+            <Button
+              type="submit"
+              size="sm"
+              variant="secondary"
+              disabled={busy || !customTokenLabel.trim()}
+            >
+              <Plus className="icon-stroke size-3.5" aria-hidden="true" />
+              放置棋子
+            </Button>
+          </form>
+        </div>
+      ) : null}
+
       {notice ? (
-        <div className="px-4 pt-2.5">
+        <div className="px-3 pt-2">
           <p
             role={notice.kind === 'error' ? 'alert' : 'status'}
             className={cn(
-              'rounded-control px-3 py-2 text-xs',
+              'rounded-control px-3 py-1.5 text-xs',
               notice.kind === 'error' ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success',
             )}
           >
@@ -670,220 +798,278 @@ export function GridMapWindow({
         </div>
       ) : null}
 
-      {/* Token tray */}
-      {!readOnly ? (
-        <div className="flex flex-col gap-2 border-b border-border-subtle bg-surface-muted/20 px-4 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-text-muted">棋子托盘：</span>
-
-            {roomMasks.length === 0 ? (
-              <span className="text-xs text-text-muted">本房间暂无角色面具</span>
-            ) : (
-              roomMasks.map((mask) => {
-                const onMap = placedMaskIds.has(mask.maskId);
-                const avatarMedia = resolveMaskAvatarMedia(mask);
-                const selectedForPlacement = pendingPlacement?.maskId === mask.maskId;
-                return (
-                  <button
-                    key={mask.maskId}
-                    type="button"
-                    draggable
-                    aria-pressed={selectedForPlacement}
-                    onDragStart={(e) =>
-                      handleDragStartPayload(e, {
-                        kind: 'tray',
-                        label: mask.name,
-                        maskId: mask.maskId,
-                        avatarMedia,
-                      })
-                    }
-                    onClick={() => {
-                      setSelectedTokenId(null);
-                      setPendingPlacement((prev) =>
-                        prev?.maskId === mask.maskId
-                          ? null
-                          : { label: mask.name, maskId: mask.maskId, avatarMedia },
-                      );
-                    }}
-                    className={cn(
-                      'inline-flex cursor-pointer items-center gap-1.5 rounded-control border px-2 py-1 text-xs transition-colors',
-                      selectedForPlacement
-                        ? 'border-accent bg-accent/15 text-accent'
-                        : 'border-border-subtle bg-surface text-text hover:bg-surface-muted',
-                    )}
-                  >
-                    <TokenAvatar source={avatarMedia} label={mask.name} sizeClass="size-5" />
-                    <span className="max-w-24 truncate font-medium">{mask.name}</span>
-                    {onMap ? <Badge variant="success">在图上</Badge> : null}
-                  </button>
-                );
-              })
-            )}
-
-            <form onSubmit={handleAddCustomToken} className="ml-auto flex items-center gap-1.5">
-              <Input
-                aria-label="自定义棋子名称"
-                value={customTokenLabel}
-                onChange={(e) => setCustomTokenLabel(e.target.value)}
-                placeholder="NPC / 怪物名…"
-                maxLength={40}
-                className="h-7 w-32 py-1 text-xs"
-                disabled={busy}
-              />
-              <Button
-                type="submit"
-                size="sm"
-                variant="secondary"
-                disabled={busy || !customTokenLabel.trim()}
-              >
-                <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                放置棋子
-              </Button>
-            </form>
-          </div>
-
-          {pendingPlacement ? (
-            <div className="flex items-center justify-between rounded-sm bg-accent/10 px-2.5 py-1 text-xs text-accent">
-              <span>
-                已选择「{pendingPlacement.label}
-                」：点击下方任意地图格子即可落子（也可直接从托盘拖放）。
-              </span>
-              <button
-                type="button"
-                aria-label="取消落子"
-                onClick={() => setPendingPlacement(null)}
-                className="cursor-pointer rounded-xs p-0.5 hover:bg-accent/15"
-              >
-                <X className="icon-stroke size-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : selectedTokenId ? (
-            <div className="flex items-center justify-between rounded-sm bg-info/10 px-2.5 py-1 text-xs text-info">
-              <span>已选中地图棋子：点击目标格子移动位置，或点击棋子右上角 × 移回托盘。</span>
-              <button
-                type="button"
-                aria-label="取消选中棋子"
-                onClick={() => setSelectedTokenId(null)}
-                className="cursor-pointer rounded-xs p-0.5 hover:bg-info/15"
-              >
-                <X className="icon-stroke size-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {/* Interactive Grid Map Canvas */}
-      <div className="min-h-0 flex-1 overflow-auto bg-app-bg p-4">
-        <div className="relative inline-block overflow-hidden rounded-control border border-border-subtle bg-surface">
-          {bgMedia.url ? (
-            <img
-              src={bgMedia.url}
-              alt="地图底图"
-              className="pointer-events-none absolute inset-0 size-full object-fill select-none"
+      {/* Interactive Grid Map Canvas with A-Z / 1-N coordinate rulers */}
+      <TooltipProvider delayDuration={350} skipDelayDuration={120}>
+        <div className="scroll-thin min-h-0 flex-1 overflow-auto bg-app-bg p-4">
+          <div className="inline-grid grid-cols-[1.5rem_auto] grid-rows-[1.25rem_auto] overflow-hidden rounded-control border border-border-subtle bg-surface select-none">
+            {/* Corner cell */}
+            <div
+              aria-hidden="true"
+              className="border-r border-b border-border-subtle bg-surface-muted/40"
             />
-          ) : null}
 
-          <div
-            role="grid"
-            aria-label="格子地图"
-            className={cn(
-              'relative grid',
-              GRID_COLS_CLASS[gridMap.cols] ?? 'grid-cols-12',
-              GRID_ROWS_CLASS[gridMap.rows] ?? 'grid-rows-8',
-            )}
-          >
-            {cells.map(({ row, col }) => {
-              const cellKey = `${row}-${col}`;
-              const cellTokens = tokensByCell.get(cellKey) ?? [];
-              const isDropTarget = dragOverCellKey === cellKey;
-              return (
+            {/* Top column ruler (A, B, C...) */}
+            <div
+              data-testid="grid-col-ruler"
+              aria-hidden="true"
+              className={cn(
+                'grid border-b border-border-subtle bg-surface-muted/40',
+                GRID_COLS_CLASS[gridMap.cols] ?? 'grid-cols-12',
+              )}
+            >
+              {Array.from({ length: gridMap.cols }, (_, col) => (
                 <div
-                  key={cellKey}
-                  role="gridcell"
-                  data-row={row}
-                  data-col={col}
-                  aria-label={`格子 ${row + 1}-${col + 1}`}
-                  onClick={() => handleCellClick(row, col)}
-                  onDragOver={(e) => {
-                    if (readOnly) return;
-                    e.preventDefault();
-                    if (dragOverCellKey !== cellKey) setDragOverCellKey(cellKey);
-                  }}
-                  onDragLeave={() => {
-                    if (dragOverCellKey === cellKey) setDragOverCellKey(null);
-                  }}
-                  onDrop={(e) => handleCellDrop(e, row, col)}
+                  key={col}
                   className={cn(
-                    'relative flex flex-wrap items-center justify-center transition-colors select-none',
-                    CELL_SIZE_CLASS[zoom],
-                    showGrid && 'border-r border-b border-border/60',
-                    !readOnly &&
-                      (pendingPlacement || selectedTokenId) &&
-                      'cursor-pointer hover:bg-accent/15',
-                    isDropTarget && 'bg-accent/25 ring-2 ring-accent ring-inset',
+                    'flex items-center justify-center text-2xs font-medium text-text-muted',
+                    CELL_WIDTH_CLASS[zoom],
                   )}
                 >
-                  {cellTokens.map((token) => {
-                    const isSelected = selectedTokenId === token.id;
-                    return (
-                      <div
-                        key={token.id}
-                        draggable={!readOnly}
-                        onDragStart={(e) => {
-                          e.stopPropagation();
-                          handleDragStartPayload(e, { kind: 'token', tokenId: token.id });
-                        }}
-                        onClick={(e) => {
-                          if (readOnly) return;
-                          e.stopPropagation();
-                          if (pendingPlacement) {
-                            void placeOrMoveMaskToken(pendingPlacement, row, col);
-                            return;
-                          }
-                          setSelectedTokenId((prev) => (prev === token.id ? null : token.id));
-                        }}
-                        title={token.label}
-                        className={cn(
-                          'relative flex max-w-full flex-col items-center rounded-md p-0.5  transition-transform',
-                          !readOnly && 'cursor-grab active:cursor-grabbing',
-                          isSelected && 'z-10 bg-accent/25 ring-2 ring-accent',
-                        )}
-                      >
-                        <TokenAvatar
-                          source={token.avatarMedia}
-                          label={token.label}
-                          sizeClass={zoom >= 125 ? 'size-8' : 'size-6'}
-                        />
-                        <span
-                          title={token.label}
-                          className="mt-0.5 max-w-full truncate rounded-full bg-surface/95 px-1 text-center text-2xs/tight  font-medium text-text shadow-xs"
-                        >
-                          {token.label}
-                        </span>
-                        {!readOnly && isSelected ? (
-                          <button
-                            type="button"
-                            aria-label={`移回托盘 ${token.label}`}
-                            title="移回托盘"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleRemoveToken(token.id);
-                            }}
-                            className="absolute -top-1.5 -right-1.5 grid size-4 cursor-pointer place-items-center rounded-full bg-danger text-accent-text shadow-xs hover:opacity-90"
-                          >
-                            <X className="icon-stroke size-2.5" aria-hidden="true" />
-                          </button>
-                        ) : null}
-                      </div>
-                    );
-                  })}
+                  {colLabel(col)}
                 </div>
-              );
-            })}
+              ))}
+            </div>
+
+            {/* Left row ruler (1, 2, 3...) */}
+            <div
+              data-testid="grid-row-ruler"
+              aria-hidden="true"
+              className={cn(
+                'grid border-r border-border-subtle bg-surface-muted/40',
+                GRID_ROWS_CLASS[gridMap.rows] ?? 'grid-rows-8',
+              )}
+            >
+              {Array.from({ length: gridMap.rows }, (_, row) => (
+                <div
+                  key={row}
+                  className={cn(
+                    'flex items-center justify-center text-2xs font-medium text-text-muted',
+                    CELL_HEIGHT_CLASS[zoom],
+                  )}
+                >
+                  {row + 1}
+                </div>
+              ))}
+            </div>
+
+            {/* Map surface + grid cells */}
+            <div className="relative overflow-hidden bg-surface">
+              {bgMedia.url ? (
+                <img
+                  src={bgMedia.url}
+                  alt="地图底图"
+                  draggable={false}
+                  className="pointer-events-none absolute inset-0 size-full select-none object-contain"
+                />
+              ) : null}
+
+              <div
+                role="grid"
+                aria-label="格子地图"
+                className={cn(
+                  'relative grid',
+                  GRID_COLS_CLASS[gridMap.cols] ?? 'grid-cols-12',
+                  GRID_ROWS_CLASS[gridMap.rows] ?? 'grid-rows-8',
+                )}
+              >
+                {cells.map(({ row, col }) => {
+                  const cellKey = `${row}-${col}`;
+                  const cellTokens = tokensByCell.get(cellKey) ?? [];
+                  const isDropTarget = dragOverCellKey === cellKey;
+                  const isMulti = cellTokens.length >= 2;
+                  const visibleMultiTokens =
+                    cellTokens.length > 4 ? cellTokens.slice(0, 3) : cellTokens;
+                  const overflowCount = cellTokens.length > 4 ? cellTokens.length - 3 : 0;
+
+                  return (
+                    <div
+                      key={cellKey}
+                      role="gridcell"
+                      data-row={row}
+                      data-col={col}
+                      data-token-layout={isMulti ? 'multi' : 'single'}
+                      aria-label={`格子 ${row + 1}-${col + 1}`}
+                      onClick={() => handleCellClick(row, col)}
+                      onDragOver={(e) => {
+                        if (readOnly) return;
+                        e.preventDefault();
+                        if (dragOverCellKey !== cellKey) setDragOverCellKey(cellKey);
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverCellKey === cellKey) setDragOverCellKey(null);
+                      }}
+                      onDrop={(e) => handleCellDrop(e, row, col)}
+                      className={cn(
+                        'relative overflow-hidden transition-colors select-none',
+                        isMulti
+                          ? 'grid grid-cols-2 grid-rows-2 place-items-center gap-0.5 p-0.5'
+                          : 'flex items-center justify-center p-0.5',
+                        CELL_SIZE_CLASS[zoom],
+                        showGrid && 'border-r border-b border-border/60',
+                        !readOnly &&
+                          (pendingPlacement || selectedTokenId) &&
+                          'cursor-pointer hover:bg-accent/15',
+                        isDropTarget && 'bg-accent/25 ring-2 ring-accent ring-inset',
+                      )}
+                    >
+                      {isMulti ? (
+                        <>
+                          {visibleMultiTokens.map((token) => {
+                            const isSelected = selectedTokenId === token.id;
+                            return (
+                              <ActionTooltip key={token.id} content={token.label}>
+                                <div
+                                  draggable={!readOnly}
+                                  data-token-label={token.label}
+                                  aria-label={token.label}
+                                  onDragStart={(e) => {
+                                    e.stopPropagation();
+                                    handleDragStartPayload(e, { kind: 'token', tokenId: token.id });
+                                  }}
+                                  onClick={(e) => {
+                                    if (readOnly) return;
+                                    e.stopPropagation();
+                                    if (pendingPlacement) {
+                                      void placeOrMoveMaskToken(pendingPlacement, row, col);
+                                      return;
+                                    }
+                                    setSelectedTokenId((prev) =>
+                                      prev === token.id ? null : token.id,
+                                    );
+                                  }}
+                                  className={cn(
+                                    'relative flex items-center justify-center rounded-full transition-transform',
+                                    !readOnly && 'cursor-grab active:cursor-grabbing',
+                                    isSelected && 'z-10 ring-2 ring-accent',
+                                  )}
+                                >
+                                  <TokenAvatar
+                                    source={token.avatarMedia}
+                                    label={token.label}
+                                    sizeClass={
+                                      zoom >= 150 ? 'size-7' : zoom >= 125 ? 'size-6' : 'size-5'
+                                    }
+                                  />
+                                  {!readOnly && isSelected ? (
+                                    <ActionTooltip content="移回托盘">
+                                      <button
+                                        type="button"
+                                        aria-label={`移回托盘 ${token.label}`}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void handleRemoveToken(token.id);
+                                        }}
+                                        className="absolute -top-1 -right-1 grid size-3.5 cursor-pointer place-items-center rounded-full bg-danger text-surface shadow-xs outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                                      >
+                                        <X className="icon-stroke size-2.5" aria-hidden="true" />
+                                      </button>
+                                    </ActionTooltip>
+                                  ) : null}
+                                </div>
+                              </ActionTooltip>
+                            );
+                          })}
+                          {overflowCount > 0 ? (
+                            <ActionTooltip content={cellTokens.map((t) => t.label).join('、')}>
+                              <span className="grid size-5 place-items-center rounded-sm bg-surface-muted text-2xs font-semibold text-text-muted">
+                                +{overflowCount}
+                              </span>
+                            </ActionTooltip>
+                          ) : null}
+                        </>
+                      ) : cellTokens[0] ? (
+                        (() => {
+                          const token = cellTokens[0]!;
+                          const isSelected = selectedTokenId === token.id;
+                          return (
+                            <ActionTooltip key={token.id} content={token.label}>
+                              <div
+                                draggable={!readOnly}
+                                data-token-label={token.label}
+                                aria-label={token.label}
+                                onDragStart={(e) => {
+                                  e.stopPropagation();
+                                  handleDragStartPayload(e, { kind: 'token', tokenId: token.id });
+                                }}
+                                onClick={(e) => {
+                                  if (readOnly) return;
+                                  e.stopPropagation();
+                                  if (pendingPlacement) {
+                                    void placeOrMoveMaskToken(pendingPlacement, row, col);
+                                    return;
+                                  }
+                                  setSelectedTokenId((prev) =>
+                                    prev === token.id ? null : token.id,
+                                  );
+                                }}
+                                className={cn(
+                                  'relative flex max-w-full flex-col items-center rounded-md p-0.5 transition-transform',
+                                  !readOnly && 'cursor-grab active:cursor-grabbing',
+                                  isSelected && 'z-10 bg-accent/20 ring-2 ring-accent',
+                                )}
+                              >
+                                <TokenAvatar
+                                  source={token.avatarMedia}
+                                  label={token.label}
+                                  sizeClass={zoom >= 125 ? 'size-8' : 'size-6'}
+                                />
+                                <span className="mt-0.5 max-w-full truncate rounded-sm bg-surface/95 px-1 text-center text-2xs/tight font-medium text-text shadow-xs">
+                                  {token.label}
+                                </span>
+                                {!readOnly && isSelected ? (
+                                  <ActionTooltip content="移回托盘">
+                                    <button
+                                      type="button"
+                                      aria-label={`移回托盘 ${token.label}`}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void handleRemoveToken(token.id);
+                                      }}
+                                      className="absolute top-0 right-0 grid size-4 cursor-pointer place-items-center rounded-full bg-danger text-surface shadow-xs outline-none hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                                    >
+                                      <X className="icon-stroke size-2.5" aria-hidden="true" />
+                                    </button>
+                                  </ActionTooltip>
+                                ) : null}
+                              </div>
+                            </ActionTooltip>
+                          );
+                        })()
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </TooltipProvider>
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmAction(null);
+            setConfirmError(null);
+          }
+        }}
+        title={confirmAction === 'clearTokens' ? '清空全部棋子' : '重置地图'}
+        description={
+          confirmAction === 'clearTokens'
+            ? '确定清空地图上的全部棋子吗？'
+            : '确定重置当前房间的格子地图吗？'
+        }
+        consequence={
+          confirmAction === 'clearTokens'
+            ? `将移除地图上的全部 ${gridMap.tokens.length} 枚棋子，地图底图与网格尺寸将保留。`
+            : `将清除地图底图与全部 ${gridMap.tokens.length} 枚棋子，并将网格恢复为默认 ${DEFAULT_GRID_ROWS}×${DEFAULT_GRID_COLS}。`
+        }
+        confirmLabel={confirmAction === 'clearTokens' ? '确认清空' : '确认重置'}
+        variant="destructive"
+        pending={busy}
+        error={confirmError}
+        onConfirm={handleConfirmBulkAction}
+      />
     </div>
   );
 }

@@ -81,7 +81,7 @@ function CopywritingKeySection({
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2.5">
+      <div className="flex items-center justify-between gap-2 py-2.5">
         <button
           type="button"
           aria-expanded={expanded}
@@ -105,7 +105,7 @@ function CopywritingKeySection({
               <code className="rounded-xs bg-surface-muted px-1.5 py-0.5 font-mono text-2xs text-text-muted">
                 {eventKey}
               </code>
-              {isCustom ? <Badge variant="neutral">自定义键</Badge> : null}
+              {isCustom ? <Badge variant="neutral">自定义</Badge> : null}
             </div>
             {description ? (
               <p className="mt-0.5 truncate text-xs text-text-muted">{description}</p>
@@ -132,7 +132,7 @@ function CopywritingKeySection({
       </div>
 
       {expanded ? (
-        <div className="flex flex-col gap-2.5 border-t border-border-subtle bg-surface-muted/25 px-3.5 py-3">
+        <div className="flex flex-col gap-2.5 border-t border-border-subtle/70 py-3 pl-6">
           {lines.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {lines.map((rawLine, index) => {
@@ -141,7 +141,7 @@ function CopywritingKeySection({
                 return (
                   <li key={`${eventKey}-${index}`} className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <label className="inline-flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface px-2 py-1 text-2xs text-text-muted">
+                      <label className="inline-flex shrink-0 items-center gap-1 rounded-control border border-border-subtle bg-surface-muted/40 px-2 py-1 text-2xs text-text-muted">
                         <span>权重</span>
                         <input
                           type="number"
@@ -163,7 +163,7 @@ function CopywritingKeySection({
                         aria-label={`${label} 第 ${index + 1} 条台词`}
                         value={parsed.text}
                         disabled={disabled}
-                        placeholder="输入台词内容，例如：#高兴# 运气不错呢！"
+                        placeholder="输入台词，末尾可用 #标签# 切换差分"
                         onChange={(e) => updateLineAt(index, parsed.weight, e.target.value)}
                         className="min-w-0 flex-1 py-1.5 text-xs"
                       />
@@ -192,9 +192,7 @@ function CopywritingKeySection({
               })}
             </ul>
           ) : (
-            <p className="text-xs text-text-muted">
-              暂无自定义台词；未配置时将仅显示规则默认判定结果。
-            </p>
+            <p className="text-xs text-text-muted">暂无自定义台词</p>
           )}
 
           <div className="flex flex-wrap items-center gap-2 pt-0.5">
@@ -206,7 +204,7 @@ function CopywritingKeySection({
               onClick={appendEmptyLine}
             >
               <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-              添加一条台词
+              添加台词
             </Button>
             {defaultLines && defaultLines.length > 0 ? (
               <Button
@@ -367,7 +365,6 @@ export function DicemaidCardEditor({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Mode switcher & quick fill */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
         <div
           role="tablist"
@@ -411,26 +408,8 @@ export function DicemaidCardEditor({
 
       {activeTab === 'visual' ? (
         <div className="flex flex-col gap-4">
-          {/* Syntax tip */}
-          <p className="rounded-card border border-border-subtle bg-surface-muted/40 px-3.5 py-2.5 text-xs text-text-muted">
-            多条台词将按权重随机追加在判定结果后；在台词中写入{' '}
-            <code className="rounded-xs bg-surface px-1 py-0.5 font-mono text-2xs text-text">
-              #标签#
-            </code>
-            （如{' '}
-            <code className="rounded-xs bg-surface px-1 py-0.5 font-mono text-2xs text-text">
-              #高兴#
-            </code>
-            、
-            <code className="rounded-xs bg-surface px-1 py-0.5 font-mono text-2xs text-text">
-              #嘲笑#
-            </code>
-            ）可自动切换骰娘面具对应的差分头像（同名多张随机，发送时自动隐藏标签）。
-          </p>
-
-          {/* Description */}
           <div>
-            <FieldLabel htmlFor="dicemaid-description">人设 / 台词风格备注（可选）</FieldLabel>
+            <FieldLabel htmlFor="dicemaid-description">人设与风格备注</FieldLabel>
             <Input
               id="dicemaid-description"
               value={data.description}
@@ -441,15 +420,14 @@ export function DicemaidCardEditor({
                 })
               }
               maxLength={300}
-              placeholder="例如：温柔毒舌的图书馆管理员骰娘，偏爱古典书面语"
+              placeholder="例如：温柔毒舌的图书馆管理员骰娘"
               disabled={disabled}
               className="text-sm"
             />
           </div>
 
-          {/* Search & rule-declared copywriting keys */}
           {copywritingKeys.length > 0 ? (
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2.5 border-t border-border-subtle pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-text">
                   规则文案事件池（{copywritingKeys.length} 项）
@@ -481,7 +459,7 @@ export function DicemaidCardEditor({
               </div>
 
               {filteredSpecs.length > 0 ? (
-                <div className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border-subtle bg-surface">
+                <div className="divide-y divide-border-subtle border-y border-border-subtle">
                   {filteredSpecs.map((spec) => (
                     <CopywritingKeySection
                       key={spec.key}
@@ -498,28 +476,20 @@ export function DicemaidCardEditor({
                   ))}
                 </div>
               ) : (
-                <p className="rounded-control bg-surface-muted/40 px-3.5 py-3 text-xs text-text-muted">
-                  没有匹配「{searchQuery}」的事件项。
-                </p>
+                <p className="py-3 text-xs text-text-muted">没有匹配「{searchQuery}」的事件项</p>
               )}
             </div>
           ) : (
-            <p className="rounded-control bg-surface-muted/40 px-3.5 py-3 text-xs text-text-muted">
-              当前规则插件未声明预设文案事件键，可在下方添加自定义事件键，或切换至「高级
-              JSON」编辑。
-            </p>
+            <p className="text-xs text-text-muted">当前规则未声明预设文案事件键</p>
           )}
 
-          {/* Custom / extra keys */}
-          <div className="flex flex-col gap-2.5 border-t border-border-subtle pt-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-text">
-                自定义 / 扩展事件键（{customEventKeys.length}）
-              </span>
-            </div>
+          <div className="flex flex-col gap-2.5 border-t border-border-subtle pt-4">
+            <span className="text-xs font-semibold text-text">
+              自定义事件键（{customEventKeys.length}）
+            </span>
 
             {customEventKeys.length > 0 ? (
-              <div className="divide-y divide-border-subtle overflow-hidden rounded-card border border-border-subtle bg-surface">
+              <div className="divide-y divide-border-subtle border-y border-border-subtle">
                 {customEventKeys.map((eventKey) => (
                   <CopywritingKeySection
                     key={eventKey}
@@ -548,7 +518,7 @@ export function DicemaidCardEditor({
                     handleAddCustomKey();
                   }
                 }}
-                placeholder="输入自定义事件键（如：custom.greeting）"
+                placeholder="输入自定义事件键，如 custom.greeting"
                 disabled={disabled}
                 className="min-w-0 flex-1 py-1.5 text-xs"
               />
@@ -577,7 +547,7 @@ export function DicemaidCardEditor({
           />
           {jsonValidation ? (
             jsonValidation.valid ? (
-              <p className="text-xs text-success">JSON 结构有效，包含合法的 copywriting 映射。</p>
+              <p className="text-xs text-success">JSON 校验通过</p>
             ) : (
               <p role="alert" className="text-xs text-danger">
                 {jsonValidation.errors[0]}

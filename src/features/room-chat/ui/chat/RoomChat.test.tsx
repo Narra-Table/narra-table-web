@@ -6,6 +6,8 @@ import type { CommandMeta, Message, RoomMaskView } from '@/api/model';
 import { ApiError } from '@/lib/apiClient';
 import type * as RealtimeClientModule from '@/lib/realtimeClient';
 import type { PresenceMember } from '@/lib/realtimeClient';
+import { installGlobalShortcutListener, setActiveWindowInstance } from '@/lib/shortcuts';
+import { saveAutoBracketOoc } from '@/lib/windowBehaviorSettings';
 import { roomDraftStore } from '../../model/roomDraftStore';
 import { RoomChat } from './RoomChat';
 
@@ -564,25 +566,39 @@ describe('RoomChat', () => {
     });
   });
 
-  it('visually distinguishes parenthesized OOC messages from IC and command messages', () => {
+  it('visually distinguishes persisted OOC messages from IC and parenthesized IC messages', () => {
     realtimeMocks.messages = [
       {
         ...sampleMessage,
         messageId: 'msg-ooc',
-        blocks: [{ type: 'paragraph', children: [{ type: 'text', text: '（场外讨论一下路线）' }] }],
+        ooc: true,
+        blocks: [{ type: 'paragraph', children: [{ type: 'text', text: '场外讨论一下路线' }] }],
+      },
+      {
+        ...sampleMessage,
+        messageId: 'msg-ic-parens',
+        ooc: false,
+        createdAt: '2026-01-01T12:01:00Z',
+        blocks: [
+          { type: 'paragraph', children: [{ type: 'text', text: '（内心独白：不能打草惊蛇）' }] },
+        ],
       },
       {
         ...sampleMessage,
         messageId: 'msg-ic',
-        createdAt: '2026-01-01T12:01:00Z',
+        createdAt: '2026-01-01T12:02:00Z',
         blocks: [{ type: 'paragraph', children: [{ type: 'text', text: '我推开了沉重的木门。' }] }],
       },
     ];
 
     const { container } = render(<RoomChat roomId="room-1" joined />);
     const oocNode = container.querySelector('[data-message-id="msg-ooc"][data-ooc="true"]');
+    const icParensNode = container.querySelector(
+      '[data-message-id="msg-ic-parens"][data-ooc="true"]',
+    );
     const icNode = container.querySelector('[data-message-id="msg-ic"][data-ooc="true"]');
     expect(oocNode).not.toBeNull();
+    expect(icParensNode).toBeNull();
     expect(icNode).toBeNull();
     expect(screen.getByText('OOC')).toBeDefined();
   });
@@ -728,7 +744,7 @@ describe('RoomChat', () => {
 
     // Switch to blind roll (盲骰: 仅 KP) -> { kind: 'kp' }
     fireEvent.click(screen.getByRole('button', { name: '切换可见受众' }));
-    fireEvent.click(screen.getByRole('button', { name: /盲骰（仅 KP，本人不可见）/ }));
+    fireEvent.click(screen.getByRole('button', { name: /盲骰（仅 KP）/ }));
     fireEvent.change(input, { target: { value: '.r 1d100' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
     expect(realtimeMocks.submitMessage).toHaveBeenLastCalledWith(
@@ -765,6 +781,7 @@ describe('RoomChat', () => {
           maskId: 'mask-1',
           avatarId: 'av-shock',
         },
+        ooc: false,
       });
     });
 
@@ -1043,7 +1060,8 @@ describe('RoomChat', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '切换发言身份' }));
     const popover = screen.getByLabelText('切换面具与差分头像');
-    expect(popover.className).toContain('max-h-96');
+    expect(popover.className).toContain('h-[min(26rem,70dvh)]');
+    expect(popover.className).toContain('sm:h-96');
     expect(popover.className).toContain('overflow-hidden');
     expect(popover.className).toContain('flex-col');
 
@@ -1056,8 +1074,10 @@ describe('RoomChat', () => {
     const rightCol = grid.children[1] as HTMLElement;
     expect(leftCol.className).toContain('min-h-0');
     expect(leftCol.className).toContain('overflow-y-auto');
+    expect(leftCol.className).toContain('scroll-thin');
     expect(rightCol.className).toContain('min-h-0');
     expect(rightCol.className).toContain('overflow-y-auto');
+    expect(rightCol.className).toContain('scroll-thin');
 
     const footer = popover.children[1] as HTMLElement;
     expect(footer.className).toContain('shrink-0');
@@ -1093,7 +1113,7 @@ describe('RoomChat', () => {
     expect(container.querySelectorAll('article')).toHaveLength(2);
   });
 
-  it('unifies identity picker to pure room masks with self pinned on top, supports multi-card switching, and submits roomCharacterId', async () => {
+  it('hides self mask from room mask picker, decouples IC/OOC via single-button toggle, supports bracket auto-OOC, and keeps self + OOC toggle in post-send popover', async () => {
     const selfMask: RoomMaskView = {
       maskId: 'mask-self',
       name: '林默',
@@ -1166,9 +1186,8 @@ describe('RoomChat', () => {
       avatars: [],
     };
 
-    // Provide role mask before self mask to verify self mask is pinned at the top
     apiMocks.useRoomMasks.mockReturnValue({
-      data: { status: 200, data: [multiCardMask, unusableMask, selfMask] },
+      data: { status: 200, data: [selfMask, multiCardMask, unusableMask] },
       isPending: false,
     });
     apiMocks.setRoomMaskActiveCharacter.mockResolvedValueOnce({
@@ -1183,37 +1202,39 @@ describe('RoomChat', () => {
       },
       headers: new Headers(),
     });
+    apiMocks.editMessage.mockResolvedValueOnce({
+      status: 200,
+      data: { ...sampleMessage, revision: '2', ooc: true },
+      headers: new Headers(),
+    });
 
     render(<RoomChat roomId="room-1" joined />);
 
-    // Defaults to user's self mask on initial entry
+    // Defaults to first role mask (IC mode), never self mask
     await waitFor(() => {
-      expect(roomDraftStore.getDraft('room-1').selectedIdentity).toBe('mask:mask-self');
+      expect(roomDraftStore.getDraft('room-1').selectedIdentity).toBe('mask:mask-orange');
     });
 
-    // Open identity picker -> only unified Room Masks section (no redundant 房间角色 / 账号身份)
+    const oocToggle = screen.getByRole('button', { name: '切换场内/场外' });
+    expect(oocToggle.textContent).toBe('场内');
+    expect(oocToggle.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.getByText('池小橙 · Day 1 初始')).toBeDefined();
+
+    // Open identity picker -> ONLY role masks shown (self mask 林默 is hidden!)
     fireEvent.click(screen.getByRole('button', { name: '切换发言身份' }));
     const popover = screen.getByLabelText('切换面具与差分头像');
     expect(popover.textContent).toContain('房间面具');
     expect(popover.textContent).not.toContain('房间角色');
     expect(popover.textContent).not.toContain('账号身份');
     expect(popover.textContent).not.toContain('不可用面具');
+    expect(popover.textContent).not.toContain('本人');
 
-    // Self mask is pinned first with 本人 label, role mask below with compact card badge
     const leftCol = popover.firstElementChild!.children[0] as HTMLElement;
     const maskButtons = Array.from(leftCol.querySelectorAll('button'));
-    expect(maskButtons).toHaveLength(2);
-    expect(maskButtons[0]?.textContent).toContain('林默');
-    expect(maskButtons[0]?.textContent).toContain('本人');
-    expect(maskButtons[1]?.textContent).toContain('池小橙');
-    expect(maskButtons[1]?.textContent).toContain('CoC7 · Day 1 初始');
-    expect(maskButtons[1]?.textContent).toContain('2 张卡');
-
-    // Select multi-card mask -> input bar pill shows active identity · active card name
-    fireEvent.click(maskButtons[1]!);
-    expect(screen.getByText('池小橙 · Day 1 初始')).toBeDefined();
-    expect(screen.getByText('关联角色卡（数据）')).toBeDefined();
-    expect(screen.getByText('点击切换本次检定/指令使用的角色卡数据')).toBeDefined();
+    expect(maskButtons).toHaveLength(1);
+    expect(maskButtons[0]?.textContent).toContain('池小橙');
+    expect(maskButtons[0]?.textContent).toContain('coc7 · Day 1 初始');
+    expect(maskButtons[0]?.textContent).toContain('2 张卡');
 
     const rightCol = popover.firstElementChild!.children[1] as HTMLElement;
     const day1Btn = within(rightCol).getByRole('button', { name: /Day 1 初始/ });
@@ -1232,14 +1253,15 @@ describe('RoomChat', () => {
     expect(day2Btn.getAttribute('aria-pressed')).toBe('true');
     expect(screen.getByText('池小橙 · Day 2 疯狂')).toBeDefined();
 
-    // Pick panic avatar variant and send a dice check command -> includes maskId, avatarId, and roomCharacterId
+    // Pick panic avatar variant and send a dice check command -> ooc: false + role mask + roomCharacterId
     fireEvent.click(screen.getByRole('button', { name: /惊恐/ }));
     const input = screen.getByLabelText('发言输入框');
     fireEvent.change(input, { target: { value: '.rc 侦查' } });
     fireEvent.click(screen.getByRole('button', { name: '发送' }));
 
-    expect(realtimeMocks.submitMessage).toHaveBeenCalledWith(
+    expect(realtimeMocks.submitMessage).toHaveBeenLastCalledWith(
       expect.objectContaining({
+        ooc: false,
         presentation: {
           kind: 'mask',
           maskId: 'mask-orange',
@@ -1249,13 +1271,147 @@ describe('RoomChat', () => {
       }),
     );
 
-    // Post-send presentation popover also shows pure room masks without 房间角色 / 账号身份
+    // Click single-button IC/OOC toggle -> switches to 场外, previews self mask, hides character card pill
+    fireEvent.click(oocToggle);
+    expect(oocToggle.textContent).toBe('场外');
+    expect(oocToggle.getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByText('池小橙 · Day 2 疯狂')).toBeNull();
+    const identityBtn = screen.getByRole('button', { name: '切换发言身份' });
+    expect(identityBtn.getAttribute('data-speaker-name')).toBe('林默');
+    expect(identityBtn.getAttribute('title')).toBeNull();
+
+    // Sending in manual OOC mode sends ooc: true with selfMask and preserves oocMode for subsequent messages
+    fireEvent.change(input, { target: { value: '大家先喝口水' } });
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(realtimeMocks.submitMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ooc: true,
+        presentation: {
+          kind: 'mask',
+          maskId: 'mask-self',
+        },
+      }),
+    );
+    expect(oocToggle.textContent).toBe('场外');
+
+    // Picking a role mask while in manual OOC automatically returns to IC (场内)
+    fireEvent.click(screen.getByRole('button', { name: '切换发言身份' }));
+    const popover2 = screen.getByLabelText('切换面具与差分头像');
+    fireEvent.click(within(popover2).getByRole('button', { name: /池小橙/ }));
+    expect(oocToggle.textContent).toBe('场内');
+    expect(roomDraftStore.getDraft('room-1').oocMode).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+
+    // Auto bracket OOC (default enabled): typing leading bracket temporarily switches to 场外 and auto-returns to 场内 after send
+    fireEvent.change(input, { target: { value: '（顺便问下检定难度' } });
+    expect(oocToggle.textContent).toBe('场外');
+    expect(screen.queryByText('池小橙 · Day 2 疯狂')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(realtimeMocks.submitMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ooc: true,
+        presentation: {
+          kind: 'mask',
+          maskId: 'mask-self',
+        },
+      }),
+    );
+    expect(oocToggle.textContent).toBe('场内');
+
+    // Disabling auto bracket OOC keeps parenthesized speech as IC (ooc: false + role mask)
+    act(() => {
+      saveAutoBracketOoc(false);
+    });
+    fireEvent.change(input, { target: { value: '（心想：这扇门不对劲）' } });
+    expect(oocToggle.textContent).toBe('场内');
+    fireEvent.click(screen.getByRole('button', { name: '发送' }));
+    expect(realtimeMocks.submitMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        ooc: false,
+        presentation: expect.objectContaining({
+          kind: 'mask',
+          maskId: 'mask-orange',
+        }),
+      }),
+    );
+
+    // Post-send presentation popover keeps 本人 option, auto-toggles OOC on mask pick, and submits ooc
     fireEvent.click(screen.getByRole('button', { name: '林默' }));
     const postDialog = screen.getByRole('dialog', { name: '更换消息面具与差分头像' });
     expect(postDialog.textContent).toContain('房间面具');
     expect(postDialog.textContent).toContain('本人');
     expect(postDialog.textContent).not.toContain('房间角色');
     expect(postDialog.textContent).not.toContain('账号身份');
+
+    fireEvent.click(within(postDialog).getByRole('button', { name: /林默/ }));
+    expect(
+      within(postDialog).getByRole('button', { name: '场外' }).getAttribute('aria-pressed'),
+    ).toBe('true');
+    fireEvent.click(within(postDialog).getByRole('button', { name: '确认更换' }));
+
+    await waitFor(() => {
+      expect(apiMocks.editMessage).toHaveBeenCalledWith('msg-1', {
+        expectedRevision: '1',
+        presentation: {
+          kind: 'mask',
+          maskId: 'mask-self',
+        },
+        ooc: true,
+      });
+    });
+  });
+
+  it('handles rooms without role masks gracefully and supports Alt+O/M/V/F global shortcuts', () => {
+    const onOpenMaskManager = vi.fn();
+    const disposeShortcuts = installGlobalShortcutListener();
+
+    try {
+      const { rerender } = render(
+        <RoomChat roomId="room-1" joined onOpenMaskManager={onOpenMaskManager} />,
+      );
+
+      // No role masks -> defaults to 场外 (disabled) and shows empty role mask prompt + 管理面具
+      const oocBtn = screen.getByRole('button', { name: '切换场内/场外' }) as HTMLButtonElement;
+      expect(oocBtn.textContent).toBe('场外');
+      expect(oocBtn.disabled).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: '切换发言身份' }));
+      expect(screen.getAllByText('当前房间暂无角色面具').length).toBeGreaterThan(0);
+      expect(screen.getByRole('button', { name: '管理面具' })).toBeDefined();
+      fireEvent.keyDown(document, { key: 'Escape' });
+
+      // Provide a role mask and test keyboard shortcuts routed to active room scope
+      apiMocks.useRoomMasks.mockReturnValue({
+        data: { status: 200, data: [sampleMask] },
+        isPending: false,
+      });
+      rerender(<RoomChat roomId="room-1" joined onOpenMaskManager={onOpenMaskManager} />);
+      setActiveWindowInstance('room-1');
+
+      expect(oocBtn.textContent).toBe('场内');
+      fireEvent.keyDown(window, { key: 'o', code: 'KeyO', altKey: true });
+      expect(oocBtn.textContent).toBe('场外');
+
+      fireEvent.keyDown(window, { key: 'm', code: 'KeyM', altKey: true });
+      expect(screen.getByLabelText('切换面具与差分头像')).toBeDefined();
+      fireEvent.keyDown(window, { key: 'm', code: 'KeyM', altKey: true });
+      expect(screen.queryByLabelText('切换面具与差分头像')).toBeNull();
+
+      fireEvent.keyDown(window, { key: 'v', code: 'KeyV', altKey: true });
+      expect(screen.getByText('公开（全房间）')).toBeDefined();
+      fireEvent.keyDown(window, { key: 'v', code: 'KeyV', altKey: true });
+      expect(screen.queryByText('公开（全房间）')).toBeNull();
+
+      fireEvent.keyDown(window, { key: 'f', code: 'KeyF', ctrlKey: true });
+      expect(screen.getByRole('searchbox', { name: '搜索聊天记录' })).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: '收起搜索' }));
+      expect(screen.queryByRole('searchbox', { name: '搜索聊天记录' })).toBeNull();
+
+      fireEvent.keyDown(window, { key: '/', code: 'Slash', altKey: true });
+      expect(screen.getByRole('searchbox', { name: '搜索聊天记录' })).toBeDefined();
+    } finally {
+      disposeShortcuts();
+      setActiveWindowInstance(null);
+    }
   });
 
   it('distinguishes unveiled historical secrets from post-unveil secrets using spaceUnveiledAt', () => {
@@ -1538,19 +1694,22 @@ describe('RoomChat', () => {
     expect(roleChip?.getAttribute('data-mention-kind')).toBe('roleMask');
     expect(roleChip?.getAttribute('data-mention-self')).toBeNull();
     expect(roleChip?.className).toContain('text-accent');
-    expect(roleChip?.className).toContain('rounded-control');
-    expect(roleChip?.getAttribute('title')).toContain('月见璃·主卡');
+    expect(roleChip?.className).toContain('rounded-sm');
+    expect(roleChip?.getAttribute('aria-label')).toContain('月见璃·主卡');
+    expect(roleChip?.getAttribute('title')).toBeNull();
 
     expect(otherSelfChip?.getAttribute('data-mention-kind')).toBe('selfMask');
     expect(otherSelfChip?.getAttribute('data-mention-self')).toBeNull();
     expect(otherSelfChip?.className).toContain('text-info');
-    expect(otherSelfChip?.className).toContain('rounded-full');
+    expect(otherSelfChip?.className).toContain('rounded-sm');
+    expect(otherSelfChip?.className).not.toContain('rounded-full');
 
     expect(meSelfChip?.getAttribute('data-mention-kind')).toBe('selfMask');
     expect(meSelfChip?.getAttribute('data-mention-self')).toBe('true');
     expect(meSelfChip?.className).toContain('text-warning');
-    expect(meSelfChip?.className).toContain('font-semibold');
-    expect(meSelfChip?.className).toContain('rounded-full');
+    expect(meSelfChip?.className).toContain('font-medium');
+    expect(meSelfChip?.className).toContain('rounded-sm');
+    expect(meSelfChip?.className).not.toContain('rounded-full');
 
     // 2. Grouped @ picker shows both sections and forwards targetKind into insertMention
     fireEvent.click(screen.getByRole('button', { name: '提及成员或角色' }));
@@ -1641,11 +1800,15 @@ describe('RoomChat', () => {
       });
     });
 
-    // Non-KP row has no 清除占位; KP row has 清除占位 -> 确认清除 -> DELETE
+    // Non-KP row has no 清除占位; KP row opens ConfirmDialog with default focus on 取消 -> 确认清除 -> DELETE
     expect(within(selfRow as HTMLElement).queryByRole('button', { name: '清除占位' })).toBeNull();
     fireEvent.click(within(kpRow as HTMLElement).getByRole('button', { name: '清除占位' }));
     expect(apiMocks.deleteMessage).not.toHaveBeenCalled();
-    fireEvent.click(within(kpRow as HTMLElement).getByRole('button', { name: '确认清除' }));
+    const confirmDialog = screen.getByRole('dialog', { name: '永久清除撤回占位' });
+    expect(document.activeElement).toBe(
+      within(confirmDialog).getByRole('button', { name: '取消' }),
+    );
+    fireEvent.click(within(confirmDialog).getByRole('button', { name: '确认清除' }));
     await waitFor(() => {
       expect(apiMocks.deleteMessage).toHaveBeenCalledWith('msg-recalled-kp', {
         expectedRevision: '3',
@@ -1750,9 +1913,10 @@ describe('RoomChat', () => {
     const targetRow = container.querySelector('article[data-message-id="m-2"]') as HTMLElement;
     vi.spyOn(targetRow, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 400, 40));
 
-    // Drop on bottom half -> afterMessageId: 'm-2'
+    // Drop on bottom half -> absolute overlay indicator (zero CLS) & afterMessageId: 'm-2'
     fireEvent.dragOver(targetRow, { dataTransfer, clientY: 135 });
-    expect(targetRow.className).toContain('border-b-2');
+    expect(targetRow.querySelector('[data-drop-indicator="after"]')).not.toBeNull();
+    expect(targetRow.className).not.toContain('border-b-2');
     fireEvent.drop(targetRow, { dataTransfer, clientY: 135 });
 
     await waitFor(() => {
@@ -1870,7 +2034,145 @@ describe('RoomChat', () => {
           avatarId: 'av-p2',
           avatarMedia: { kind: 'asset', assetId: 'asset-uploaded-avatar' },
         },
+        ooc: false,
       });
     });
+  });
+
+  it('opens full MessageContextMenu from TileActions More button and auto-dismisses long-press reveal', () => {
+    vi.useFakeTimers();
+    const { container } = render(<RoomChat roomId="room-1" spaceId="space-1" joined />);
+
+    // Clicking the More button opens the full context menu without requiring right-click
+    const moreBtn = screen.getByRole('button', { name: '更多操作' });
+    fireEvent.click(moreBtn);
+    const menu = screen.getByRole('menu', { name: '消息操作菜单' });
+    expect(within(menu).getByRole('menuitem', { name: '收藏为线索' })).toBeDefined();
+    expect(within(menu).getByRole('menuitem', { name: '复制文本' })).toBeDefined();
+    expect(within(menu).getByRole('menuitem', { name: '更换面具/差分' })).toBeDefined();
+    expect(within(menu).getByRole('menuitem', { name: '多选' })).toBeDefined();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '消息操作菜单' })).toBeNull();
+
+    // Long-press touch reveal sets opacity-100 and auto-dismisses on Escape / outside pointerdown / scroll / blur
+    const article = container.querySelector('article[data-message-id="msg-1"]') as HTMLElement;
+    const actionsBar = moreBtn.parentElement as HTMLElement;
+    expect(actionsBar.className).not.toContain('pointer-events-auto opacity-100');
+
+    fireEvent.pointerDown(article, { pointerType: 'touch' });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(actionsBar.className).toContain('pointer-events-auto opacity-100');
+
+    // Escape dismisses revealed state
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(actionsBar.className).not.toContain('pointer-events-auto opacity-100');
+
+    // Reveal again -> outside pointerdown dismisses
+    fireEvent.pointerDown(article, { pointerType: 'touch' });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(actionsBar.className).toContain('pointer-events-auto opacity-100');
+    fireEvent.pointerDown(document.body);
+    expect(actionsBar.className).not.toContain('pointer-events-auto opacity-100');
+
+    // Reveal again -> window blur dismisses
+    fireEvent.pointerDown(article, { pointerType: 'touch' });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+    expect(actionsBar.className).toContain('pointer-events-auto opacity-100');
+    fireEvent.blur(window);
+    expect(actionsBar.className).not.toContain('pointer-events-auto opacity-100');
+  });
+
+  it('portals identity popover to document.body and collapses overflow PresenceBar inline items into +N', () => {
+    apiMocks.useRoomMasks.mockReturnValue({
+      data: { status: 200, data: [sampleMask] },
+      isPending: false,
+    });
+    realtimeMocks.presenceMembers = [
+      { userId: 'u-2', status: 'input' },
+      { userId: 'u-3', status: 'wait' },
+      { userId: 'u-4', status: 'leave' },
+      { userId: 'u-5', status: 'leave' },
+    ];
+
+    const { container } = render(<RoomChat roomId="room-1" joined />);
+
+    // PresenceBar inline collapses 4 active members into 2 visible + "+2" overflow badge
+    const presenceBar = screen.getByLabelText('房间在线状态');
+    expect(presenceBar.className).toContain('flex-nowrap');
+    expect(within(presenceBar).getByText('+2')).toBeDefined();
+
+    // Identity popover mounts directly in document.body (outside RoomChat overflow-hidden container)
+    fireEvent.click(screen.getByRole('button', { name: '切换发言身份' }));
+    const popover = screen.getByLabelText('切换面具与差分头像');
+    expect(popover.parentElement).toBe(document.body);
+    expect(container.contains(popover)).toBe(false);
+  });
+
+  it('portals PresenceBar status menu, CommandAutocomplete, and ZoomImage with Esc stack & fixed-height overlays', () => {
+    realtimeMocks.messages = [
+      {
+        ...sampleMessage,
+        messageId: 'msg-img-1',
+        blocks: [
+          {
+            type: 'image',
+            source: { kind: 'external', url: 'https://example.com/scene.png' },
+            alt: '大厅线索图',
+          },
+        ],
+      },
+    ];
+
+    const { container } = render(<RoomChat roomId="room-1" spaceId="space-1" joined />);
+
+    // 1. PresenceBar status menu portals to document.body and closes on Escape
+    fireEvent.click(screen.getByRole('button', { name: '切换个人状态' }));
+    const presenceMenu = screen.getByRole('menu', { name: '手动状态选择' });
+    expect(presenceMenu.parentElement).toBe(document.body);
+    expect(container.contains(presenceMenu)).toBe(false);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '手动状态选择' })).toBeNull();
+
+    // 2. Audience popover uses fixed h-80 frame across mode switches
+    fireEvent.click(screen.getByRole('button', { name: '切换可见受众' }));
+    const audiencePop = screen.getByLabelText('切换可见受众', { selector: 'div' });
+    expect(audiencePop.className).toContain('h-80');
+    expect(audiencePop.className).toContain('overflow-hidden');
+    fireEvent.click(within(audiencePop).getByText('私语（指定成员）'));
+    expect(audiencePop.className).toContain('h-80');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByText('私语（指定成员）')).toBeNull();
+
+    // 3. CommandAutocomplete portals to document.body without keyboard tutorial footer
+    const input = screen.getByLabelText('发言输入框');
+    fireEvent.change(input, { target: { value: '.' } });
+    const cmdList = screen.getByRole('listbox', { name: '指令补全' });
+    expect(cmdList.parentElement).toBe(document.body);
+    expect(container.contains(cmdList)).toBe(false);
+    expect(screen.queryByText(/Enter \/ Tab 补全/)).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('listbox', { name: '指令补全' })).toBeNull();
+
+    // 4. ZoomImage portals to document.body with bg-backdrop and closes on Escape
+    fireEvent.click(screen.getByRole('button', { name: /大厅线索图/ }));
+    const zoomOverlay = screen.getByRole('button', { name: '关闭大图' });
+    expect(zoomOverlay.parentElement).toBe(document.body);
+    expect(zoomOverlay.className).toContain('bg-backdrop');
+    expect(zoomOverlay.className).not.toContain('bg-app-bg/95');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: '关闭大图' })).toBeNull();
+
+    // 5. SaveClueFromMessageDialog uses custom Select (zero native <select>)
+    fireEvent.contextMenu(screen.getByText('大厅线索图'), { clientX: 80, clientY: 90 });
+    fireEvent.click(screen.getByRole('menuitem', { name: '收藏为线索' }));
+    const clueDialog = screen.getByRole('dialog', { name: '收藏为线索' });
+    expect(clueDialog.querySelector('select')).toBeNull();
+    expect(within(clueDialog).getByRole('combobox', { name: '归属线索夹' })).toBeDefined();
   });
 });

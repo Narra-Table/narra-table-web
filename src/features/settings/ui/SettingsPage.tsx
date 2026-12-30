@@ -6,8 +6,8 @@ import {
   saveSpaceCardLayout,
   type SpaceCardLayout,
 } from '@/lib/spaceCardLayout';
-import { useWindowEdgeAutoScroll } from '@/lib/useWindowBehaviorSettings';
-import { saveWindowEdgeAutoScroll } from '@/lib/windowBehaviorSettings';
+import { useAutoBracketOoc, useWindowEdgeAutoScroll } from '@/lib/useWindowBehaviorSettings';
+import { saveAutoBracketOoc, saveWindowEdgeAutoScroll } from '@/lib/windowBehaviorSettings';
 import type { SettingsSection } from '../model/types';
 import { SettingsSurface } from './SettingsSurface';
 
@@ -17,6 +17,7 @@ export function SettingsPage() {
   const [theme, setTheme] = useState<AppTheme>(getStoredTheme);
   const [spaceCardLayout, setSpaceCardLayout] = useState<SpaceCardLayout>(getStoredSpaceCardLayout);
   const edgeAutoScroll = useWindowEdgeAutoScroll();
+  const autoBracketOoc = useAutoBracketOoc();
 
   function handleThemeChange(next: AppTheme) {
     saveTheme(next);
@@ -40,6 +41,8 @@ export function SettingsPage() {
       onSpaceCardLayoutChange={handleSpaceCardLayoutChange}
       edgeAutoScroll={edgeAutoScroll}
       onEdgeAutoScrollChange={saveWindowEdgeAutoScroll}
+      autoBracketOoc={autoBracketOoc}
+      onAutoBracketOocChange={saveAutoBracketOoc}
       section={section}
       onSectionChange={handleSectionChange}
     />

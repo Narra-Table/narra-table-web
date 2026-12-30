@@ -13,6 +13,7 @@ export interface LogExportOptions {
   includeTimestamp: boolean;
   includeAudience: boolean;
   skipEmptyOrDeleted: boolean;
+  excludeOoc?: boolean;
   roomName?: string;
   exportedAt?: Date;
   memberNames?: ReadonlyMap<string, string>;
@@ -218,11 +219,14 @@ function formatBlocksMarkdown(
 
 export function filterExportableMessages(
   messages: readonly RoomMessage[],
-  options: Pick<LogExportOptions, 'skipEmptyOrDeleted' | 'mentionLabels'>,
+  options: Pick<LogExportOptions, 'skipEmptyOrDeleted' | 'excludeOoc' | 'mentionLabels'>,
 ): RoomMessage[] {
-  const nonRecalled = messages.filter((msg) => !msg.recalled);
-  if (!options.skipEmptyOrDeleted) return nonRecalled;
-  return nonRecalled.filter((msg) => !isEmptyOrDeletedMessage(msg, options.mentionLabels));
+  let result = messages.filter((msg) => !msg.recalled);
+  if (options.excludeOoc) {
+    result = result.filter((msg) => !isOocMessage(msg));
+  }
+  if (!options.skipEmptyOrDeleted) return result;
+  return result.filter((msg) => !isEmptyOrDeletedMessage(msg, options.mentionLabels));
 }
 
 function filterMessages(
@@ -529,7 +533,7 @@ export function formatMessagesAsHtml(
 
   const entryHtmlList = filtered.map((message) => {
     const isResult = message.source === 'result';
-    const isOoc = !isResult && isOocMessage(message.blocks, message.invocationId);
+    const isOoc = isOocMessage(message);
     if (isResult) resultCount += 1;
     else if (isOoc) oocCount += 1;
     else icCount += 1;

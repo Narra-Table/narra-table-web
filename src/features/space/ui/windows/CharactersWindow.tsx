@@ -57,13 +57,23 @@ import {
 import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { useRoomRealtime } from '@/lib/realtimeClient';
+
+const PRESENTATION_FORM_ID = 'room-char-presentation-form';
+
+type PendingConfirm =
+  | { kind: 'removeMask'; mask: RoomMaskView }
+  | { kind: 'unbindCard'; maskId: string; roomCharacterId: string; cardName: string }
+  | { kind: 'removeRoomChar'; char: RoomCharacter };
 
 function resolveDefaultAvatar(
   avatars: Avatar[] | null | undefined,
@@ -96,7 +106,12 @@ function MediaAvatar({
       )}
     >
       {media.url ? (
-        <img src={media.url} alt="" className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt=""
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         (fallback || '面').slice(0, 1)
       )}
@@ -183,12 +198,41 @@ function RoomCharacterPresentationDialog({
   }
 
   return (
-    <Dialog title="编辑房间角色外观" onClose={onClose} closeDisabled={busy} className="max-w-md">
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
+    <Dialog
+      title="编辑房间角色外观"
+      onClose={onClose}
+      closeDisabled={busy}
+      className="max-w-md"
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
+            取消
+          </Button>
+          <Button
+            type="submit"
+            form={PRESENTATION_FORM_ID}
+            size="sm"
+            disabled={busy || !name.trim()}
+          >
+            {updatePresentationMutation.isPending ? '保存中…' : '保存'}
+          </Button>
+        </div>
+      }
+    >
+      <form
+        id={PRESENTATION_FORM_ID}
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-4"
+      >
         <div className="flex items-center gap-3">
           <div className="grid size-14 shrink-0 place-items-center overflow-hidden rounded-full bg-surface-muted text-base font-semibold text-accent">
             {previewMedia.url ? (
-              <img src={previewMedia.url} alt="角色头像预览" className="size-full object-cover" />
+              <img
+                src={previewMedia.url}
+                alt="角色头像预览"
+                draggable={false}
+                className="size-full select-none object-cover"
+              />
             ) : (
               (name.trim() || '角').slice(0, 1)
             )}
@@ -236,20 +280,9 @@ function RoomCharacterPresentationDialog({
           />
         </Field>
 
-        {error ? (
-          <p role="alert" className="text-xs text-danger">
-            {error}
-          </p>
-        ) : null}
-
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" size="sm" onClick={onClose} disabled={busy}>
-            取消
-          </Button>
-          <Button type="submit" size="sm" disabled={busy || !name.trim()}>
-            {updatePresentationMutation.isPending ? '保存中…' : '保存'}
-          </Button>
-        </div>
+        <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+          {error ?? ''}
+        </p>
       </form>
     </Dialog>
   );
@@ -276,9 +309,9 @@ function RoomMaskCard({
   onSetActiveCard,
   onBindRoomCard,
   onImportAndBindPersonalCard,
-  onUnbindCard,
+  onRequestUnbindCard,
   onToggleGrant,
-  onRemoveMask,
+  onRequestRemoveMask,
   onSyncToPersonal,
   onSaveAsPersonal,
   onEditPresentation,
@@ -302,9 +335,9 @@ function RoomMaskCard({
     personalCharacterId: string,
     setActive: boolean,
   ) => Promise<void>;
-  onUnbindCard: (maskId: string, roomCharacterId: string, cardName: string) => Promise<void>;
+  onRequestUnbindCard: (maskId: string, roomCharacterId: string, cardName: string) => void;
   onToggleGrant: (maskId: string, targetUserId: string, granted: boolean) => Promise<void>;
-  onRemoveMask: (mask: RoomMaskView) => Promise<void>;
+  onRequestRemoveMask: (mask: RoomMaskView) => void;
   onSyncToPersonal: (char: RoomCharacter, sourcePersonal: Character) => Promise<void>;
   onSaveAsPersonal: (char: RoomCharacter) => Promise<void>;
   onEditPresentation: (char: RoomCharacter) => void;
@@ -360,25 +393,26 @@ function RoomMaskCard({
               disabled={anyBusy}
               onClick={() => setGrantsOpen((open) => !open)}
               className={cn(
-                'inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-2xs font-medium transition-colors disabled:opacity-50',
+                'inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50',
                 grantsOpen
                   ? 'bg-accent/15 text-accent'
                   : 'text-text-muted hover:bg-surface-muted hover:text-text',
               )}
             >
               <Users className="icon-stroke size-3" aria-hidden="true" />
-              授权成员
+              授权成员 · {grantedSet.size}
             </button>
-            <button
-              type="button"
-              title="移出房间"
-              aria-label={`移出面具 ${mask.name}`}
-              disabled={anyBusy}
-              onClick={() => void onRemoveMask(mask)}
-              className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-            >
-              <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-            </button>
+            <ActionTooltip content="移出房间">
+              <button
+                type="button"
+                aria-label={`移出面具 ${mask.name}`}
+                disabled={anyBusy}
+                onClick={() => onRequestRemoveMask(mask)}
+                className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+              >
+                <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+              </button>
+            </ActionTooltip>
           </div>
         ) : null}
       </div>
@@ -386,9 +420,9 @@ function RoomMaskCard({
       {/* Expandable member grants checklist */}
       {canManage && grantsOpen ? (
         <div className="ml-11 flex flex-col gap-1.5 rounded-r-control border-l-2 border-border bg-surface-muted/30 py-2 pr-2.5 pl-3">
-          <span className="text-2xs font-medium text-text-muted">勾选可使用此面具的房间成员：</span>
+          <span className="text-2xs font-medium text-text-muted">可使用此面具的成员：</span>
           {grantableMembers.length === 0 ? (
-            <span className="text-2xs text-text-muted">暂无其他空间成员可授权。</span>
+            <span className="text-2xs text-text-muted">暂无其他空间成员可授权</span>
           ) : (
             <div className="flex flex-wrap gap-2">
               {grantableMembers.map((member) => {
@@ -479,64 +513,68 @@ function RoomMaskCard({
                       onClick={() => onOpenRuleWindow(card.roomCharacterId)}
                       className="cursor-pointer rounded-control px-2 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-accent/12"
                     >
-                      人物卡
+                      角色卡
                     </button>
 
                     {fullChar && sourcePersonal ? (
-                      <button
-                        type="button"
-                        title={isSyncing ? '正在同步回个人库…' : '同步回个人库'}
-                        aria-label={`同步 ${card.name} 回个人库`}
-                        disabled={anyBusy}
-                        onClick={() => void onSyncToPersonal(fullChar, sourcePersonal)}
-                        className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
-                      >
-                        <RefreshCw
-                          className={cn('icon-stroke size-3', isSyncing && 'animate-spin')}
-                          aria-hidden="true"
-                        />
-                      </button>
+                      <ActionTooltip content={isSyncing ? '同步中…' : '同步回个人库'}>
+                        <button
+                          type="button"
+                          aria-label={`同步 ${card.name} 回个人库`}
+                          disabled={anyBusy}
+                          onClick={() => void onSyncToPersonal(fullChar, sourcePersonal)}
+                          className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                        >
+                          <RefreshCw
+                            className={cn('icon-stroke size-3', isSyncing && 'animate-spin')}
+                            aria-hidden="true"
+                          />
+                        </button>
+                      </ActionTooltip>
                     ) : null}
 
                     {fullChar ? (
-                      <button
-                        type="button"
-                        title={isSavingAs ? '正在另存到个人库…' : '另存到个人库'}
-                        aria-label={`另存 ${card.name} 到个人库`}
-                        disabled={anyBusy}
-                        onClick={() => void onSaveAsPersonal(fullChar)}
-                        className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
-                      >
-                        <BookmarkPlus className="icon-stroke size-3" aria-hidden="true" />
-                      </button>
+                      <ActionTooltip content={isSavingAs ? '另存中…' : '另存到个人库'}>
+                        <button
+                          type="button"
+                          aria-label={`另存 ${card.name} 到个人库`}
+                          disabled={anyBusy}
+                          onClick={() => void onSaveAsPersonal(fullChar)}
+                          className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                        >
+                          <BookmarkPlus className="icon-stroke size-3" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
                     ) : null}
 
                     {fullChar && (fullChar.canAct || card.canAct) && !readOnly ? (
-                      <button
-                        type="button"
-                        title="编辑外观"
-                        aria-label={`编辑 ${card.name} 外观`}
-                        disabled={anyBusy}
-                        onClick={() => onEditPresentation(fullChar)}
-                        className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
-                      >
-                        <Pencil className="icon-stroke size-3" aria-hidden="true" />
-                      </button>
+                      <ActionTooltip content="编辑外观">
+                        <button
+                          type="button"
+                          aria-label={`编辑 ${card.name} 外观`}
+                          disabled={anyBusy}
+                          onClick={() => onEditPresentation(fullChar)}
+                          className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                        >
+                          <Pencil className="icon-stroke size-3" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
                     ) : null}
 
                     {canEditCards ? (
-                      <button
-                        type="button"
-                        title="解绑角色卡"
-                        aria-label={`解绑角色卡 ${card.name}`}
-                        disabled={anyBusy}
-                        onClick={() =>
-                          void onUnbindCard(mask.maskId, card.roomCharacterId, card.name)
-                        }
-                        className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                      >
-                        <Unlink className="icon-stroke size-3" aria-hidden="true" />
-                      </button>
+                      <ActionTooltip content="解绑角色卡">
+                        <button
+                          type="button"
+                          aria-label={`解绑角色卡 ${card.name}`}
+                          disabled={anyBusy}
+                          onClick={() =>
+                            onRequestUnbindCard(mask.maskId, card.roomCharacterId, card.name)
+                          }
+                          className="grid size-6 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                        >
+                          <Unlink className="icon-stroke size-3" aria-hidden="true" />
+                        </button>
+                      </ActionTooltip>
                     ) : null}
                   </div>
                 </li>
@@ -544,7 +582,7 @@ function RoomMaskCard({
             })}
           </ul>
         ) : (
-          <p className="text-2xs text-text-muted">暂未挂载房间角色卡。</p>
+          <p className="text-2xs text-text-muted">暂未挂载房间角色卡</p>
         )}
 
         {/* Inline bind card selector */}
@@ -552,19 +590,18 @@ function RoomMaskCard({
           <div className="mt-1 flex flex-col gap-2 rounded-r-control border-l-2 border-accent/60 bg-surface-muted/30 py-2 pr-2.5 pl-3">
             {bindableRoomCards.length > 0 ? (
               <div className="flex items-center gap-1.5">
-                <select
+                <Select
+                  size="sm"
                   aria-label={`为 ${mask.name} 绑定房间已有角色卡`}
                   value={effectiveRoomCardId}
-                  onChange={(e) => setSelectedRoomCardId(e.target.value)}
+                  onValueChange={setSelectedRoomCardId}
                   disabled={anyBusy}
-                  className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2 py-1 text-xs text-text outline-none focus:border-accent"
-                >
-                  {bindableRoomCards.map((rc) => (
-                    <option key={rc.roomCharacterId} value={rc.roomCharacterId}>
-                      {rc.presentation.name}（{rc.ruleId}）
-                    </option>
-                  ))}
-                </select>
+                  className="min-w-0 flex-1 py-1"
+                  options={bindableRoomCards.map((rc) => ({
+                    value: rc.roomCharacterId,
+                    label: `${rc.presentation.name}（${rc.ruleId}）`,
+                  }))}
+                />
                 <button
                   type="button"
                   disabled={anyBusy || !effectiveRoomCardId}
@@ -576,7 +613,7 @@ function RoomMaskCard({
                       boundCards.length === 0,
                     ).then(() => setBindOpen(false));
                   }}
-                  className="shrink-0 cursor-pointer rounded-control bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/25 disabled:opacity-50"
+                  className="shrink-0 cursor-pointer rounded-control bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent outline-none transition-colors hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                 >
                   绑定房间卡
                 </button>
@@ -585,19 +622,18 @@ function RoomMaskCard({
 
             {personalCharacters.length > 0 ? (
               <div className="flex items-center gap-1.5">
-                <select
+                <Select
+                  size="sm"
                   aria-label={`为 ${mask.name} 从个人库导入角色卡`}
                   value={effectivePersonalCardId}
-                  onChange={(e) => setSelectedPersonalCardId(e.target.value)}
+                  onValueChange={setSelectedPersonalCardId}
                   disabled={anyBusy}
-                  className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface-muted/60 px-2 py-1 text-xs text-text outline-none focus:border-accent"
-                >
-                  {personalCharacters.map((c) => (
-                    <option key={c.characterId} value={c.characterId}>
-                      个人库：{c.presentation.name}（{c.ruleId}）
-                    </option>
-                  ))}
-                </select>
+                  className="min-w-0 flex-1 py-1"
+                  options={personalCharacters.map((c) => ({
+                    value: c.characterId,
+                    label: `个人库：${c.presentation.name}（${c.ruleId}）`,
+                  }))}
+                />
                 <button
                   type="button"
                   disabled={anyBusy || !effectivePersonalCardId}
@@ -609,14 +645,14 @@ function RoomMaskCard({
                       boundCards.length === 0,
                     ).then(() => setBindOpen(false));
                   }}
-                  className="shrink-0 cursor-pointer rounded-control bg-accent px-2.5 py-1 text-xs font-semibold text-accent-text transition-opacity hover:opacity-90 disabled:opacity-50"
+                  className="shrink-0 cursor-pointer rounded-control bg-accent px-2.5 py-1 text-xs font-semibold text-accent-text outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                 >
                   导入并挂载
                 </button>
               </div>
             ) : bindableRoomCards.length === 0 ? (
               <div className="flex items-center justify-between gap-2 text-2xs text-text-muted">
-                <span>暂无可绑定的房间或同规则个人角色卡</span>
+                <span>暂无可绑定的角色卡</span>
                 <Link to="/characters" className="font-medium text-accent hover:underline">
                   前往创建
                 </Link>
@@ -691,6 +727,8 @@ export function CharactersWindow({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [editingCharacter, setEditingCharacter] = useState<RoomCharacter | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const roomMasks = useMemo(
     () => (roomMasksQuery.data?.status === 200 ? (roomMasksQuery.data.data ?? []) : []),
@@ -880,26 +918,6 @@ export function CharactersWindow({
     }
   }
 
-  async function handleRemoveMask(mask: RoomMaskView) {
-    if (!room || effectiveReadOnly) return;
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await removeRoomMaskMutation.mutateAsync({
-          roomId: room.roomId,
-          maskId: mask.maskId,
-        }),
-      );
-      await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(room.roomId) });
-      setNotice({ kind: 'success', text: `已将面具「${mask.name}」移出房间。` });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '移出房间面具失败',
-      });
-    }
-  }
-
   async function handleToggleGrant(maskId: string, targetUserId: string, granted: boolean) {
     if (!room || effectiveReadOnly) return;
     setNotice(null);
@@ -1008,43 +1026,46 @@ export function CharactersWindow({
     }
   }
 
-  async function handleUnbindCard(maskId: string, roomCharacterId: string, cardName: string) {
-    if (!room || effectiveReadOnly) return;
+  async function handleConfirmDestructiveAction() {
+    if (!room || !pendingConfirm || effectiveReadOnly) return;
+    setConfirmError(null);
     setNotice(null);
     try {
-      unwrapApiResponse(
-        await unbindRoomMaskCharacterMutation.mutateAsync({
-          roomId: room.roomId,
-          maskId,
-          roomCharacterId,
-        }),
-      );
-      await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(room.roomId) });
-      setNotice({ kind: 'success', text: `已解绑角色卡「${cardName}」。` });
+      if (pendingConfirm.kind === 'removeMask') {
+        unwrapApiResponse(
+          await removeRoomMaskMutation.mutateAsync({
+            roomId: room.roomId,
+            maskId: pendingConfirm.mask.maskId,
+          }),
+        );
+        await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(room.roomId) });
+        setNotice({ kind: 'success', text: `已将面具「${pendingConfirm.mask.name}」移出房间。` });
+      } else if (pendingConfirm.kind === 'unbindCard') {
+        unwrapApiResponse(
+          await unbindRoomMaskCharacterMutation.mutateAsync({
+            roomId: room.roomId,
+            maskId: pendingConfirm.maskId,
+            roomCharacterId: pendingConfirm.roomCharacterId,
+          }),
+        );
+        await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(room.roomId) });
+        setNotice({ kind: 'success', text: `已解绑角色卡「${pendingConfirm.cardName}」。` });
+      } else {
+        unwrapApiResponse(
+          await removeCharacterMutation.mutateAsync({
+            roomId: room.roomId,
+            roomCharacterId: pendingConfirm.char.roomCharacterId,
+          }),
+        );
+        await invalidateRoomData(room.roomId);
+        setNotice({
+          kind: 'success',
+          text: `已将角色卡「${pendingConfirm.char.presentation.name}」移出房间。`,
+        });
+      }
+      setPendingConfirm(null);
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '解绑角色卡失败',
-      });
-    }
-  }
-
-  async function handleRemoveUnboundCharacter(roomCharacterId: string) {
-    if (!room || effectiveReadOnly) return;
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await removeCharacterMutation.mutateAsync({
-          roomId: room.roomId,
-          roomCharacterId,
-        }),
-      );
-      await invalidateRoomData(room.roomId);
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '移出角色失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '操作失败，请重试');
     }
   }
 
@@ -1070,7 +1091,7 @@ export function CharactersWindow({
         await queryClient.invalidateQueries({ queryKey: getCharactersQueryKey() });
         setNotice({
           kind: 'error',
-          text: `原个人角色「${sourcePersonal.presentation.name}」已在其他窗口更新（409 版本冲突），已刷新最新版本，请确认后重试同步。`,
+          text: `原个人角色卡「${sourcePersonal.presentation.name}」已在其他窗口更新，已刷新最新版本，请重试同步。`,
         });
       } else {
         setNotice({
@@ -1099,7 +1120,7 @@ export function CharactersWindow({
       await queryClient.invalidateQueries({ queryKey: getCharactersQueryKey() });
       setNotice({
         kind: 'success',
-        text: `已将「${char.presentation.name}」另存为个人角色库新角色。`,
+        text: `已将「${char.presentation.name}」另存到个人角色库。`,
       });
     } catch (err) {
       setNotice({
@@ -1113,13 +1134,39 @@ export function CharactersWindow({
 
   const totalRoleMasks = roomMasks.filter((m) => m.kind === MaskKind.role).length;
 
+  const confirmDialogConfig = pendingConfirm
+    ? pendingConfirm.kind === 'removeMask'
+      ? {
+          title: '移出房间面具',
+          description: `确定将面具「${pendingConfirm.mask.name}」移出当前房间吗？`,
+          consequence: '移出后该面具将不再出现在当前房间中，个人面具库中的原面具不受影响。',
+          confirmLabel: '确认移出',
+          pending: removeRoomMaskMutation.isPending,
+        }
+      : pendingConfirm.kind === 'unbindCard'
+        ? {
+            title: '解绑房间角色卡',
+            description: `确定解绑角色卡「${pendingConfirm.cardName}」吗？`,
+            consequence: '解绑后该角色卡将移至未挂面具列表，不会删除房间角色卡数据。',
+            confirmLabel: '确认解绑',
+            pending: unbindRoomMaskCharacterMutation.isPending,
+          }
+        : {
+            title: '移出房间角色卡',
+            description: `确定将角色卡「${pendingConfirm.char.presentation.name}」移出当前房间吗？`,
+            consequence: '移出后该角色卡在本房间中的进度将被清除，个人库中的原角色卡不受影响。',
+            confirmLabel: '确认移出',
+            pending: removeCharacterMutation.isPending,
+          }
+    : null;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-surface">
       {/* Top action bar */}
       <div className="flex flex-col gap-2.5 border-b border-border-subtle bg-surface px-3.5 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="truncate text-xs font-semibold text-text">
-            {room.name}（{totalRoleMasks} 角色面具 · {investigatorRoomCharacters.length} 张卡）
+            {room.name}（{totalRoleMasks} 面具 · {investigatorRoomCharacters.length} 角色卡）
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
             {!effectiveReadOnly ? (
@@ -1139,7 +1186,7 @@ export function CharactersWindow({
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-control bg-accent/15 px-2.5 py-1.5 text-xs font-medium text-accent transition-colors hover:bg-accent/25"
             >
               <FileSpreadsheet className="icon-stroke size-3.5" aria-hidden="true" />
-              打开规则人物卡窗口
+              打开规则角色卡窗口
             </button>
           </div>
         </div>
@@ -1176,30 +1223,29 @@ export function CharactersWindow({
             {addableMyMasks.length > 0 ? (
               <>
                 <div className="flex items-center gap-2">
-                  <select
+                  <Select
+                    size="sm"
                     aria-label="选择要拉入房间的面具"
                     value={effectivePullMaskId}
-                    onChange={(e) => setSelectedPullMaskId(e.target.value)}
+                    onValueChange={setSelectedPullMaskId}
                     disabled={anyBusy}
-                    className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
-                  >
-                    {addableMyMasks.map((m) => {
+                    className="min-w-0 flex-1"
+                    options={addableMyMasks.map((m) => {
                       const normalBound = (m.characters ?? []).filter((c) => c.kind !== 'dicemaid');
                       const matchedCount = spacePluginId
                         ? normalBound.filter((c) => c.ruleId === spacePluginId).length
                         : normalBound.length;
-                      return (
-                        <option key={m.maskId} value={m.maskId}>
-                          {m.name}（{(m.avatars ?? []).length} 差分 · {matchedCount} 张匹配卡）
-                        </option>
-                      );
+                      return {
+                        value: m.maskId,
+                        label: `${m.name}（${(m.avatars ?? []).length} 差分 · ${matchedCount} 张匹配卡）`,
+                      };
                     })}
-                  </select>
+                  />
                   <button
                     type="button"
                     disabled={anyBusy || !effectivePullMaskId}
                     onClick={() => void handlePullMaskToRoom()}
-                    className="shrink-0 cursor-pointer rounded-control bg-accent px-3 py-1.5 text-xs font-semibold text-accent-text transition-opacity hover:opacity-90 disabled:opacity-50"
+                    className="shrink-0 cursor-pointer rounded-control bg-accent px-3 py-1.5 text-xs font-semibold text-accent-text outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                   >
                     {addRoomMaskMutation.isPending ? '拉入中…' : '确认拉入'}
                   </button>
@@ -1217,7 +1263,7 @@ export function CharactersWindow({
               </>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
-                <span>没有可拉入的新角色面具（个人面具均已在房间内或尚未创建）。</span>
+                <span>暂无可拉入的角色面具</span>
                 <Link
                   to="/characters"
                   className="inline-flex shrink-0 items-center gap-1 rounded-control bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/25"
@@ -1258,9 +1304,7 @@ export function CharactersWindow({
           )}
           <span className="text-2xs font-medium text-text-muted">当前空间骰娘</span>
           <span className="truncate text-xs font-semibold text-text">
-            {spaceBotMaskId
-              ? resolvedSpaceBotMask?.name || '已绑定自定义面具'
-              : '默认（使用插件名）'}
+            {spaceBotMaskId ? resolvedSpaceBotMask?.name || '自定义面具' : '默认'}
           </span>
         </div>
         {spaceAllowCustomBotMask ? <Badge variant="info">允许角色专属骰娘</Badge> : null}
@@ -1274,11 +1318,7 @@ export function CharactersWindow({
             {filteredRoleMasks.length === 0 ? (
               <div className="flex min-h-24 flex-col items-center justify-center gap-1.5 py-6 text-center text-xs text-text-muted">
                 <Drama className="icon-stroke size-5 text-accent/60" aria-hidden="true" />
-                <span>
-                  {needle
-                    ? '没有匹配的房间角色面具'
-                    : '房间内尚未拉入角色面具，点击上方「+ 拉入面具」将角色带入桌上'}
-                </span>
+                <span>{needle ? '没有匹配的角色面具' : '暂无房间角色面具'}</span>
               </div>
             ) : (
               <ul className="divide-y divide-border-subtle/70">
@@ -1300,9 +1340,20 @@ export function CharactersWindow({
                     onSetActiveCard={handleSetActiveCard}
                     onBindRoomCard={handleBindRoomCard}
                     onImportAndBindPersonalCard={handleImportAndBindPersonalCard}
-                    onUnbindCard={handleUnbindCard}
+                    onRequestUnbindCard={(maskId, roomCharacterId, cardName) => {
+                      setConfirmError(null);
+                      setPendingConfirm({
+                        kind: 'unbindCard',
+                        maskId,
+                        roomCharacterId,
+                        cardName,
+                      });
+                    }}
                     onToggleGrant={handleToggleGrant}
-                    onRemoveMask={handleRemoveMask}
+                    onRequestRemoveMask={(targetMask) => {
+                      setConfirmError(null);
+                      setPendingConfirm({ kind: 'removeMask', mask: targetMask });
+                    }}
                     onSyncToPersonal={handleSyncToPersonal}
                     onSaveAsPersonal={handleSaveAsPersonal}
                     onEditPresentation={setEditingCharacter}
@@ -1319,7 +1370,7 @@ export function CharactersWindow({
                 type="button"
                 aria-expanded={unboundOpen}
                 onClick={() => setUnboundOpen((open) => !open)}
-                className="flex cursor-pointer items-center justify-between rounded-control p-1  text-left text-xs font-semibold text-text-muted transition-colors hover:text-text"
+                className="flex cursor-pointer items-center justify-between rounded-control p-1 text-left text-xs font-semibold text-text-muted transition-colors hover:text-text"
               >
                 <span className="inline-flex items-center gap-1">
                   {unboundOpen ? (
@@ -1364,9 +1415,7 @@ export function CharactersWindow({
                               {char.presentation.name}
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                              <span className="text-2xs text-text-muted">
-                                {char.ruleId} · rev {char.revision}
-                              </span>
+                              <span className="text-2xs text-text-muted">{char.ruleId}</span>
                               {char.canPresent ? (
                                 <span className="inline-flex items-center gap-0.5 rounded-sm bg-accent/15 px-1.5 py-0.5 text-2xs font-medium text-accent">
                                   <UserCheck className="icon-stroke size-3" aria-hidden="true" />
@@ -1386,31 +1435,30 @@ export function CharactersWindow({
                             onClick={() => onOpenRuleWindow(char.roomCharacterId)}
                             className="shrink-0 cursor-pointer rounded-control px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/12"
                           >
-                            人物卡
+                            角色卡
                           </button>
                         </div>
 
                         <div className="ml-11 flex flex-wrap items-center justify-between gap-2">
                           {!effectiveReadOnly && usableRoomMasks.length > 0 ? (
                             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-                              <select
+                              <Select
+                                size="sm"
                                 aria-label={`将 ${char.presentation.name} 挂到面具`}
                                 value={targetMaskId}
-                                onChange={(e) =>
+                                onValueChange={(value) =>
                                   setBindTargetMaskByChar((prev) => ({
                                     ...prev,
-                                    [char.roomCharacterId]: e.target.value,
+                                    [char.roomCharacterId]: value,
                                   }))
                                 }
                                 disabled={anyBusy}
-                                className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-2 py-1 text-xs text-text outline-none focus:border-accent"
-                              >
-                                {usableRoomMasks.map((m) => (
-                                  <option key={m.maskId} value={m.maskId}>
-                                    {m.name}
-                                  </option>
-                                ))}
-                              </select>
+                                className="min-w-0 flex-1 py-1"
+                                options={usableRoomMasks.map((m) => ({
+                                  value: m.maskId,
+                                  label: m.name,
+                                }))}
+                              />
                               <button
                                 type="button"
                                 disabled={anyBusy || !targetMaskId}
@@ -1424,7 +1472,7 @@ export function CharactersWindow({
                                     (targetMask?.characters ?? []).length === 0,
                                   );
                                 }}
-                                className="shrink-0 cursor-pointer rounded-control bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent transition-colors hover:bg-accent/25 disabled:opacity-50"
+                                className="shrink-0 cursor-pointer rounded-control bg-accent/15 px-2.5 py-1 text-xs font-medium text-accent outline-none transition-colors hover:bg-accent/25 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                               >
                                 挂到面具
                               </button>
@@ -1435,59 +1483,64 @@ export function CharactersWindow({
 
                           <div className="flex shrink-0 items-center gap-1">
                             {sourcePersonal ? (
-                              <button
-                                type="button"
-                                title={isSyncing ? '正在同步回个人库…' : '同步回个人库'}
-                                aria-label={`同步 ${char.presentation.name} 回个人库`}
-                                disabled={anyBusy}
-                                onClick={() => void handleSyncToPersonal(char, sourcePersonal)}
-                                className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface hover:text-accent disabled:opacity-50"
-                              >
-                                <RefreshCw
-                                  className={cn(
-                                    'icon-stroke size-3.5',
-                                    isSyncing && 'animate-spin',
-                                  )}
-                                  aria-hidden="true"
-                                />
-                              </button>
+                              <ActionTooltip content={isSyncing ? '同步中…' : '同步回个人库'}>
+                                <button
+                                  type="button"
+                                  aria-label={`同步 ${char.presentation.name} 回个人库`}
+                                  disabled={anyBusy}
+                                  onClick={() => void handleSyncToPersonal(char, sourcePersonal)}
+                                  className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                                >
+                                  <RefreshCw
+                                    className={cn(
+                                      'icon-stroke size-3.5',
+                                      isSyncing && 'animate-spin',
+                                    )}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </ActionTooltip>
                             ) : null}
 
-                            <button
-                              type="button"
-                              title={isSavingAs ? '正在另存到个人库…' : '另存到个人库'}
-                              aria-label={`另存 ${char.presentation.name} 到个人库`}
-                              disabled={anyBusy}
-                              onClick={() => void handleSaveAsPersonal(char)}
-                              className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface hover:text-accent disabled:opacity-50"
-                            >
-                              <BookmarkPlus className="icon-stroke size-3.5" aria-hidden="true" />
-                            </button>
+                            <ActionTooltip content={isSavingAs ? '另存中…' : '另存到个人库'}>
+                              <button
+                                type="button"
+                                aria-label={`另存 ${char.presentation.name} 到个人库`}
+                                disabled={anyBusy}
+                                onClick={() => void handleSaveAsPersonal(char)}
+                                className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                              >
+                                <BookmarkPlus className="icon-stroke size-3.5" aria-hidden="true" />
+                              </button>
+                            </ActionTooltip>
 
                             {char.canAct && !effectiveReadOnly ? (
                               <>
-                                <button
-                                  type="button"
-                                  title="编辑外观"
-                                  aria-label={`编辑 ${char.presentation.name} 外观`}
-                                  disabled={anyBusy}
-                                  onClick={() => setEditingCharacter(char)}
-                                  className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-surface hover:text-accent disabled:opacity-50"
-                                >
-                                  <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
-                                </button>
-                                <button
-                                  type="button"
-                                  title="移出房间"
-                                  aria-label={`移出角色 ${char.presentation.name}`}
-                                  disabled={anyBusy}
-                                  onClick={() =>
-                                    void handleRemoveUnboundCharacter(char.roomCharacterId)
-                                  }
-                                  className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted transition-colors hover:bg-danger/10 hover:text-danger disabled:opacity-50"
-                                >
-                                  <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-                                </button>
+                                <ActionTooltip content="编辑外观">
+                                  <button
+                                    type="button"
+                                    aria-label={`编辑 ${char.presentation.name} 外观`}
+                                    disabled={anyBusy}
+                                    onClick={() => setEditingCharacter(char)}
+                                    className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-surface hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                                  >
+                                    <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
+                                  </button>
+                                </ActionTooltip>
+                                <ActionTooltip content="移出房间">
+                                  <button
+                                    type="button"
+                                    aria-label={`移出角色卡 ${char.presentation.name}`}
+                                    disabled={anyBusy}
+                                    onClick={() => {
+                                      setConfirmError(null);
+                                      setPendingConfirm({ kind: 'removeRoomChar', char });
+                                    }}
+                                    className="grid size-7 cursor-pointer place-items-center rounded-control text-text-muted outline-none transition-colors hover:bg-danger/10 hover:text-danger focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                                  >
+                                    <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+                                  </button>
+                                </ActionTooltip>
                               </>
                             ) : null}
                           </div>
@@ -1510,6 +1563,24 @@ export function CharactersWindow({
           onSaved={(text) => setNotice({ kind: 'success', text })}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={confirmDialogConfig !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingConfirm(null);
+            setConfirmError(null);
+          }
+        }}
+        title={confirmDialogConfig?.title ?? ''}
+        description={confirmDialogConfig?.description}
+        consequence={confirmDialogConfig?.consequence}
+        confirmLabel={confirmDialogConfig?.confirmLabel}
+        variant="destructive"
+        pending={confirmDialogConfig?.pending ?? false}
+        error={confirmError}
+        onConfirm={handleConfirmDestructiveAction}
+      />
     </div>
   );
 }

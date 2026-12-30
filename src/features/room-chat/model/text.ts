@@ -224,20 +224,11 @@ export function messageParagraphText(
 }
 
 export function isOocMessage(
-  blocks: readonly RoomBlock[] | null | undefined,
-  invocationId?: string,
+  message: Pick<RoomMessage, 'ooc' | 'invocationId' | 'source'> | null | undefined,
 ): boolean {
-  if (invocationId) return false;
-  if (!blocks?.length) return false;
-  const firstParagraph = blocks.find((block) => block.type === 'paragraph');
-  if (!firstParagraph?.children?.length) return false;
-  const raw = firstParagraph.children
-    .map((child) => (child.type === 'text' ? child.text : '@'))
-    .join('')
-    .trimStart();
-  if (!raw) return false;
-  if (raw.startsWith('.') || raw.startsWith('。')) return false;
-  return raw.startsWith('(') || raw.startsWith('（');
+  if (!message) return false;
+  if (message.source === 'result' || message.invocationId) return false;
+  return Boolean(message.ooc);
 }
 
 export function messageExcerpt(

@@ -23,6 +23,7 @@ export interface Message {
   invocationId?: string;
   maskId?: string;
   messageId: string;
+  ooc?: boolean;
   position: number;
   quote?: QuoteView;
   recalled?: boolean;

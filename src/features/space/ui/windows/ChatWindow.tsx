@@ -8,6 +8,7 @@ export interface ChatJumpRequest {
 }
 
 export function ChatWindow({
+  windowId,
   room,
   spaceId,
   spaceUnveiledAt,
@@ -19,6 +20,7 @@ export function ChatWindow({
   onJoinRoom,
   onOpenMaskManager,
 }: {
+  windowId?: string;
   room?: Room;
   spaceId?: string;
   spaceUnveiledAt?: string;
@@ -40,6 +42,7 @@ export function ChatWindow({
 
   return (
     <RoomChat
+      windowId={windowId}
       roomId={room.roomId}
       spaceId={spaceId ?? room.spaceId}
       spaceUnveiledAt={spaceUnveiledAt}

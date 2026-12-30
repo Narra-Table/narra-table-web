@@ -9,6 +9,7 @@ import { MembersWindow } from './MembersWindow';
 import { PluginWindow, type PluginFocusCharacterRequest } from './PluginWindow';
 
 export function WindowContent({
+  windowId,
   kind,
   spaceId,
   space,
@@ -26,6 +27,7 @@ export function WindowContent({
   onOpenMaskManager,
   onCloseWindow,
 }: {
+  windowId?: string;
   kind: WindowKind;
   spaceId: string;
   space?: Space;
@@ -54,6 +56,7 @@ export function WindowContent({
     case 'chat':
       return (
         <ChatWindow
+          windowId={windowId}
           room={activeRoom}
           spaceId={spaceId}
           spaceUnveiledAt={space?.unveiledAt}

@@ -51,8 +51,8 @@ export const MentionNode = Node.create({
       'span',
       mergeAttributes(HTMLAttributes, {
         class: isOocPerson
-          ? 'mx-0.5 inline-flex items-center rounded-full border border-info/35 bg-info/12 px-2 py-0.5 text-sm font-medium text-info'
-          : 'mx-0.5 inline-flex items-center rounded-control border border-accent/30 bg-accent/12 px-1.5 py-0.5 text-sm font-medium text-accent',
+          ? 'mx-0.5 inline-flex items-center rounded-sm bg-info/12 px-1.5 py-0.5 text-sm font-medium text-info'
+          : 'mx-0.5 inline-flex items-center rounded-sm bg-accent/12 px-1.5 py-0.5 text-sm font-medium text-accent',
       }),
       `@${label}`,
     ];

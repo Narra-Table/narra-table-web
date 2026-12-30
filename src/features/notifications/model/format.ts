@@ -9,11 +9,11 @@ export const NOTIFICATION_KIND_META: Readonly<Record<NotificationViewKind, Notif
   {
     mention: {
       label: '提及了你',
-      badgeClassName: 'bg-warning/15 text-warning',
+      badgeClassName: 'border border-border-subtle bg-surface-muted/60 text-text-muted',
     },
     whisper: {
       label: '私语',
-      badgeClassName: 'bg-info/15 text-info',
+      badgeClassName: 'border border-border-subtle bg-surface-muted/60 text-text-muted',
     },
   };
 

@@ -260,18 +260,19 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     expect(screen.getByRole('tab', { name: '我的面具' }).getAttribute('aria-selected')).toBe(
       'true',
     );
-    expect(screen.getByRole('tab', { name: '普通角色卡（2）' })).toBeDefined();
-    expect(screen.getByRole('tab', { name: '骰娘角色卡（1）' })).toBeDefined();
+    expect(screen.getByRole('tab', { name: '角色卡（2）' })).toBeDefined();
+    expect(screen.getByRole('tab', { name: '骰娘文案卡（1）' })).toBeDefined();
 
     // Left mask list badges differentiate normal vs dicemaid cards
-    expect(screen.getByText('1 角色卡')).toBeDefined();
-    expect(screen.getByText('1 骰娘卡')).toBeDefined();
+    expect(screen.getByText(/1 角色卡/)).toBeDefined();
+    expect(screen.getAllByText(/1 骰娘文案卡/).length).toBeGreaterThan(0);
 
     expect(screen.getByText('林夏·CoC')).toBeDefined();
     expect(screen.getByText('默认卡')).toBeDefined();
 
     // Set preferredBotMaskId on role mask
-    fireEvent.change(screen.getByLabelText('专属骰娘面具'), { target: { value: 'mask-bot-1' } });
+    fireEvent.click(screen.getByRole('combobox', { name: '专属骰娘面具' }));
+    fireEvent.click(screen.getByRole('option', { name: /月无/ }));
     fireEvent.click(screen.getByRole('button', { name: '保存专属骰娘' }));
     await waitFor(() => {
       expect(updateMaskMutate).toHaveBeenCalledWith({
@@ -318,7 +319,7 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     });
 
     // Bind an existing unbound dicemaid card (月无·DND文案) onto the same shared mask
-    fireEvent.click(screen.getByRole('button', { name: '挂载已有骰娘卡' }));
+    fireEvent.click(screen.getByRole('button', { name: '挂载已有骰娘文案卡' }));
     await waitFor(() => {
       expect(bindMaskCharacterMutate).toHaveBeenCalledWith({
         maskId: 'mask-role-1',
@@ -335,6 +336,25 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       });
     });
 
+    // Delete expression avatar requires ConfirmDialog
+    fireEvent.click(screen.getByRole('button', { name: '删除差分 微笑' }));
+    expect(deleteMaskAvatarMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      expect(deleteMaskAvatarMutate).toHaveBeenCalledWith({
+        maskId: 'mask-role-1',
+        avatarId: 'av-2',
+      });
+    });
+
+    // Delete mask requires ConfirmDialog
+    fireEvent.click(screen.getByRole('button', { name: '删除面具' }));
+    expect(deleteMaskMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      expect(deleteMaskMutate).toHaveBeenCalledWith({ maskId: 'mask-role-1' });
+    });
+
     // Create and auto-bind a new normal character card
     apiMocks.createCharacter.mockResolvedValueOnce({
       status: 200,
@@ -343,7 +363,7 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: '新建并挂载角色卡' }));
     fireEvent.change(screen.getByLabelText('角色名称'), { target: { value: '林夏·DND' } });
-    fireEvent.click(screen.getByRole('button', { name: '创建角色' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
     await waitFor(() => {
       expect(bindMaskCharacterMutate).toHaveBeenCalledWith({
         maskId: 'mask-role-1',
@@ -367,9 +387,17 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     );
 
     // Switch to Dice Maid cards tab — only dicemaid cards are shown
-    fireEvent.click(screen.getByRole('tab', { name: /骰娘角色卡/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /骰娘文案卡/ }));
     expect(screen.getByText('月无·DND文案')).toBeDefined();
     expect(screen.queryByText('鸦羽')).toBeNull();
+
+    // Delete dicemaid card requires ConfirmDialog
+    fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(apiMocks.deleteCharacter).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
+    await waitFor(() => {
+      expect(apiMocks.deleteCharacter).toHaveBeenCalledWith('char-dicemaid-1');
+    });
 
     // Duplicate dicemaid card preserves kind: 'dicemaid'
     fireEvent.click(screen.getByRole('button', { name: '复制' }));
@@ -385,9 +413,11 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     apiMocks.createCharacter.mockClear();
 
     // Create a brand new Dice Maid card for dnd5e driven dynamically by copywritingKeys
-    fireEvent.click(screen.getByRole('button', { name: '新建骰娘角色卡' }));
-    fireEvent.change(screen.getByLabelText('骰娘卡名称'), { target: { value: '星野·DND骰娘' } });
-    fireEvent.change(screen.getByLabelText('人设 / 台词风格备注（可选）'), {
+    fireEvent.click(screen.getByRole('button', { name: '新建骰娘文案卡' }));
+    fireEvent.change(screen.getByLabelText('骰娘文案卡名称'), {
+      target: { value: '星野·DND骰娘' },
+    });
+    fireEvent.change(screen.getByLabelText('人设与风格备注'), {
       target: { value: '元气冒险者向导' },
     });
 
@@ -398,7 +428,7 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       target: { value: '3' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '创建骰娘卡' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建骰娘文案卡' }));
 
     await waitFor(() => {
       expect(apiMocks.createCharacter).toHaveBeenCalledWith({
@@ -424,30 +454,30 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /普通角色卡/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
     expect(screen.queryByText('月无·DND文案')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: '新建角色' }));
+    fireEvent.click(screen.getByRole('button', { name: '新建角色卡' }));
 
-    const ruleSelect = screen.getByLabelText('所属规则系统') as HTMLSelectElement;
-    expect(ruleSelect.value).toBe('dnd5e');
+    const ruleSelect = screen.getByRole('combobox', { name: '所属规则系统' });
+    expect(ruleSelect.textContent).toContain('dnd5e');
 
     fireEvent.change(screen.getByLabelText('角色名称'), { target: { value: '艾拉' } });
-    fireEvent.change(screen.getByLabelText('头像外链（可选）'), {
+    fireEvent.change(screen.getByLabelText('头像外链'), {
       target: { value: 'https://example.com/ella.png' },
     });
 
     // Expand advanced JSON and test validation against non-object JSON
-    fireEvent.click(screen.getByRole('button', { name: '高级规则数据 (JSON)' }));
-    const jsonField = screen.getByLabelText('高级规则数据 (JSON)');
+    fireEvent.click(screen.getByRole('button', { name: /^高级规则数据/ }));
+    const jsonField = screen.getByLabelText('高级规则数据');
     fireEvent.change(jsonField, { target: { value: '[1, 2, 3]' } });
-    fireEvent.click(screen.getByRole('button', { name: '创建角色' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
 
     expect((await screen.findByRole('alert')).textContent).toContain('必须是 JSON 对象');
     expect(apiMocks.createCharacter).not.toHaveBeenCalled();
 
     // Fix JSON to valid object and submit
     fireEvent.change(jsonField, { target: { value: '{"level": 3}' } });
-    fireEvent.click(screen.getByRole('button', { name: '创建角色' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
 
     await waitFor(() => {
       expect(apiMocks.createCharacter).toHaveBeenCalledWith({
@@ -474,7 +504,7 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /普通角色卡/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
     fireEvent.click(screen.getByRole('button', { name: '编辑' }));
 
     // Rule selector must not be editable in edit mode
@@ -508,7 +538,7 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /普通角色卡/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
     fireEvent.click(screen.getByRole('button', { name: '复制' }));
 
     await waitFor(() => {
@@ -542,8 +572,8 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('tab', { name: /普通角色卡/ }));
-    fireEvent.click(screen.getByRole('button', { name: '新建角色' }));
+    fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
+    fireEvent.click(screen.getByRole('button', { name: '新建角色卡' }));
 
     // CoC7 is first non-chat plugin so visual tab should be active by default
     expect(screen.getByRole('tab', { name: '可视化车卡' }).getAttribute('aria-selected')).toBe(
@@ -580,9 +610,10 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     fireEvent.click(screen.getByRole('button', { name: '添加技能' }));
 
     // Change house rule
-    fireEvent.change(screen.getByLabelText('检定房规（cocRule）'), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('combobox', { name: '检定房规' }));
+    fireEvent.click(screen.getByRole('option', { name: '0 · 规则书标准' }));
 
-    fireEvent.click(screen.getByRole('button', { name: '创建角色' }));
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
 
     await waitFor(() => {
       expect(apiMocks.createCharacter).toHaveBeenCalledWith({

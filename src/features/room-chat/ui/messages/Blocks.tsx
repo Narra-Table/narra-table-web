@@ -1,5 +1,7 @@
-import { AtSign, User, VenetianMask } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { registerTopOverlay } from '@/components/ui/dialog';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { useMediaSource } from '@/features/resources';
 import { cn } from '@/lib/classNames';
 import { useThemePalette, type ThemePalette } from '../../hooks/useThemePalette';
@@ -35,18 +37,14 @@ export function ZoomImage({ src, alt }: { src: string; alt?: string }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return registerTopOverlay(() => setOpen(false));
   }, [open]);
 
   return (
     <>
       <button
         type="button"
-        className="block w-full cursor-pointer text-left"
+        className="block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         onClick={() => setOpen(true)}
       >
         <img
@@ -58,23 +56,23 @@ export function ZoomImage({ src, alt }: { src: string; alt?: string }) {
         />
         {alt ? <span className="mt-1 block text-xs text-text-muted">{alt}</span> : null}
       </button>
-      {open ? (
-        <button
-          type="button"
-          aria-label="关闭大图"
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-app-bg/95 p-8"
-          onClick={() => setOpen(false)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setOpen(false);
-          }}
-        >
-          <img
-            src={src}
-            alt={alt || ''}
-            className="max-h-full max-w-full rounded-card object-contain"
-          />
-        </button>
-      ) : null}
+      {open
+        ? createPortal(
+            <button
+              type="button"
+              aria-label="关闭大图"
+              className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-backdrop p-8 backdrop-blur-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+              onClick={() => setOpen(false)}
+            >
+              <img
+                src={src}
+                alt={alt || ''}
+                className="max-h-full max-w-full rounded-card object-contain shadow-md"
+              />
+            </button>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -133,29 +131,24 @@ function InlineView({
           : '角色面具 · 场内提及';
 
     return (
-      <span
-        data-mention-id={run.targetId}
-        data-mention-kind={kind ?? 'unknown'}
-        data-mention-self={mentionsCurrentUser ? 'true' : undefined}
-        title={tooltip}
-        className={cn(
-          'mx-0.5 inline-flex items-center gap-1 align-baseline text-sm/snug ',
-          mentionsCurrentUser
-            ? 'rounded-full border border-warning/45 bg-warning/16 px-2 py-0.5 font-semibold text-warning'
-            : isOocPerson
-              ? 'rounded-full border border-info/35 bg-info/12 px-2 py-0.5 font-medium text-info'
-              : 'rounded-control border border-accent/30 bg-accent/12 px-1.5 py-0.5 font-medium text-accent',
-        )}
-      >
-        {mentionsCurrentUser ? (
-          <AtSign aria-hidden="true" className="icon-stroke size-3 shrink-0" />
-        ) : isOocPerson ? (
-          <User aria-hidden="true" className="icon-stroke size-3 shrink-0" />
-        ) : (
-          <VenetianMask aria-hidden="true" className="icon-stroke size-3 shrink-0" />
-        )}
-        <span>@{label}</span>
-      </span>
+      <ActionTooltip content={tooltip}>
+        <span
+          data-mention-id={run.targetId}
+          data-mention-kind={kind ?? 'unknown'}
+          data-mention-self={mentionsCurrentUser ? 'true' : undefined}
+          aria-label={`@${label}（${tooltip}）`}
+          className={cn(
+            'mx-0.5 inline-flex items-center rounded-sm px-1.5 py-0.5 align-baseline text-sm/snug font-medium',
+            mentionsCurrentUser
+              ? 'bg-warning/16 text-warning'
+              : isOocPerson
+                ? 'bg-info/12 text-info'
+                : 'bg-accent/12 text-accent',
+          )}
+        >
+          @{label}
+        </span>
+      </ActionTooltip>
     );
   }
 

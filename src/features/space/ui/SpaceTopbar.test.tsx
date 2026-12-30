@@ -140,7 +140,7 @@ describe('SpaceTopbar', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '空间设置' }));
     expect(onOpenSpaceSettings).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: '提醒' })).toBeDefined();
+    expect(screen.getByRole('button', { name: '通知' })).toBeDefined();
   });
 
   it('lists clues, initiative, and grid map windows in the add-window menu', () => {
@@ -199,25 +199,33 @@ describe('SpaceTopbar', () => {
     const cluesTab = screen.getByRole('tab', { name: '线索' });
 
     expect(chatTab.getAttribute('draggable')).toBe('true');
+    expect(chatTab.getAttribute('title')).toBeNull();
+    expect(chatTab.getAttribute('aria-label')).toBe('聊天');
     expect(chatTab.className).toContain('cursor-grab');
+    expect(chatTab.className).toContain('font-medium');
+    expect(mapTab.className).toContain('font-medium');
 
-    // Dragging forward shows a right-edge insertion indicator.
+    // Dragging forward shows a right-edge absolute insertion indicator without border width shift.
     fireEvent.dragStart(chatTab);
     expect(chatTab.getAttribute('data-dragging')).toBe('true');
     fireEvent.dragOver(cluesTab);
     expect(cluesTab.getAttribute('data-drop-position')).toBe('after');
-    expect(cluesTab.className).toContain('border-r-2');
-    expect(cluesTab.className).toContain('border-accent');
+    expect(cluesTab.className).not.toContain('border-r-2');
+    expect(cluesTab.querySelector('[data-drop-indicator="after"]')?.className).toContain(
+      'bg-accent',
+    );
     fireEvent.drop(cluesTab);
     expect(onReorderWindow).toHaveBeenCalledWith('win-1', 'win-3');
     expect(cluesTab.getAttribute('data-drop-position')).toBeNull();
 
-    // Dragging backward shows a left-edge insertion indicator.
+    // Dragging backward shows a left-edge absolute insertion indicator without border width shift.
     fireEvent.dragStart(cluesTab);
     fireEvent.dragOver(chatTab);
     expect(chatTab.getAttribute('data-drop-position')).toBe('before');
-    expect(chatTab.className).toContain('border-l-2');
-    expect(chatTab.className).toContain('border-accent');
+    expect(chatTab.className).not.toContain('border-l-2');
+    expect(chatTab.querySelector('[data-drop-indicator="before"]')?.className).toContain(
+      'bg-accent',
+    );
     fireEvent.drop(chatTab);
     expect(onReorderWindow).toHaveBeenCalledWith('win-3', 'win-1');
 
@@ -263,9 +271,7 @@ describe('SpaceTopbar', () => {
     const menu = screen.getByRole('menu', { name: '聊天窗口菜单' });
     expect(within(menu).getByRole('menuitemradio', { name: '1/3', checked: true })).toBeDefined();
     expect(within(menu).getByRole('menuitemradio', { name: '1/4', checked: false })).toBeDefined();
-    expect(
-      within(menu).getByRole('menuitemradio', { name: '满屏 (100%)', checked: false }),
-    ).toBeDefined();
+    expect(within(menu).getByRole('menuitemradio', { name: '全宽', checked: false })).toBeDefined();
 
     fireEvent.click(within(menu).getByRole('menuitemradio', { name: '1/4' }));
     expect(onResizeWindow).toHaveBeenCalledWith('win-1', 1 / 4);
@@ -282,5 +288,43 @@ describe('SpaceTopbar', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: '关闭窗口' }));
     expect(onCloseWindow).toHaveBeenCalledWith('win-1');
     expect(screen.queryByRole('menu', { name: '聊天窗口菜单' })).toBeNull();
+  });
+
+  it('renders add-window menu in document.body portal with clamping, scroll-thin, and Escape overlay coordination', () => {
+    render(
+      <SpaceTopbar
+        windows={[{ instanceId: 'win-1', title: '聊天', windowTypeId: 'chat' }]}
+        focusedWindowId="win-1"
+        visibleWindowIds={['win-1']}
+        onBack={vi.fn()}
+        onAddWindow={vi.fn()}
+        onFocusWindow={vi.fn()}
+      />,
+    );
+
+    const addBtn = screen.getByRole('button', { name: '添加窗口' });
+    expect(addBtn.getAttribute('title')).toBeNull();
+    Object.defineProperty(addBtn, 'getBoundingClientRect', {
+      value: () => ({ left: 10, right: 80, top: 0, bottom: 36, width: 70, height: 36 }),
+    });
+
+    fireEvent.click(addBtn);
+    const menu = screen.getByRole('menu', { name: '新增窗口' });
+    expect(menu.parentElement).toBe(document.body);
+    expect(menu.className).toContain('scroll-thin');
+    // Clamped inside left viewport margin (>= 8px) when trigger is near left edge.
+    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(8);
+    expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(42);
+
+    // Escape closes menu via top overlay stack and restores focus to trigger.
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '新增窗口' })).toBeNull();
+    expect(document.activeElement).toBe(addBtn);
+
+    // Outside pointerdown closes portal menu.
+    fireEvent.click(addBtn);
+    expect(screen.getByRole('menu', { name: '新增窗口' })).toBeDefined();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('menu', { name: '新增窗口' })).toBeNull();
   });
 });

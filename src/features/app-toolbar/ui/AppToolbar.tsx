@@ -1,19 +1,18 @@
 import { useLocation } from '@tanstack/react-router';
 import {
   ArrowLeft,
-  Bolt,
   MessageSquare,
   PanelsTopLeft,
-  Paperclip,
   Plus,
   Search,
   Send,
-  Smile,
   Users,
   X,
 } from 'lucide-react';
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -22,7 +21,8 @@ import {
   type RefObject,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { NotificationBell } from '@/features/notifications';
+import { registerTopOverlay } from '@/components/ui/dialog';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { useAppToolbarContext } from '../hooks/useAppToolbar';
 import {
   resolveAppToolbarMode,
@@ -32,19 +32,6 @@ import {
   type AppToolbarMode,
   type AppToolbarPlacement,
 } from '../model/toolbar';
-
-function ToolButton({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      className="grid size-10 shrink-0 cursor-pointer place-items-center text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
-    >
-      {children}
-    </button>
-  );
-}
 
 function useComposingTextInput(
   value: string,
@@ -120,52 +107,18 @@ function SearchField({
         className="min-w-0 flex-1 bg-transparent py-2 text-base text-text outline-none placeholder:text-text-muted"
       />
       {input.value ? (
-        <button
-          type="button"
-          aria-label={`清空${label}`}
-          title="清空"
-          className="grid size-8 shrink-0 cursor-pointer place-items-center text-text-muted transition-colors hover:bg-surface hover:text-text"
-          onClick={() => onChange('')}
-        >
-          <X className="icon-stroke size-4" aria-hidden="true" />
-        </button>
+        <ActionTooltip content="清空">
+          <button
+            type="button"
+            aria-label={`清空${label}`}
+            className="grid size-8 shrink-0 cursor-pointer place-items-center text-text-muted outline-none transition-colors hover:bg-surface hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            onClick={() => onChange('')}
+          >
+            <X className="icon-stroke size-4" aria-hidden="true" />
+          </button>
+        </ActionTooltip>
       ) : null}
     </div>
-  );
-}
-
-function HomeTools() {
-  const [query, setQuery] = useState('');
-
-  return (
-    <>
-      <SearchField label="全局搜索" placeholder="搜索" value={query} onChange={setQuery} />
-      <NotificationBell variant="toolbar" />
-      <ToolButton label="快捷方式">
-        <Bolt className="icon-stroke size-5" aria-hidden="true" />
-      </ToolButton>
-    </>
-  );
-}
-
-function ChatTools() {
-  return (
-    <>
-      <ToolButton label="添加附件">
-        <Paperclip className="icon-stroke size-5" aria-hidden="true" />
-      </ToolButton>
-      <input
-        aria-label="聊天输入"
-        placeholder="输入消息"
-        className="min-w-0 flex-1 bg-transparent px-3 py-2 text-base text-text outline-none placeholder:text-text-muted focus:bg-surface-muted"
-      />
-      <ToolButton label="选择表情">
-        <Smile className="icon-stroke size-5" aria-hidden="true" />
-      </ToolButton>
-      <ToolButton label="发送消息">
-        <Send className="icon-stroke size-5" aria-hidden="true" />
-      </ToolButton>
-    </>
   );
 }
 
@@ -184,7 +137,7 @@ function ToolbarIcon({ icon }: { icon: AppToolbarIcon }) {
 }
 
 const contextualButtonClass =
-  'grid size-10 shrink-0 cursor-pointer place-items-center text-text-muted transition-colors hover:bg-surface-muted hover:text-text';
+  'grid size-10 shrink-0 cursor-pointer place-items-center text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent';
 
 function ChatSwitcher({ content }: { content: AppToolbarChatContent }) {
   const [mode, setMode] = useState<'message' | 'search'>('message');
@@ -246,115 +199,193 @@ function ChatSwitcher({ content }: { content: AppToolbarChatContent }) {
           <SearchField {...content.search} inputRef={searchRef} />
         </div>
       </div>
-      <button
-        type="button"
-        aria-label="搜索聊天记录"
-        title="搜索聊天记录"
-        aria-pressed={mode === 'search'}
-        className={[
-          contextualButtonClass,
-          mode === 'search' ? 'bg-surface-muted text-accent' : '',
-        ].join(' ')}
-        onClick={() => setMode('search')}
-      >
-        <Search className="icon-stroke size-5" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        aria-label="发送消息"
-        title="发送消息"
-        aria-pressed={mode === 'message'}
-        className={[
-          contextualButtonClass,
-          mode === 'message' ? 'bg-surface-muted text-accent' : '',
-        ].join(' ')}
-        onClick={() => {
-          if (mode !== 'message') setMode('message');
-          else content.message.onSubmit?.();
-        }}
-      >
-        <Send className="icon-stroke size-5" aria-hidden="true" />
-      </button>
+      <ActionTooltip content="搜索聊天记录">
+        <button
+          type="button"
+          aria-label="搜索聊天记录"
+          aria-pressed={mode === 'search'}
+          className={[
+            contextualButtonClass,
+            mode === 'search' ? 'bg-surface-muted text-accent' : '',
+          ].join(' ')}
+          onClick={() => setMode('search')}
+        >
+          <Search className="icon-stroke size-5" aria-hidden="true" />
+        </button>
+      </ActionTooltip>
+      <ActionTooltip content="发送消息">
+        <button
+          type="button"
+          aria-label="发送消息"
+          aria-pressed={mode === 'message'}
+          className={[
+            contextualButtonClass,
+            mode === 'message' ? 'bg-surface-muted text-accent' : '',
+          ].join(' ')}
+          onClick={() => {
+            if (mode !== 'message') setMode('message');
+            else content.message.onSubmit?.();
+          }}
+        >
+          <Send className="icon-stroke size-5" aria-hidden="true" />
+        </button>
+      </ActionTooltip>
     </>
   );
 }
 
+interface ToolbarMenuPosition {
+  left: number;
+  top?: number;
+  bottom?: number;
+}
+
+const TOOLBAR_MENU_MARGIN = 8;
+const TOOLBAR_MENU_OFFSET = 8;
+const TOOLBAR_MENU_DEFAULT_WIDTH = 144;
+const TOOLBAR_MENU_DEFAULT_HEIGHT = 160;
+
+function computeToolbarMenuPosition(
+  trigger: HTMLElement,
+  panel: HTMLElement | null,
+): ToolbarMenuPosition {
+  const rect = trigger.getBoundingClientRect();
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const width = panel?.offsetWidth || TOOLBAR_MENU_DEFAULT_WIDTH;
+  const height = panel?.offsetHeight || TOOLBAR_MENU_DEFAULT_HEIGHT;
+
+  const maxLeft = Math.max(TOOLBAR_MENU_MARGIN, viewportWidth - TOOLBAR_MENU_MARGIN - width);
+  const left = Math.min(Math.max(rect.right - width, TOOLBAR_MENU_MARGIN), maxLeft);
+
+  const spaceAbove = rect.top - TOOLBAR_MENU_OFFSET - TOOLBAR_MENU_MARGIN;
+  const spaceBelow = viewportHeight - rect.bottom - TOOLBAR_MENU_OFFSET - TOOLBAR_MENU_MARGIN;
+
+  if (spaceAbove < height && spaceBelow > spaceAbove) {
+    const maxTop = Math.max(TOOLBAR_MENU_MARGIN, viewportHeight - TOOLBAR_MENU_MARGIN - height);
+    const top = Math.min(Math.max(rect.bottom + TOOLBAR_MENU_OFFSET, TOOLBAR_MENU_MARGIN), maxTop);
+    return { left, top };
+  }
+
+  const bottom = Math.max(TOOLBAR_MENU_MARGIN, viewportHeight - rect.top + TOOLBAR_MENU_OFFSET);
+  return { left, bottom };
+}
+
 export function AppToolbarControls({ definition }: { definition: AppToolbarDefinition }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const [menuPosition, setMenuPosition] = useState<ToolbarMenuPosition | null>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
   const content = definition.content;
+
+  const updateMenuPosition = useCallback(() => {
+    if (!menuTriggerRef.current) return;
+    setMenuPosition(computeToolbarMenuPosition(menuTriggerRef.current, menuPanelRef.current));
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    updateMenuPosition();
+  }, [menuOpen, definition.menu?.items.length, updateMenuPosition]);
 
   useEffect(() => {
     if (!menuOpen) return;
 
+    const unregisterEscape = registerTopOverlay(() => {
+      setMenuOpen(false);
+      menuTriggerRef.current?.focus();
+    });
     const closeOnOutsidePointer = (event: PointerEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false);
+      const target = event.target as Node;
+      if (menuTriggerRef.current?.contains(target) || menuPanelRef.current?.contains(target)) {
+        return;
+      }
+      setMenuOpen(false);
     };
 
     document.addEventListener('pointerdown', closeOnOutsidePointer);
-    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('resize', updateMenuPosition);
+    window.addEventListener('scroll', updateMenuPosition, true);
     return () => {
+      unregisterEscape();
       document.removeEventListener('pointerdown', closeOnOutsidePointer);
-      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('resize', updateMenuPosition);
+      window.removeEventListener('scroll', updateMenuPosition, true);
     };
-  }, [menuOpen]);
+  }, [menuOpen, updateMenuPosition]);
 
   const menu = definition.menu ? (
-    <div ref={menuRef} className="relative shrink-0">
-      <button
-        type="button"
-        aria-label={definition.menu.label}
-        title={definition.menu.label}
-        aria-expanded={menuOpen}
-        aria-haspopup="menu"
-        className={contextualButtonClass}
-        onClick={() => setMenuOpen((open) => !open)}
-      >
-        <Plus className="icon-stroke size-5" aria-hidden="true" />
-      </button>
-      {menuOpen ? (
-        <div
-          role="menu"
+    <div className="relative shrink-0">
+      <ActionTooltip content={definition.menu.label}>
+        <button
+          ref={menuTriggerRef}
+          type="button"
           aria-label={definition.menu.label}
-          className="absolute right-0 bottom-full mb-2 w-36 rounded-overlay border border-border bg-surface p-1 shadow-md"
+          aria-expanded={menuOpen}
+          aria-haspopup="menu"
+          className={contextualButtonClass}
+          onClick={() => {
+            if (!menuOpen && menuTriggerRef.current) {
+              setMenuPosition(
+                computeToolbarMenuPosition(menuTriggerRef.current, menuPanelRef.current),
+              );
+            }
+            setMenuOpen((open) => !open);
+          }}
         >
-          {definition.menu.items.map((item) => (
-            <button
-              type="button"
-              role="menuitem"
-              key={item.id}
-              className={[
-                'block w-full cursor-pointer rounded-control px-2.5 py-1.5 text-left text-sm hover:bg-surface-muted',
-                item.active ? 'text-accent' : 'text-text',
-              ].join(' ')}
-              onClick={() => {
-                item.onSelect();
-                setMenuOpen(false);
+          <Plus className="icon-stroke size-5" aria-hidden="true" />
+        </button>
+      </ActionTooltip>
+      {menuOpen && menuPosition
+        ? createPortal(
+            <div
+              ref={menuPanelRef}
+              role="menu"
+              aria-label={definition.menu.label}
+              style={{
+                left: menuPosition.left,
+                top: menuPosition.top,
+                bottom: menuPosition.bottom,
               }}
+              className="fixed z-60 w-36 rounded-overlay border border-border bg-surface p-1 shadow-md"
             >
-              {item.label}
-            </button>
-          ))}
-        </div>
-      ) : null}
+              {definition.menu.items.map((item) => (
+                <button
+                  type="button"
+                  role="menuitem"
+                  key={item.id}
+                  className={[
+                    'block w-full cursor-pointer rounded-control px-2.5 py-1.5 text-left text-sm font-medium outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                    item.active ? 'text-accent' : 'text-text',
+                  ].join(' ')}
+                  onClick={() => {
+                    item.onSelect();
+                    setMenuOpen(false);
+                  }}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   ) : null;
 
   return (
     <>
       {definition.leadingAction ? (
-        <button
-          type="button"
-          aria-label={definition.leadingAction.label}
-          title={definition.leadingAction.label}
-          className={contextualButtonClass}
-          onClick={definition.leadingAction.onTrigger}
-        >
-          <ToolbarIcon icon={definition.leadingAction.icon} />
-        </button>
+        <ActionTooltip content={definition.leadingAction.label}>
+          <button
+            type="button"
+            aria-label={definition.leadingAction.label}
+            className={contextualButtonClass}
+            onClick={definition.leadingAction.onTrigger}
+          >
+            <ToolbarIcon icon={definition.leadingAction.icon} />
+          </button>
+        </ActionTooltip>
       ) : null}
       {content?.kind === 'chat-switcher' ? (
         <ChatSwitcher content={content} />
@@ -380,20 +411,17 @@ export function AppToolbarSurface({
   placement?: AppToolbarPlacement;
   children?: ReactNode;
 }) {
+  if (mode === 'hidden' || !children) return null;
   const visibility = placement === 'docked' ? 'flex' : 'hidden lg:flex';
 
   return (
     <footer
       aria-label="页面工具栏"
-      className={
-        mode === 'hidden'
-          ? 'hidden'
-          : [
-              'pointer-events-none fixed inset-x-0 z-40 justify-center transition-all duration-300 ease-out motion-reduce:transition-none',
-              visibility,
-              placement === 'docked' ? 'bottom-0 px-0' : 'bottom-3 px-3',
-            ].join(' ')
-      }
+      className={[
+        'pointer-events-none fixed inset-x-0 z-40 justify-center transition-all duration-300 ease-out motion-reduce:transition-none',
+        visibility,
+        placement === 'docked' ? 'bottom-0 px-0' : 'bottom-3 px-3',
+      ].join(' ')}
     >
       <div
         className={[
@@ -404,7 +432,7 @@ export function AppToolbarSurface({
         ].join(' ')}
       >
         <div className="mx-auto flex min-h-10 w-full max-w-3xl items-stretch divide-x divide-border-subtle">
-          {children ?? (mode === 'chat' ? <ChatTools /> : <HomeTools />)}
+          {children}
         </div>
       </div>
     </footer>
@@ -422,17 +450,14 @@ export function AppToolbar() {
 
   if (!host) return null;
   const definition = activeEntry?.definition;
-  if (definition && !definition.leadingAction && !definition.content && !definition.menu) {
+  if (!definition || (!definition.leadingAction && !definition.content && !definition.menu)) {
     return null;
   }
   const mode = resolveAppToolbarMode(pathname);
+  if (mode === 'hidden') return null;
   return createPortal(
-    <AppToolbarSurface
-      key={activeEntry ? 'context-toolbar' : `default-${mode}`}
-      mode={mode}
-      placement={activeEntry?.definition.placement}
-    >
-      {activeEntry ? <AppToolbarControls definition={activeEntry.definition} /> : null}
+    <AppToolbarSurface key="context-toolbar" mode={mode} placement={definition.placement}>
+      <AppToolbarControls definition={definition} />
     </AppToolbarSurface>,
     host,
   );

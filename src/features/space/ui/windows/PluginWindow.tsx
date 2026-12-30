@@ -8,6 +8,7 @@ import {
   windowContext as fetchWindowContext,
 } from '@/api';
 import type { Room, Window as PluginWindowManifest } from '@/api/model';
+import { Select } from '@/components/ui/select';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { realtimeCoordinator, useRoomRealtime } from '@/lib/realtimeClient';
 import {
@@ -31,6 +32,31 @@ interface LoadedPluginBundle {
 export interface PluginFocusCharacterRequest {
   roomCharacterId: string;
   requestId: number;
+}
+
+const COMMON_WINDOW_TITLES: Readonly<Record<string, string>> = {
+  sheet: '角色卡',
+  character: '角色卡',
+  character_sheet: '角色卡',
+  rule: '规则面板',
+  rules: '规则面板',
+  reference: '规则速查',
+  dice: '掷骰工具',
+  combat: '战斗面板',
+};
+
+function formatPluginWindowTitle(
+  win: PluginWindowManifest & { title?: string; label?: string },
+): string {
+  const declared = win.title?.trim() || win.label?.trim();
+  if (declared) return declared;
+  const known = COMMON_WINDOW_TITLES[win.windowId.toLowerCase()];
+  if (known) return known;
+  return win.windowId
+    .split(/[_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }
 
 export function PluginWindow({
@@ -249,18 +275,17 @@ export function PluginWindow({
             {bundle ? `${bundle.pluginId} v${bundle.pluginVersion}` : '规则沙箱'}
           </span>
           {bundle && bundle.windows.length > 1 ? (
-            <select
+            <Select
+              size="sm"
               aria-label="切换插件子窗口"
               value={bundle.windowId}
-              onChange={(e) => setSelectedWindowId(e.target.value)}
-              className="cursor-pointer rounded-control bg-surface-muted/70 px-2 py-0.5 text-xs text-text outline-none hover:bg-surface-muted"
-            >
-              {bundle.windows.map((w) => (
-                <option key={w.windowId} value={w.windowId}>
-                  {w.windowId}
-                </option>
-              ))}
-            </select>
+              onValueChange={setSelectedWindowId}
+              className="w-auto min-w-28 py-1"
+              options={bundle.windows.map((w) => ({
+                value: w.windowId,
+                label: formatPluginWindowTitle(w),
+              }))}
+            />
           ) : null}
         </div>
         <button

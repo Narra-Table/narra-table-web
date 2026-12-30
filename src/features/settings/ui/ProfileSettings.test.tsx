@@ -80,5 +80,11 @@ describe('ProfileSettings', () => {
         },
       });
     });
+
+    // Logout requires confirmation via ConfirmDialog
+    fireEvent.click(screen.getByRole('button', { name: '登出' }));
+    expect(logoutMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认登出' }));
+    expect(logoutMutate).toHaveBeenCalledOnce();
   });
 });

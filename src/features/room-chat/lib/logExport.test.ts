@@ -323,9 +323,8 @@ describe('logExport formatting & filtering', () => {
         messageId: 'm-ooc',
         createdAt: '2026-06-15T12:02:00Z',
         senderSnapshot: { name: '苏晚', avatar: '' },
-        blocks: [
-          { type: 'paragraph', children: [{ type: 'text', text: '（场外确认下检定难度）' }] },
-        ],
+        ooc: true,
+        blocks: [{ type: 'paragraph', children: [{ type: 'text', text: '场外确认下检定难度' }] }],
       }),
       makeMessage({
         messageId: 'm-result',
@@ -596,30 +595,39 @@ describe('fetchAllRoomMessages pagination', () => {
 });
 
 describe('OOC & paragraph text helpers', () => {
-  it('detects OOC messages starting with half-width or full-width parentheses but ignores commands and invocations', () => {
-    expect(
-      isOocMessage([{ type: 'paragraph', children: [{ type: 'text', text: '(场外问一下)' }] }]),
-    ).toBe(true);
-    expect(
-      isOocMessage([
-        { type: 'paragraph', children: [{ type: 'text', text: '  （等等我查下卡）' }] },
-      ]),
-    ).toBe(true);
-    expect(
-      isOocMessage([{ type: 'paragraph', children: [{ type: 'text', text: '.r 1d100' }] }]),
-    ).toBe(false);
-    expect(
-      isOocMessage([{ type: 'paragraph', children: [{ type: 'text', text: '。ra 侦查' }] }]),
-    ).toBe(false);
-    expect(
-      isOocMessage(
-        [{ type: 'paragraph', children: [{ type: 'text', text: '(看似括号但带指令)' }] }],
-        'inv-1',
-      ),
-    ).toBe(false);
-    expect(isOocMessage([{ type: 'image', source: { kind: 'asset', assetId: 'img-1' } }])).toBe(
-      false,
-    );
+  it('determines OOC strictly from persisted message.ooc while ignoring rule results and invocations', () => {
+    expect(isOocMessage({ ooc: true, source: 'user' })).toBe(true);
+    expect(isOocMessage({ ooc: false, source: 'user' })).toBe(false);
+    expect(isOocMessage({ source: 'user' })).toBe(false);
+    expect(isOocMessage({ ooc: true, source: 'user', invocationId: 'inv-1' })).toBe(false);
+    expect(isOocMessage({ ooc: true, source: 'result' })).toBe(false);
+    expect(isOocMessage(null)).toBe(false);
+  });
+
+  it('filters persisted OOC messages during export when excludeOoc is enabled while keeping parenthesized IC speech', () => {
+    const icWithParens = makeMessage({
+      messageId: 'm-ic-parens',
+      ooc: false,
+      blocks: [
+        { type: 'paragraph', children: [{ type: 'text', text: '（他默不作声地退后一步）' }] },
+      ],
+    });
+    const plainOoc = makeMessage({
+      messageId: 'm-plain-ooc',
+      ooc: true,
+      blocks: [{ type: 'paragraph', children: [{ type: 'text', text: '大家先休息五分钟' }] }],
+    });
+
+    const filtered = formatMessagesAsText([icWithParens, plainOoc], {
+      includeTimestamp: false,
+      includeAudience: false,
+      skipEmptyOrDeleted: true,
+      excludeOoc: true,
+      exportedAt: new Date('2026-06-15T14:00:00Z'),
+    });
+    expect(filtered).toContain('共 1 条消息');
+    expect(filtered).toContain('（他默不作声地退后一步）');
+    expect(filtered).not.toContain('大家先休息五分钟');
   });
 
   it('extracts only paragraph plain text for clipboard copying', () => {

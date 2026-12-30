@@ -14,8 +14,10 @@ import { CharacterInputKind, type Character, type Space } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
+import { Select, type SelectOption } from '@/components/ui/select';
 import { CharacterEditorDialog, countConfiguredCopywritingKeys } from '@/features/characters';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
+import { cn } from '@/lib/classNames';
 
 type SectionNotice = {
   kind: 'success' | 'error';
@@ -226,6 +228,32 @@ export function DiceMaidSettingsSection({
     }
   }
 
+  const botMaskOptions = useMemo<SelectOption[]>(() => {
+    const list: SelectOption[] = [{ value: '', label: '默认（使用插件名，不绑定面具）' }];
+    if (
+      selectedBotMaskId &&
+      !allMaskOptions.some((option) => option.maskId === selectedBotMaskId)
+    ) {
+      list.push({
+        value: selectedBotMaskId,
+        label: `已绑定面具（${selectedBotMaskId}）`,
+      });
+    }
+    for (const mask of matchedMaskOptions) {
+      list.push({
+        value: mask.maskId,
+        label: `${mask.name} · ${mask.avatarCount} 差分 · 已配 ${space.pluginId} 骰娘卡`,
+      });
+    }
+    for (const mask of otherMaskOptions) {
+      list.push({
+        value: mask.maskId,
+        label: `${mask.name} · ${mask.avatarCount} 差分`,
+      });
+    }
+    return list;
+  }, [allMaskOptions, matchedMaskOptions, otherMaskOptions, selectedBotMaskId, space.pluginId]);
+
   if (!isOwner) {
     return (
       <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
@@ -255,10 +283,6 @@ export function DiceMaidSettingsSection({
     );
   }
 
-  const hasUnknownBoundMask =
-    Boolean(selectedBotMaskId) &&
-    !allMaskOptions.some((option) => option.maskId === selectedBotMaskId);
-
   return (
     <section className="flex flex-col gap-3.5 border-t border-border-subtle pt-4">
       <div className="flex items-center gap-1.5">
@@ -266,57 +290,37 @@ export function DiceMaidSettingsSection({
         <p className="text-sm font-medium text-text">骰娘设置</p>
       </div>
 
-      {notice ? (
-        <p
-          role={notice.kind === 'error' ? 'alert' : 'status'}
-          className={
-            notice.kind === 'error'
-              ? 'rounded-control bg-danger/10 px-3 py-2 text-xs text-danger'
-              : 'rounded-control bg-success/10 px-3 py-2 text-xs text-success'
-          }
-        >
-          {notice.text}
-        </p>
-      ) : null}
+      <div
+        role={notice ? (notice.kind === 'error' ? 'alert' : 'status') : undefined}
+        aria-live="polite"
+        className={cn(
+          'flex min-h-7 items-center rounded-control px-3 py-1 text-xs transition-colors',
+          notice
+            ? notice.kind === 'error'
+              ? 'bg-danger/10 text-danger'
+              : 'bg-success/10 text-success'
+            : 'select-none bg-transparent text-transparent',
+        )}
+      >
+        {notice?.text ?? '\u00A0'}
+      </div>
 
       {/* 1. Space default Dice Maid mask */}
       <Field>
         <FieldLabel htmlFor="space-settings-bot-mask">空间默认骰娘面具</FieldLabel>
-        <select
+        <Select
           id="space-settings-bot-mask"
+          size="sm"
           aria-label="空间默认骰娘面具"
           value={selectedBotMaskId}
-          onChange={(event) => setSelectedBotMaskId(event.target.value)}
+          onValueChange={setSelectedBotMaskId}
+          options={botMaskOptions}
           disabled={busy}
-          className="w-full cursor-pointer rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-xs text-text outline-none focus:border-accent"
-        >
-          <option value="">默认（使用插件名，不绑定面具）</option>
-          {hasUnknownBoundMask ? (
-            <option value={selectedBotMaskId}>已绑定面具（{selectedBotMaskId}）</option>
-          ) : null}
-          {matchedMaskOptions.length > 0 ? (
-            <optgroup label={`已配 ${space.pluginId} 骰娘卡`}>
-              {matchedMaskOptions.map((mask) => (
-                <option key={mask.maskId} value={mask.maskId}>
-                  {mask.name} · {mask.avatarCount} 差分 · 已配 {space.pluginId} 骰娘卡
-                </option>
-              ))}
-            </optgroup>
-          ) : null}
-          {otherMaskOptions.length > 0 ? (
-            <optgroup label={matchedMaskOptions.length > 0 ? '其他面具' : '可用面具'}>
-              {otherMaskOptions.map((mask) => (
-                <option key={mask.maskId} value={mask.maskId}>
-                  {mask.name} · {mask.avatarCount} 差分
-                </option>
-              ))}
-            </optgroup>
-          ) : null}
-        </select>
+        />
       </Field>
 
       {/* 2. Allow custom role bot mask toggle */}
-      <label className="flex cursor-pointer items-start gap-2.5 rounded-control border border-border-subtle bg-surface-muted/25 px-3 py-2.5">
+      <label className="flex cursor-pointer items-start gap-2.5 py-1">
         <input
           id="space-settings-allow-custom-bot"
           type="checkbox"
@@ -328,7 +332,7 @@ export function DiceMaidSettingsSection({
         <span className="flex flex-col gap-0.5">
           <span className="text-xs font-medium text-text">允许角色面具使用专属骰娘</span>
           <span className="text-2xs text-text-muted">
-            开启后，若玩家在面具工作室为其角色设置了专属骰娘面具，该角色触发掷骰时将优先由其专属骰娘回复。
+            开启后，角色面具绑定的专属骰娘将优先回复该角色的掷骰。
           </span>
         </span>
       </label>
@@ -346,70 +350,66 @@ export function DiceMaidSettingsSection({
 
       {/* 3. Current rule Dice Maid copywriting card status & quick editor */}
       {selectedOwnerMask ? (
-        <div className="flex flex-col gap-2.5 rounded-card border border-border-subtle bg-surface-muted/30 p-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-semibold text-text">
-                  当前规则骰娘文案卡（{selectedOwnerMask.name}）
-                </span>
-                <Badge variant="info">{space.pluginId}</Badge>
-              </div>
-              {matchingDicemaidSummary ? (
-                <p className="mt-1 text-xs text-text-muted">
-                  已挂载「<span className="text-text">{matchingDicemaidSummary.name}</span>」
-                  {matchingDicemaidStats
-                    ? matchingDicemaidStats.eventCount > 0
-                      ? ` · 已配 ${matchingDicemaidStats.eventCount} 个事件（${matchingDicemaidStats.lineCount} 条台词）`
-                      : ' · 暂无自定义台词'
-                    : ''}
-                </p>
-              ) : (
-                <p className="mt-1 text-xs text-text-muted">
-                  该面具尚未挂载 {space.pluginId}{' '}
-                  规则的骰娘文案卡，当前仅使用面具外观与规则默认判定输出。
-                </p>
-              )}
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle pt-3">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-text">
+                {selectedOwnerMask.name} · 骰娘文案卡
+              </span>
+              <Badge variant="info">{space.pluginId}</Badge>
             </div>
-
             {matchingDicemaidSummary ? (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy || !matchingDicemaidFullCard}
-                onClick={() => {
-                  if (matchingDicemaidFullCard) {
-                    setEditingDicemaidCard(matchingDicemaidFullCard);
-                  }
-                }}
-              >
-                <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
-                编辑骰娘文案卡
-              </Button>
+              <p className="mt-1 text-xs text-text-muted">
+                已挂载「<span className="text-text">{matchingDicemaidSummary.name}</span>」
+                {matchingDicemaidStats
+                  ? matchingDicemaidStats.eventCount > 0
+                    ? ` · ${matchingDicemaidStats.eventCount} 个事件 · ${matchingDicemaidStats.lineCount} 条台词`
+                    : ' · 暂无自定义台词'
+                  : ''}
+              </p>
             ) : (
-              <Button
-                size="sm"
-                variant="secondary"
-                disabled={busy}
-                onClick={() =>
-                  setCreatingDicemaidForMask({
-                    maskId: selectedOwnerMask.maskId,
-                    maskName: selectedOwnerMask.name,
-                  })
-                }
-              >
-                <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                为此面具新建本规则骰娘卡
-              </Button>
+              <p className="mt-1 text-xs text-text-muted">
+                尚未挂载 {space.pluginId} 骰娘文案卡，当前使用规则默认判定输出。
+              </p>
             )}
           </div>
+
+          {matchingDicemaidSummary ? (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy || !matchingDicemaidFullCard}
+              onClick={() => {
+                if (matchingDicemaidFullCard) {
+                  setEditingDicemaidCard(matchingDicemaidFullCard);
+                }
+              }}
+            >
+              <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
+              编辑骰娘文案卡
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() =>
+                setCreatingDicemaidForMask({
+                  maskId: selectedOwnerMask.maskId,
+                  maskName: selectedOwnerMask.name,
+                })
+              }
+            >
+              <Plus className="icon-stroke size-3.5" aria-hidden="true" />
+              为此面具新建本规则骰娘卡
+            </Button>
+          )}
         </div>
       ) : null}
 
       {/* 4. House rule independence tip */}
       <p className="text-2xs text-text-muted">
-        提示：房规设置（如 <code className="font-mono text-text">.setcoc</code>{' '}
-        等规则指令）属于空间级规则配置，独立于骰娘面具与文案卡存储；切换骰娘不会重置房规或角色卡数据。
+        房规配置属于空间级规则状态，切换骰娘面具或文案卡不会重置房规与角色卡数据。
       </p>
 
       {editingDicemaidCard ? (

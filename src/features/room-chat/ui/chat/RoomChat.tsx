@@ -25,12 +25,15 @@ import {
 } from '@/api';
 import type { UpdateMessagePresentation } from '@/api/model';
 import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { ApiError, getApiErrorCode, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { queryClient } from '@/lib/queryClient';
 import { useRoomRealtime } from '@/lib/realtimeClient';
+import { setActiveWindowInstance, useShortcutLayer } from '@/lib/shortcuts';
 import { useMessageLocator } from '../../hooks/useMessageLocator';
 import { useReadingScroll } from '../../hooks/useReadingScroll';
+import { CHAT_SHORTCUT_SCOPE, ensureChatShortcutsRegistered } from '../../model/chatShortcuts';
 import {
   buildMessageBlocks,
   extractDraftFromBlocks,
@@ -58,6 +61,7 @@ import { PresenceBar, type PresenceBarHandle } from './PresenceBar';
 import { SaveClueFromMessageDialog } from './SaveClueFromMessageDialog';
 
 export interface RoomChatProps {
+  windowId?: string;
   roomId: string;
   spaceId?: string;
   spaceUnveiledAt?: string;
@@ -96,6 +100,7 @@ function writeChatViewStyle(style: ChatViewStyle): void {
 }
 
 export function RoomChat({
+  windowId,
   roomId,
   spaceId,
   spaceUnveiledAt,
@@ -255,6 +260,25 @@ export function RoomChat({
       searchInputRef.current?.focus();
     }
   }, [searchBarOpen]);
+
+  const resolvedWindowId = windowId ?? roomId;
+  ensureChatShortcutsRegistered();
+
+  useShortcutLayer({
+    scopeId: CHAT_SHORTCUT_SCOPE.id,
+    tier: 'window',
+    instanceId: resolvedWindowId,
+    enabled: joined,
+    handlers: {
+      'chat.focusSearch': () => {
+        setSearchBarOpen(true);
+        queueMicrotask(() => {
+          searchInputRef.current?.focus();
+        });
+        return true;
+      },
+    },
+  });
 
   // Debounce server-side search query (300ms)
   useEffect(() => {
@@ -477,6 +501,7 @@ export function RoomChat({
   async function handleConfirmPresentation(
     message: RoomMessage,
     presentation: UpdateMessagePresentation,
+    ooc: boolean,
   ) {
     if (savingPresentation) return;
     setSavingPresentation(true);
@@ -485,6 +510,7 @@ export function RoomChat({
         await editMessageApi(message.messageId, {
           expectedRevision: message.revision,
           presentation,
+          ooc,
         }),
       );
       setPresentationTarget(null);
@@ -779,6 +805,7 @@ export function RoomChat({
       presentation: payload.presentation,
       blocks,
       audience: payload.audience,
+      ooc: payload.ooc,
       ...(payload.quoteMessageId ? { quoteMessageId: payload.quoteMessageId } : {}),
     });
     presenceRef.current?.notifySubmitted();
@@ -814,7 +841,7 @@ export function RoomChat({
     return (
       <div className="flex h-full min-h-0 flex-1 flex-col items-center justify-center gap-4 bg-app-bg p-6 text-center">
         <p className="max-w-sm text-sm text-text-muted">
-          你尚未加入该房间。根据空间隐私与隔离规则，加入房间后即可实时同步发言、角色卡与规则结算。
+          尚未加入此房间，加入后可查看并参与实时发言。
         </p>
         {onJoinRoom ? (
           <button
@@ -878,8 +905,12 @@ export function RoomChat({
         ? '实时连接已断开'
         : null;
 
+  const searchExpandedInHeader = searchBarOpen || localQuery.length > 0;
+
   return (
     <div
+      onPointerDownCapture={() => setActiveWindowInstance(resolvedWindowId)}
+      onFocusCapture={() => setActiveWindowInstance(resolvedWindowId)}
       onDragEnter={handleContainerDragEnter}
       onDragOver={handleContainerDragOver}
       onDragLeave={handleContainerDragLeave}
@@ -889,17 +920,24 @@ export function RoomChat({
         dragOver && 'ring-2 ring-accent ring-inset',
       )}
     >
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-4">
+      <div className="@container flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border-subtle bg-surface px-3 @sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <span className="truncate text-xs font-semibold text-text">
             {roomName ? roomName : '房间对话'}
           </span>
-          <span className="shrink-0 text-2xs text-text-muted">{realtime.messages.length} 条</span>
+          <span
+            className={cn(
+              'shrink-0 text-2xs text-text-muted',
+              searchExpandedInHeader ? 'hidden @md:inline' : 'hidden @xs:inline',
+            )}
+          >
+            {realtime.messages.length} 条
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
           {/* Collapsible Chat Search Field */}
-          {searchBarOpen || localQuery.length > 0 ? (
+          {searchExpandedInHeader ? (
             <div className="flex items-center gap-1.5 rounded-control border border-accent/60 bg-app-bg px-2 py-1">
               <Search aria-hidden="true" className="icon-stroke size-3.5 shrink-0 text-accent" />
               <input
@@ -915,7 +953,7 @@ export function RoomChat({
                   }
                 }}
                 placeholder="搜索消息…"
-                className="w-28 bg-transparent text-xs text-text outline-none placeholder:text-text-muted sm:w-40"
+                className="w-24 bg-transparent text-xs text-text outline-none placeholder:text-text-muted @xs:w-32 @md:w-44"
               />
               <button
                 type="button"
@@ -930,52 +968,57 @@ export function RoomChat({
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              aria-label="搜索聊天记录"
-              title="搜索聊天记录"
-              onClick={() => setSearchBarOpen(true)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
-            >
-              <Search className="icon-stroke size-3.5" />
-              <span className="hidden sm:inline">搜索</span>
-            </button>
+            <ActionTooltip content="搜索消息">
+              <button
+                type="button"
+                aria-label="搜索聊天记录"
+                onClick={() => setSearchBarOpen(true)}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-control px-2 py-1 text-xs font-medium text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+              >
+                <Search className="icon-stroke size-3.5" />
+                <span className="hidden @sm:inline">搜索</span>
+              </button>
+            </ActionTooltip>
           )}
 
           {/* Reading / Classic TRPG Stream Toggle */}
-          <button
-            type="button"
-            aria-label="切换聊天视图样式"
-            aria-pressed={viewStyle === 'classic'}
-            title={
-              viewStyle === 'bubble'
-                ? '当前：气泡流（点击切换为传统跑团流）'
-                : '当前：传统跑团流（点击切换为气泡流）'
-            }
-            onClick={toggleViewStyle}
-            className={cn(
-              'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-xs font-medium transition-colors',
-              viewStyle === 'classic'
-                ? 'bg-accent/12 text-accent'
-                : 'text-text-muted hover:bg-surface-muted hover:text-text',
-            )}
-          >
-            {viewStyle === 'bubble' ? (
-              <MessageSquare aria-hidden="true" className="icon-stroke size-3.5" />
-            ) : (
-              <ScrollText aria-hidden="true" className="icon-stroke size-3.5" />
-            )}
-            <span>{viewStyle === 'bubble' ? '气泡流' : '跑团流'}</span>
-          </button>
+          <ActionTooltip content={viewStyle === 'bubble' ? '切换跑团流' : '切换气泡流'}>
+            <button
+              type="button"
+              aria-label="切换聊天视图样式"
+              aria-pressed={viewStyle === 'classic'}
+              onClick={toggleViewStyle}
+              className={cn(
+                'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                viewStyle === 'classic'
+                  ? 'bg-accent/12 text-accent'
+                  : 'text-text-muted hover:bg-surface-muted hover:text-text',
+              )}
+            >
+              {viewStyle === 'bubble' ? (
+                <MessageSquare aria-hidden="true" className="icon-stroke size-3.5" />
+              ) : (
+                <ScrollText aria-hidden="true" className="icon-stroke size-3.5" />
+              )}
+              <span className={searchExpandedInHeader ? 'hidden @md:inline' : 'hidden @sm:inline'}>
+                {viewStyle === 'bubble' ? '气泡流' : '跑团流'}
+              </span>
+            </button>
+          </ActionTooltip>
 
-          <button
-            type="button"
-            onClick={() => setExportOpen(true)}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-xs font-medium text-text-muted transition-colors hover:bg-surface-muted hover:text-text"
-          >
-            <Download className="icon-stroke size-3.5" />
-            导出记录
-          </button>
+          <ActionTooltip content="导出记录">
+            <button
+              type="button"
+              aria-label="导出记录"
+              onClick={() => setExportOpen(true)}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-2 py-1 text-xs font-medium text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+            >
+              <Download className="icon-stroke size-3.5" />
+              <span className={searchExpandedInHeader ? 'hidden @md:inline' : 'hidden @sm:inline'}>
+                导出记录
+              </span>
+            </button>
+          </ActionTooltip>
         </div>
       </div>
 
@@ -1003,9 +1046,7 @@ export function RoomChat({
           aria-label="消息多选操作栏"
           className="flex items-center justify-between gap-2 border-b border-accent/30 bg-accent/10 px-4 py-1.5 text-xs"
         >
-          <span className="font-medium text-accent">
-            已选 {selectedIds.length} 条消息 · 右键任意消息可将所选消息移动到其下方
-          </span>
+          <span className="font-medium text-accent">已选 {selectedIds.length} 条消息</span>
           <button
             type="button"
             onClick={() => setSelectedIds([])}
@@ -1045,7 +1086,7 @@ export function RoomChat({
           </button>
 
           {searchExpanded ? (
-            <div className="max-h-48 overflow-y-auto border-t border-border-subtle px-4 py-1.5">
+            <div className="scroll-thin max-h-48 overflow-y-auto border-t border-border-subtle px-4 py-1.5">
               {debouncedQuery !== trimmedQuery || searchQuery.isFetching ? (
                 <p className="py-2 text-center text-xs text-text-muted">正在检索全房间可见消息…</p>
               ) : searchQuery.isError ? (
@@ -1061,7 +1102,7 @@ export function RoomChat({
                       key={msg.messageId}
                       type="button"
                       onClick={() => jumpToMessage(msg.messageId)}
-                      className="flex w-full cursor-pointer flex-col gap-0.5 rounded-control px-2.5 py-1.5 text-left transition-colors hover:bg-surface-muted"
+                      className="flex w-full cursor-pointer flex-col gap-0.5 rounded-control px-2.5 py-1.5 text-left outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
                     >
                       <div className="flex items-center justify-between gap-2 text-2xs text-text-muted">
                         <span className="font-semibold text-text">{msg.senderSnapshot.name}</span>
@@ -1113,9 +1154,9 @@ export function RoomChat({
                   type="button"
                   disabled={realtime.loadingHistory}
                   onClick={() => void scroll.loadOlderPreserving()}
-                  className="cursor-pointer rounded-control px-3 py-1 text-xs text-text-muted transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
+                  className="cursor-pointer rounded-control px-3 py-1 text-xs text-text-muted outline-none transition-colors hover:bg-surface-muted hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
                 >
-                  {realtime.loadingHistory ? '正在加载更早的记录…' : '向上滚动或点击加载更早消息'}
+                  {realtime.loadingHistory ? '正在加载更早的记录…' : '加载更早消息'}
                 </button>
               </div>
             ) : null}
@@ -1125,9 +1166,7 @@ export function RoomChat({
             {!loadingInitial &&
             realtime.messages.length === 0 &&
             realtime.pendingOperations.length === 0 ? (
-              <p className="py-10 text-center text-sm text-text-muted">
-                房间已连接，写下第一段开场叙事或输入 `.r 1d100` 试试吧。
-              </p>
+              <p className="py-10 text-center text-sm text-text-muted">暂无消息</p>
             ) : null}
 
             {!loadingInitial ? (
@@ -1167,7 +1206,7 @@ export function RoomChat({
         {scroll.newCount > 0 ? (
           <button
             type="button"
-            className="absolute bottom-4 left-1/2 -translate-x-1/2 cursor-pointer rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-accent shadow-md transition hover:border-accent/60"
+            className="absolute bottom-4 left-1/2 -translate-x-1/2 cursor-pointer rounded-control border border-border bg-surface px-3.5 py-1.5 text-xs font-medium text-accent shadow-md transition hover:border-accent/60"
             onClick={scroll.jumpToBottom}
           >
             ↓ {scroll.newCount} 条新消息
@@ -1206,6 +1245,7 @@ export function RoomChat({
 
       <Composer
         ref={composerRef}
+        windowId={resolvedWindowId}
         roomId={roomId}
         currentUserName={currentUserName}
         currentUserId={currentUserId}
@@ -1295,7 +1335,9 @@ export function RoomChat({
           roomMasks={roomMasks}
           isOwner={isOwner}
           saving={savingPresentation}
-          onConfirm={(msg, presentation) => void handleConfirmPresentation(msg, presentation)}
+          onConfirm={(msg, presentation, ooc) =>
+            void handleConfirmPresentation(msg, presentation, ooc)
+          }
           onClose={() => setPresentationTarget(null)}
         />
       ) : null}

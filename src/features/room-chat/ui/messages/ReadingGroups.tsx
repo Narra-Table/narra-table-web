@@ -9,6 +9,8 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/classNames';
 import type { PendingRoomOperation } from '@/lib/realtimeClient';
 import {
@@ -66,6 +68,7 @@ function parseDraggedMessageIds(raw: string): string[] {
 
 function sameSpeakerAndAudience(left: RoomMessage, right: RoomMessage): boolean {
   if (left.source !== right.source) return false;
+  if (Boolean(left.ooc) !== Boolean(right.ooc)) return false;
   if (left.senderSnapshot.name !== right.senderSnapshot.name) return false;
   if (left.senderSnapshot.avatar !== right.senderSnapshot.avatar) return false;
   if (
@@ -448,35 +451,29 @@ function RecalledMessageRow({
         </button>
       ) : null}
       {message.canDelete && !frozen ? (
-        confirmClear ? (
-          <span className="inline-flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmClear(false);
-                onDelete(message);
-              }}
-              className="cursor-pointer font-medium text-danger transition-colors hover:underline"
-            >
-              确认清除
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmClear(false)}
-              className="cursor-pointer text-text-muted transition-colors hover:text-text"
-            >
-              取消
-            </button>
-          </span>
-        ) : (
+        <>
           <button
             type="button"
             onClick={() => setConfirmClear(true)}
-            className="cursor-pointer text-text-muted transition-colors hover:text-danger"
+            className="cursor-pointer font-medium text-text-muted transition-colors hover:text-danger"
           >
             清除占位
           </button>
-        )
+          <ConfirmDialog
+            open={confirmClear}
+            onOpenChange={setConfirmClear}
+            title="永久清除撤回占位"
+            description={`确定要永久清除「${message.senderSnapshot.name}」这条已撤回消息的占位记录吗？`}
+            consequence="永久清除后将从消息流中彻底移除，无法恢复。"
+            confirmLabel="确认清除"
+            cancelLabel="取消"
+            variant="destructive"
+            onConfirm={() => {
+              setConfirmClear(false);
+              onDelete(message);
+            }}
+          />
+        </>
       ) : null}
     </article>
   );
@@ -598,21 +595,22 @@ function MessageDragHandle({
   onDragEnd: () => void;
 }) {
   return (
-    <button
-      type="button"
-      draggable
-      title="拖动排序"
-      aria-label="拖动调整消息顺序"
-      onClick={(event) => event.stopPropagation()}
-      onDragStart={onDragStart}
-      onDragEnd={onDragEnd}
-      className={cn(
-        'grid size-5 shrink-0 cursor-grab place-items-center rounded-sm text-text-muted transition-opacity hover:bg-surface-muted hover:text-text focus-visible:opacity-100 active:cursor-grabbing',
-        visible ? 'opacity-70' : 'opacity-0 group-hover:opacity-70',
-      )}
-    >
-      <GripVertical aria-hidden="true" className="icon-stroke size-3.5" />
-    </button>
+    <ActionTooltip content="拖动排序">
+      <button
+        type="button"
+        draggable
+        aria-label="拖动调整消息顺序"
+        onClick={(event) => event.stopPropagation()}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+        className={cn(
+          'grid size-5 shrink-0 cursor-grab place-items-center rounded-sm text-text-muted outline-none transition-opacity hover:bg-surface-muted hover:text-text focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent active:cursor-grabbing',
+          visible ? 'opacity-70' : 'opacity-0 group-hover:opacity-70',
+        )}
+      >
+        <GripVertical aria-hidden="true" className="icon-stroke size-3.5" />
+      </button>
+    </ActionTooltip>
   );
 }
 
@@ -691,7 +689,7 @@ function SpeechGroupView({
   const canReorderMsg = (message: RoomMessage) => canSend && !frozen && !message.recalled;
 
   const isBubble = viewStyle === 'bubble';
-  const headOoc = isOocMessage(head.blocks, head.invocationId);
+  const headOoc = isOocMessage(head);
   const canEditHeadPresentation =
     canSend && !frozen && head.canEdit && head.source !== 'result' && Boolean(onChangePresentation);
   const isSingleMessage = group.messages.length === 1;
@@ -740,14 +738,15 @@ function SpeechGroupView({
   const avatarSizeClass = isBubble ? 'size-9 rounded-full' : 'size-10 rounded-control';
 
   const senderNameNode = canEditHeadPresentation ? (
-    <button
-      type="button"
-      title="点击更换面具/差分头像"
-      onClick={() => onChangePresentation?.(head)}
-      className="cursor-pointer text-left text-sm font-semibold text-text transition-colors hover:text-accent hover:underline"
-    >
-      {head.senderSnapshot.name}
-    </button>
+    <ActionTooltip content="更换面具与差分">
+      <button
+        type="button"
+        onClick={() => onChangePresentation?.(head)}
+        className="cursor-pointer rounded-sm text-left text-sm font-semibold text-text outline-none transition-colors hover:text-accent hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+      >
+        {head.senderSnapshot.name}
+      </button>
+    </ActionTooltip>
   ) : (
     <span className="text-sm font-semibold text-text">{head.senderSnapshot.name}</span>
   );
@@ -765,259 +764,281 @@ function SpeechGroupView({
         group.messages.some((m) => m.messageId === highlightId) &&
           'bg-accent/10 ring-1 ring-accent/40',
         headSelected && isSingleMessage && 'bg-accent/12 ring-1 ring-accent/50',
-        headDropPlacement === 'before' && 'border-t-2 border-accent',
-        headDropPlacement === 'after' && 'border-b-2 border-accent',
       )}
     >
       {(revealed) => (
-        <div className="flex items-start gap-3">
-          {headReorderable ? (
-            <div className="absolute top-3.5 left-1">
-              <MessageDragHandle
-                visible={multiSelectMode || revealed}
-                onDragStart={(event) => onDragStartMessage(head, event)}
-                onDragEnd={onDragEndMessage}
-              />
-            </div>
-          ) : null}
-
-          {multiSelectMode && canReorderMsg(head) ? (
-            <input
-              type="checkbox"
-              aria-label={`选择消息 ${head.senderSnapshot.name}`}
-              checked={headSelected}
-              onChange={() => onToggleSelect?.(head)}
-              className="mt-3 shrink-0 cursor-pointer accent-accent"
+        <>
+          {headDropPlacement ? (
+            <div
+              aria-hidden="true"
+              data-drop-indicator={headDropPlacement}
+              className={cn(
+                'pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-accent',
+                headDropPlacement === 'before' ? 'top-0' : 'bottom-0',
+              )}
             />
           ) : null}
+          <div className="flex items-start gap-3">
+            {headReorderable ? (
+              <div className="absolute top-3.5 left-1">
+                <MessageDragHandle
+                  visible={multiSelectMode || revealed}
+                  onDragStart={(event) => onDragStartMessage(head, event)}
+                  onDragEnd={onDragEndMessage}
+                />
+              </div>
+            ) : null}
 
-          <div
-            className="shrink-0 pt-0.5"
-            onClick={(event) => handleSelectClick(head, event)}
-            onContextMenu={(event) => handleContextMenu(head, event)}
-          >
-            {canEditHeadPresentation ? (
-              <button
-                type="button"
-                aria-label={`更换 ${head.senderSnapshot.name} 的面具或差分头像`}
-                title="点击更换面具/差分头像"
-                onClick={() => onChangePresentation?.(head)}
-                className="block shrink-0 cursor-pointer transition hover:scale-[1.03] hover:opacity-90"
-              >
-                <SenderAvatar sender={head.senderSnapshot} sizeClass={avatarSizeClass} />
-              </button>
-            ) : (
-              <SenderAvatar sender={head.senderSnapshot} sizeClass={avatarSizeClass} />
-            )}
-          </div>
+            {multiSelectMode && canReorderMsg(head) ? (
+              <input
+                type="checkbox"
+                aria-label={`选择消息 ${head.senderSnapshot.name}`}
+                checked={headSelected}
+                onChange={() => onToggleSelect?.(head)}
+                className="mt-3 shrink-0 cursor-pointer accent-accent"
+              />
+            ) : null}
 
-          <div className="min-w-0 flex-1">
             <div
-              className="flex items-start justify-between gap-2"
+              className="shrink-0 pt-0.5"
               onClick={(event) => handleSelectClick(head, event)}
               onContextMenu={(event) => handleContextMenu(head, event)}
             >
-              <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                {isBubble ? (
-                  senderNameNode
-                ) : (
-                  <span className="inline-flex items-baseline">
-                    <span aria-hidden="true" className="text-sm font-medium text-text-muted">
-                      【
-                    </span>
-                    {senderNameNode}
-                    <span aria-hidden="true" className="text-sm font-medium text-text-muted">
-                      】
-                    </span>
-                  </span>
-                )}
-                <MetaLine
-                  message={head}
-                  highlightId={highlightId}
-                  memberNames={memberNames}
-                  ownerId={ownerId}
-                  spaceUnveiledAt={spaceUnveiledAt}
-                  ooc={headOoc}
-                />
-              </div>
-              <TileActions
-                message={head}
-                canSend={canSend}
-                frozen={frozen}
-                revealed={revealed}
-                onReply={onReply}
-                onEdit={onEdit}
-                onRecall={onRecall}
-              />
+              {canEditHeadPresentation ? (
+                <ActionTooltip content="更换面具与差分">
+                  <button
+                    type="button"
+                    aria-label={`更换 ${head.senderSnapshot.name} 的面具或差分头像`}
+                    onClick={() => onChangePresentation?.(head)}
+                    className="block shrink-0 cursor-pointer rounded-control outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                  >
+                    <SenderAvatar sender={head.senderSnapshot} sizeClass={avatarSizeClass} />
+                  </button>
+                </ActionTooltip>
+              ) : (
+                <SenderAvatar sender={head.senderSnapshot} sizeClass={avatarSizeClass} />
+              )}
             </div>
 
-            <div className={cn('mt-1 flex flex-col', isBubble ? 'gap-1.5' : 'gap-1')}>
-              {group.messages.map((message, index) => {
-                const messageOoc = isOocMessage(message.blocks, message.invocationId);
-                const isResult = message.source === 'result';
-                const isSelected = Boolean(selectedMessageIds?.has(message.messageId));
-                const hasVeil = Boolean(audienceBadgeLabel(message.audience, memberNames, ownerId));
-                const unveiled = hasVeil && isMessageUnveiled(message, spaceUnveiledAt);
-                const msgReorderable = canDragReorder && canReorderMsg(message);
-                const msgDropPlacement =
-                  !isSingleMessage && dropIndicator?.messageId === message.messageId
-                    ? dropIndicator.placement
-                    : null;
-                const isQuickEditing = quickEdit?.messageId === message.messageId;
+            <div className="min-w-0 flex-1">
+              <div
+                className="relative flex items-start"
+                onClick={(event) => handleSelectClick(head, event)}
+                onContextMenu={(event) => handleContextMenu(head, event)}
+              >
+                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  {isBubble ? (
+                    senderNameNode
+                  ) : (
+                    <span className="inline-flex items-baseline">
+                      <span aria-hidden="true" className="text-sm font-medium text-text-muted">
+                        【
+                      </span>
+                      {senderNameNode}
+                      <span aria-hidden="true" className="text-sm font-medium text-text-muted">
+                        】
+                      </span>
+                    </span>
+                  )}
+                  <MetaLine
+                    message={head}
+                    highlightId={highlightId}
+                    memberNames={memberNames}
+                    ownerId={ownerId}
+                    spaceUnveiledAt={spaceUnveiledAt}
+                    ooc={headOoc}
+                  />
+                </div>
+                <TileActions
+                  message={head}
+                  canSend={canSend}
+                  frozen={frozen}
+                  revealed={revealed}
+                  onReply={onReply}
+                  onEdit={onEdit}
+                  onRecall={onRecall}
+                  onOpenMenu={onContextMenu}
+                />
+              </div>
 
-                return (
-                  <div
-                    key={message.messageId}
-                    data-message-id={message.messageId}
-                    data-message-source={message.source}
-                    data-ooc={messageOoc ? 'true' : undefined}
-                    data-selected={isSelected ? 'true' : undefined}
-                    onClick={(event) => handleSelectClick(message, event)}
-                    onDoubleClick={(event) => handleBodyDoubleClick(message, event)}
-                    onContextMenu={(event) => handleContextMenu(message, event)}
-                    onDragOver={(event) => onDragOverMessage(message, event)}
-                    onDragLeave={(event) => onDragLeaveMessage(message, event)}
-                    onDrop={(event) => onDropMessage(message, event)}
-                    className={cn(
-                      isSelected &&
-                        !isSingleMessage &&
-                        'rounded-control bg-accent/12 px-2 py-1 ring-1 ring-accent/50',
-                      msgDropPlacement === 'before' && 'border-t-2 border-accent',
-                      msgDropPlacement === 'after' && 'border-b-2 border-accent',
-                    )}
-                  >
-                    {index > 0 ? (
-                      <div className="mb-0.5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-1.5">
-                          {msgReorderable ? (
-                            <MessageDragHandle
-                              visible={multiSelectMode || revealed}
-                              onDragStart={(event) => onDragStartMessage(message, event)}
-                              onDragEnd={onDragEndMessage}
+              <div className={cn('mt-1 flex flex-col', isBubble ? 'gap-1.5' : 'gap-1')}>
+                {group.messages.map((message, index) => {
+                  const messageOoc = isOocMessage(message);
+                  const isResult = message.source === 'result';
+                  const isSelected = Boolean(selectedMessageIds?.has(message.messageId));
+                  const hasVeil = Boolean(
+                    audienceBadgeLabel(message.audience, memberNames, ownerId),
+                  );
+                  const unveiled = hasVeil && isMessageUnveiled(message, spaceUnveiledAt);
+                  const msgReorderable = canDragReorder && canReorderMsg(message);
+                  const msgDropPlacement =
+                    !isSingleMessage && dropIndicator?.messageId === message.messageId
+                      ? dropIndicator.placement
+                      : null;
+                  const isQuickEditing = quickEdit?.messageId === message.messageId;
+
+                  return (
+                    <div
+                      key={message.messageId}
+                      data-message-id={message.messageId}
+                      data-message-source={message.source}
+                      data-ooc={messageOoc ? 'true' : undefined}
+                      data-selected={isSelected ? 'true' : undefined}
+                      onClick={(event) => handleSelectClick(message, event)}
+                      onDoubleClick={(event) => handleBodyDoubleClick(message, event)}
+                      onContextMenu={(event) => handleContextMenu(message, event)}
+                      onDragOver={(event) => onDragOverMessage(message, event)}
+                      onDragLeave={(event) => onDragLeaveMessage(message, event)}
+                      onDrop={(event) => onDropMessage(message, event)}
+                      className={cn(
+                        'relative -mx-2 rounded-control px-2 py-1 transition-colors',
+                        isSelected && !isSingleMessage && 'bg-accent/12 ring-1 ring-accent/50',
+                      )}
+                    >
+                      {msgDropPlacement ? (
+                        <div
+                          aria-hidden="true"
+                          data-drop-indicator={msgDropPlacement}
+                          className={cn(
+                            'pointer-events-none absolute inset-x-0 z-20 h-0.5 bg-accent',
+                            msgDropPlacement === 'before' ? 'top-0' : 'bottom-0',
+                          )}
+                        />
+                      ) : null}
+                      {index > 0 ? (
+                        <div className="relative mb-0.5 flex items-center gap-1.5">
+                          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                            {msgReorderable ? (
+                              <MessageDragHandle
+                                visible={multiSelectMode || revealed}
+                                onDragStart={(event) => onDragStartMessage(message, event)}
+                                onDragEnd={onDragEndMessage}
+                              />
+                            ) : null}
+                            {multiSelectMode && canReorderMsg(message) ? (
+                              <input
+                                type="checkbox"
+                                aria-label={`选择消息 ${message.messageId}`}
+                                checked={isSelected}
+                                onChange={() => onToggleSelect?.(message)}
+                                className="shrink-0 cursor-pointer accent-accent"
+                              />
+                            ) : null}
+                            <MetaLine
+                              message={message}
+                              highlightId={highlightId}
+                              memberNames={memberNames}
+                              ownerId={ownerId}
+                              spaceUnveiledAt={spaceUnveiledAt}
+                              ooc={messageOoc}
                             />
-                          ) : null}
-                          {multiSelectMode && canReorderMsg(message) ? (
-                            <input
-                              type="checkbox"
-                              aria-label={`选择消息 ${message.messageId}`}
-                              checked={isSelected}
-                              onChange={() => onToggleSelect?.(message)}
-                              className="shrink-0 cursor-pointer accent-accent"
-                            />
-                          ) : null}
-                          <MetaLine
+                          </div>
+                          <TileActions
                             message={message}
-                            highlightId={highlightId}
-                            memberNames={memberNames}
-                            ownerId={ownerId}
-                            spaceUnveiledAt={spaceUnveiledAt}
+                            canSend={canSend}
+                            frozen={frozen}
+                            revealed={revealed}
+                            onReply={onReply}
+                            onEdit={onEdit}
+                            onRecall={onRecall}
+                            onOpenMenu={onContextMenu}
+                          />
+                        </div>
+                      ) : null}
+
+                      {isQuickEditing && quickEdit ? (
+                        <InlineQuickEditor
+                          value={quickEdit.text}
+                          saving={quickEdit.saving}
+                          error={quickEdit.error}
+                          onChange={onChangeQuickEditText}
+                          onSubmit={() => onSubmitQuickEdit(message)}
+                          onCancel={onCancelQuickEdit}
+                          onSwitchToRichEdit={() => {
+                            onCancelQuickEdit();
+                            onEdit(message);
+                          }}
+                        />
+                      ) : isResult ? (
+                        <div
+                          className={cn(
+                            'w-full rounded-r-control border-l-2 bg-surface-muted/40 px-3 py-2',
+                            hasVeil
+                              ? unveiled
+                                ? 'border-info/70'
+                                : 'border-warning/80'
+                              : 'border-accent',
+                          )}
+                        >
+                          <div className="mb-1 flex items-center gap-1.5 text-2xs font-semibold text-accent">
+                            <Dices aria-hidden="true" className="icon-stroke size-3.5" />
+                            <span>规则判定结果</span>
+                          </div>
+                          {message.quote ? (
+                            <QuoteBanner quote={message.quote} onJump={onJump} />
+                          ) : null}
+                          <BlockList
+                            blocks={message.blocks}
+                            messageId={message.messageId}
+                            mentionLabels={mentionLabels}
+                            mentionMeta={mentionMeta}
+                            currentUserId={currentUserId}
+                          />
+                        </div>
+                      ) : hasVeil ? (
+                        <div
+                          className={cn(
+                            'min-w-0 border-l-2 py-0.5 pl-3',
+                            unveiled ? 'border-info/60' : 'border-warning/70',
+                          )}
+                        >
+                          {message.quote ? (
+                            <QuoteBanner quote={message.quote} onJump={onJump} />
+                          ) : null}
+                          <BlockList
+                            blocks={message.blocks}
+                            messageId={message.messageId}
+                            mentionLabels={mentionLabels}
+                            mentionMeta={mentionMeta}
+                            currentUserId={currentUserId}
                             ooc={messageOoc}
                           />
                         </div>
-                        <TileActions
-                          message={message}
-                          canSend={canSend}
-                          frozen={frozen}
-                          revealed={revealed}
-                          onReply={onReply}
-                          onEdit={onEdit}
-                          onRecall={onRecall}
-                        />
-                      </div>
-                    ) : null}
-
-                    {isQuickEditing && quickEdit ? (
-                      <InlineQuickEditor
-                        value={quickEdit.text}
-                        saving={quickEdit.saving}
-                        error={quickEdit.error}
-                        onChange={onChangeQuickEditText}
-                        onSubmit={() => onSubmitQuickEdit(message)}
-                        onCancel={onCancelQuickEdit}
-                        onSwitchToRichEdit={() => {
-                          onCancelQuickEdit();
-                          onEdit(message);
-                        }}
-                      />
-                    ) : isResult ? (
-                      <div
-                        className={cn(
-                          'w-full rounded-r-control border-l-2 bg-surface-muted/40 px-3 py-2',
-                          hasVeil
-                            ? unveiled
-                              ? 'border-info/70'
-                              : 'border-warning/80'
-                            : 'border-accent',
-                        )}
-                      >
-                        <div className="mb-1 flex items-center gap-1.5 text-2xs font-semibold text-accent">
-                          <Dices aria-hidden="true" className="icon-stroke size-3.5" />
-                          <span>规则判定结果</span>
+                      ) : messageOoc ? (
+                        <div className="min-w-0 border-l-2 border-border-subtle py-0.5 pl-3 text-sm text-text-muted">
+                          {message.quote ? (
+                            <QuoteBanner quote={message.quote} onJump={onJump} />
+                          ) : null}
+                          <BlockList
+                            blocks={message.blocks}
+                            messageId={message.messageId}
+                            mentionLabels={mentionLabels}
+                            mentionMeta={mentionMeta}
+                            currentUserId={currentUserId}
+                            ooc
+                          />
                         </div>
-                        {message.quote ? (
-                          <QuoteBanner quote={message.quote} onJump={onJump} />
-                        ) : null}
-                        <BlockList
-                          blocks={message.blocks}
-                          messageId={message.messageId}
-                          mentionLabels={mentionLabels}
-                          mentionMeta={mentionMeta}
-                          currentUserId={currentUserId}
-                        />
-                      </div>
-                    ) : hasVeil ? (
-                      <div
-                        className={cn(
-                          'min-w-0 rounded-r-control border-l-2 py-1.5 pr-2.5 pl-3',
-                          unveiled ? 'border-info/60 bg-info/5' : 'border-warning/70 bg-warning/5',
-                        )}
-                      >
-                        {message.quote ? (
-                          <QuoteBanner quote={message.quote} onJump={onJump} />
-                        ) : null}
-                        <BlockList
-                          blocks={message.blocks}
-                          messageId={message.messageId}
-                          mentionLabels={mentionLabels}
-                          mentionMeta={mentionMeta}
-                          currentUserId={currentUserId}
-                          ooc={messageOoc}
-                        />
-                      </div>
-                    ) : messageOoc ? (
-                      <div className="min-w-0 border-l-2 border-border-subtle py-0.5 pl-3 text-sm text-text-muted">
-                        {message.quote ? (
-                          <QuoteBanner quote={message.quote} onJump={onJump} />
-                        ) : null}
-                        <BlockList
-                          blocks={message.blocks}
-                          messageId={message.messageId}
-                          mentionLabels={mentionLabels}
-                          mentionMeta={mentionMeta}
-                          currentUserId={currentUserId}
-                          ooc
-                        />
-                      </div>
-                    ) : (
-                      <div className="min-w-0">
-                        {message.quote ? (
-                          <QuoteBanner quote={message.quote} onJump={onJump} />
-                        ) : null}
-                        <BlockList
-                          blocks={message.blocks}
-                          messageId={message.messageId}
-                          mentionLabels={mentionLabels}
-                          mentionMeta={mentionMeta}
-                          currentUserId={currentUserId}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+                      ) : (
+                        <div className="min-w-0">
+                          {message.quote ? (
+                            <QuoteBanner quote={message.quote} onJump={onJump} />
+                          ) : null}
+                          <BlockList
+                            blocks={message.blocks}
+                            messageId={message.messageId}
+                            mentionLabels={mentionLabels}
+                            mentionMeta={mentionMeta}
+                            currentUserId={currentUserId}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
     </Pressable>
   );
@@ -1040,26 +1061,36 @@ function PendingOperationTile({
   onRetry: (clientOperationId: string) => void;
   onDismiss: (clientOperationId: string) => void;
 }) {
+  const pendingOoc = Boolean(pending.body.ooc);
   const statusLabel =
     pending.status === 'pending'
       ? '发送中…'
       : pending.status === 'unconfirmed'
-        ? '连接中断，尚未确认送达（点击重试保持同一幂等键）'
+        ? '连接中断，尚未送达'
         : `发送失败：${pending.error || '请求被拒绝'}`;
 
   return (
     <article
+      data-ooc={pendingOoc ? 'true' : undefined}
       className={cn(
         'ml-7 rounded-r-control border-l-2 border-dashed border-border bg-surface-muted/25 px-3.5 py-2.5 text-base text-text opacity-85',
         fresh && 'animate-in fade-in duration-300',
       )}
     >
+      {pendingOoc ? (
+        <div className="mb-1">
+          <span className="rounded-sm bg-surface-muted px-1.5 py-0.5 text-2xs font-medium text-text-muted">
+            OOC
+          </span>
+        </div>
+      ) : null}
       <BlockList
         blocks={pending.body.blocks}
         messageId={pending.clientOperationId}
         mentionLabels={mentionLabels}
         mentionMeta={mentionMeta}
         currentUserId={currentUserId}
+        ooc={pendingOoc}
       />
       <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
         <span className={pending.status === 'failed' ? 'text-danger' : 'text-text-muted'}>

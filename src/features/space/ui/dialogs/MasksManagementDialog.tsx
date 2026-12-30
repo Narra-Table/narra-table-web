@@ -33,8 +33,11 @@ import {
 import { MaskKind, type Avatar, type Mask, type Room, type RoomMaskView } from '@/api/model';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { Select, type SelectOption } from '@/components/ui/select';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
@@ -43,6 +46,11 @@ type Notice = {
   kind: 'success' | 'error';
   text: string;
 };
+
+type MaskConfirmAction =
+  | { kind: 'deleteMask'; mask: Mask }
+  | { kind: 'deleteAvatar'; mask: Mask; avatar: Avatar }
+  | { kind: 'removeRoomMask'; mask: RoomMaskView };
 
 function resolveDefaultAvatar(
   avatars: Avatar[] | null | undefined,
@@ -78,7 +86,12 @@ function MaskThumbnail({
       )}
     >
       {media.url ? (
-        <img src={media.url} alt="" className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt=""
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         (fallback || '面').slice(0, 1)
       )}
@@ -100,7 +113,7 @@ function AvatarDiffTile({
   onDelete: () => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 rounded-control border border-border-subtle bg-surface p-2.5">
+    <div className="flex flex-col gap-2 rounded-control bg-surface-muted/35 p-2.5">
       <div className="flex items-center gap-2.5">
         <MaskThumbnail
           source={avatar.source}
@@ -126,7 +139,7 @@ function AvatarDiffTile({
             type="button"
             disabled={busy}
             onClick={onSetDefault}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-surface-muted/70 px-2 py-1 text-2xs font-medium text-text transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
+            className="focus-ring-inset inline-flex cursor-pointer items-center gap-1 rounded-control bg-surface-muted/70 px-2 py-1 text-2xs font-medium text-text transition-colors hover:bg-surface-muted hover:text-accent disabled:opacity-50"
           >
             <Star className="icon-stroke size-3" aria-hidden="true" />
             设为默认
@@ -137,7 +150,7 @@ function AvatarDiffTile({
           aria-label={`删除差分 ${avatar.label || avatar.avatarId}`}
           disabled={busy}
           onClick={onDelete}
-          className="inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
+          className="focus-ring-inset inline-flex cursor-pointer items-center gap-1 rounded-control bg-danger/10 px-2 py-1 text-2xs font-medium text-danger transition-colors hover:bg-danger/20 disabled:opacity-50"
         >
           <Trash2 className="icon-stroke size-3" aria-hidden="true" />
           删除
@@ -154,8 +167,8 @@ function MyMaskCard({
   onSetDefaultAvatar,
   onAddAvatarFile,
   onAddAvatarUrl,
-  onDeleteAvatar,
-  onDeleteMask,
+  onRequestDeleteAvatar,
+  onRequestDeleteMask,
 }: {
   mask: Mask;
   busy: boolean;
@@ -163,14 +176,13 @@ function MyMaskCard({
   onSetDefaultAvatar: (mask: Mask, avatarId: string) => Promise<void>;
   onAddAvatarFile: (mask: Mask, file: File, label: string) => Promise<void>;
   onAddAvatarUrl: (mask: Mask, url: string, label: string) => Promise<void>;
-  onDeleteAvatar: (mask: Mask, avatarId: string) => Promise<void>;
-  onDeleteMask: (mask: Mask) => Promise<void>;
+  onRequestDeleteAvatar: (mask: Mask, avatar: Avatar) => void;
+  onRequestDeleteMask: (mask: Mask) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [renaming, setRenaming] = useState(false);
   const [nameDraft, setNameDraft] = useState(mask.name);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const [avatarMode, setAvatarMode] = useState<'upload' | 'external'>('upload');
   const [avatarLabel, setAvatarLabel] = useState('');
@@ -270,35 +282,18 @@ function MyMaskCard({
             {expanded ? '收起差分' : '管理差分'}
           </Button>
           {!isSelf && mask.isOwner ? (
-            confirmDelete ? (
-              <div className="flex items-center gap-1">
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    void onDeleteMask(mask);
-                  }}
-                >
-                  确认删除
-                </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)}>
-                  取消
-                </Button>
-              </div>
-            ) : (
+            <ActionTooltip content="删除面具">
               <Button
                 size="sm"
                 variant="ghost"
                 aria-label={`删除面具 ${mask.name}`}
                 disabled={busy}
-                onClick={() => setConfirmDelete(true)}
+                onClick={() => onRequestDeleteMask(mask)}
                 className="text-danger hover:text-danger"
               >
                 <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
               </Button>
-            )
+            </ActionTooltip>
           ) : null}
         </div>
       </div>
@@ -314,7 +309,7 @@ function MyMaskCard({
                   isDefault={avatar.avatarId === defaultAvatar?.avatarId}
                   busy={busy}
                   onSetDefault={() => void onSetDefaultAvatar(mask, avatar.avatarId)}
-                  onDelete={() => void onDeleteAvatar(mask, avatar.avatarId)}
+                  onDelete={() => onRequestDeleteAvatar(mask, avatar)}
                 />
               ))}
             </div>
@@ -323,7 +318,7 @@ function MyMaskCard({
           )}
 
           {/* Add new avatar expression */}
-          <div className="flex flex-col gap-2.5 rounded-control border border-border-subtle bg-surface-muted/25 p-3">
+          <div className="flex flex-col gap-2.5 border-t border-border-subtle pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-medium text-text">新增表情差分</span>
               <div className="inline-flex items-center gap-1 rounded-control bg-surface-muted/60 p-0.5">
@@ -331,7 +326,7 @@ function MyMaskCard({
                   type="button"
                   onClick={() => setAvatarMode('upload')}
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-2xs font-medium transition-colors',
+                    'focus-ring-inset inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-2xs font-medium transition-colors',
                     avatarMode === 'upload'
                       ? 'bg-accent/15 text-accent'
                       : 'text-text-muted hover:text-text',
@@ -344,7 +339,7 @@ function MyMaskCard({
                   type="button"
                   onClick={() => setAvatarMode('external')}
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-2xs font-medium transition-colors',
+                    'focus-ring-inset inline-flex cursor-pointer items-center gap-1 rounded-sm px-2 py-0.5 text-2xs font-medium transition-colors',
                     avatarMode === 'external'
                       ? 'bg-accent/15 text-accent'
                       : 'text-text-muted hover:text-text',
@@ -362,7 +357,7 @@ function MyMaskCard({
                 value={avatarLabel}
                 onChange={(e) => setAvatarLabel(e.target.value)}
                 maxLength={64}
-                placeholder="表情标签（如：常态 / 微笑 / 惊恐）"
+                placeholder="表情标签，如 常态、微笑、惊恐"
                 disabled={busy}
                 className="min-w-0 flex-1 py-1.5 text-xs"
               />
@@ -442,6 +437,8 @@ export function MasksManagementDialog({
   const [importMatchingCharacters, setImportMatchingCharacters] = useState(true);
   const [grantSelectionByMask, setGrantSelectionByMask] = useState<Record<string, string>>({});
   const [uploading, setUploading] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<MaskConfirmAction | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
 
   const effectiveRoomId =
@@ -495,6 +492,19 @@ export function MasksManagementDialog({
     addRoomMaskId && addableRoleMasks.some((m) => m.maskId === addRoomMaskId)
       ? addRoomMaskId
       : (addableRoleMasks[0]?.maskId ?? '');
+
+  const roomOptions = useMemo<SelectOption[]>(
+    () => rooms.map((room) => ({ value: room.roomId, label: room.name })),
+    [rooms],
+  );
+  const addableMaskOptions = useMemo<SelectOption[]>(
+    () =>
+      addableRoleMasks.map((mask) => ({
+        value: mask.maskId,
+        label: `${mask.name} · ${(mask.avatars ?? []).length} 差分 · ${(mask.characters ?? []).length} 角色卡`,
+      })),
+    [addableRoleMasks],
+  );
 
   const busy =
     uploading ||
@@ -635,36 +645,53 @@ export function MasksManagementDialog({
     }
   }
 
-  async function handleDeleteAvatar(mask: Mask, avatarId: string) {
-    setNotice(null);
+  async function handleConfirmSubmit() {
+    if (!confirmAction) return;
+    setConfirmError(null);
+    if (confirmAction.kind === 'deleteMask') {
+      try {
+        unwrapApiResponse(
+          await deleteMaskMutation.mutateAsync({ maskId: confirmAction.mask.maskId }),
+        );
+        await invalidateMasks();
+        setConfirmAction(null);
+        setNotice({ kind: 'success', text: `已删除角色面具「${confirmAction.mask.name}」。` });
+      } catch (err) {
+        setConfirmError(err instanceof ApiError ? err.message : '删除面具失败');
+      }
+      return;
+    }
+
+    if (confirmAction.kind === 'deleteAvatar') {
+      try {
+        unwrapApiResponse(
+          await deleteMaskAvatarMutation.mutateAsync({
+            maskId: confirmAction.mask.maskId,
+            avatarId: confirmAction.avatar.avatarId,
+          }),
+        );
+        await invalidateMasks();
+        setConfirmAction(null);
+        setNotice({ kind: 'success', text: '已删除差分头像。' });
+      } catch (err) {
+        setConfirmError(err instanceof ApiError ? err.message : '删除差分失败');
+      }
+      return;
+    }
+
+    if (!effectiveRoomId) return;
     try {
       unwrapApiResponse(
-        await deleteMaskAvatarMutation.mutateAsync({
-          maskId: mask.maskId,
-          avatarId,
+        await removeRoomMaskMutation.mutateAsync({
+          roomId: effectiveRoomId,
+          maskId: confirmAction.mask.maskId,
         }),
       );
-      await invalidateMasks();
-      setNotice({ kind: 'success', text: '已删除差分头像。' });
+      await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(effectiveRoomId) });
+      setConfirmAction(null);
+      setNotice({ kind: 'success', text: `已将「${confirmAction.mask.name}」移出房间。` });
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除差分失败',
-      });
-    }
-  }
-
-  async function handleDeleteMask(mask: Mask) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(await deleteMaskMutation.mutateAsync({ maskId: mask.maskId }));
-      await invalidateMasks();
-      setNotice({ kind: 'success', text: `已删除角色面具「${mask.name}」。` });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除面具失败',
-      });
+      setConfirmError(err instanceof ApiError ? err.message : '移出房间面具失败');
     }
   }
 
@@ -695,26 +722,6 @@ export function MasksManagementDialog({
       setNotice({
         kind: 'error',
         text: err instanceof ApiError ? err.message : '将面具加入房间失败',
-      });
-    }
-  }
-
-  async function handleRemoveMaskFromRoom(mask: RoomMaskView) {
-    if (!effectiveRoomId) return;
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await removeRoomMaskMutation.mutateAsync({
-          roomId: effectiveRoomId,
-          maskId: mask.maskId,
-        }),
-      );
-      await queryClient.invalidateQueries({ queryKey: getRoomMasksQueryKey(effectiveRoomId) });
-      setNotice({ kind: 'success', text: `已将「${mask.name}」移出房间。` });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '移出房间面具失败',
       });
     }
   }
@@ -761,15 +768,47 @@ export function MasksManagementDialog({
     }
   }
 
+  const confirmDialogConfig = (() => {
+    if (!confirmAction) return null;
+    if (confirmAction.kind === 'deleteMask') {
+      const avatarCount = confirmAction.mask.avatars?.length ?? 0;
+      return {
+        title: '删除角色面具',
+        description: `确认删除角色面具「${confirmAction.mask.name}」？`,
+        consequence: `删除后该面具及 ${avatarCount} 张表情差分将被永久移除，并从所有已挂载房间中撤下（关联角色卡本身保留）。`,
+        confirmLabel: deleteMaskMutation.isPending ? '删除中…' : '确认删除',
+        pending: deleteMaskMutation.isPending,
+      };
+    }
+    if (confirmAction.kind === 'deleteAvatar') {
+      return {
+        title: '删除表情差分',
+        description: `确认删除面具「${confirmAction.mask.name}」的差分「${confirmAction.avatar.label || '未命名差分'}」？`,
+        consequence: '删除后该差分头像将无法再用于发言切换或骰娘标签触发。',
+        confirmLabel: deleteMaskAvatarMutation.isPending ? '删除中…' : '确认删除',
+        pending: deleteMaskAvatarMutation.isPending,
+      };
+    }
+    return {
+      title: '移出房间面具',
+      description: `确认将面具「${confirmAction.mask.name}」移出当前房间？`,
+      consequence:
+        '移出后该面具在当前房间的使用授权将被清空，成员无法再使用此面具发言；面具本体保留在「我的面具」中。',
+      confirmLabel: removeRoomMaskMutation.isPending ? '移出中…' : '确认移出',
+      pending: removeRoomMaskMutation.isPending,
+    };
+  })();
+
   return (
     <Dialog
       title="面具与差分管理"
       onClose={onClose}
       closeDisabled={busy}
-      className="max-h-[85vh] max-w-2xl overflow-y-auto"
+      className="h-[min(42rem,85dvh)] max-w-2xl"
+      bodyClassName="flex flex-col overflow-hidden p-0"
     >
-      <div className="flex flex-col gap-4">
-        {/* Tabs */}
+      {/* Fixed tabs & status slot above scroll area */}
+      <div className="flex shrink-0 flex-col gap-2.5 border-b border-border-subtle px-6 pt-4 pb-3">
         <div
           role="tablist"
           aria-label="面具管理分类"
@@ -781,7 +820,7 @@ export function MasksManagementDialog({
             aria-selected={activeTab === 'my'}
             onClick={() => setActiveTab('my')}
             className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors',
+              'focus-ring-inset inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors',
               activeTab === 'my' ? 'bg-surface text-accent' : 'text-text-muted hover:text-text',
             )}
           >
@@ -794,7 +833,7 @@ export function MasksManagementDialog({
             aria-selected={activeTab === 'room'}
             onClick={() => setActiveTab('room')}
             className={cn(
-              'inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors',
+              'focus-ring-inset inline-flex cursor-pointer items-center gap-1.5 rounded-sm px-3 py-1.5 text-sm font-medium transition-colors',
               activeTab === 'room' ? 'bg-surface text-accent' : 'text-text-muted hover:text-text',
             )}
           >
@@ -803,19 +842,24 @@ export function MasksManagementDialog({
           </button>
         </div>
 
-        {notice ? (
-          <p
-            role={notice.kind === 'error' ? 'alert' : 'status'}
-            className={
-              notice.kind === 'error'
-                ? 'rounded-control bg-danger/10 px-3 py-2 text-xs text-danger'
-                : 'rounded-control bg-success/10 px-3 py-2 text-xs text-success'
-            }
-          >
-            {notice.text}
-          </p>
-        ) : null}
+        <div
+          role={notice ? (notice.kind === 'error' ? 'alert' : 'status') : undefined}
+          aria-live="polite"
+          className={cn(
+            'flex min-h-8 items-center rounded-control px-3 py-1.5 text-xs transition-colors',
+            notice
+              ? notice.kind === 'error'
+                ? 'bg-danger/10 text-danger'
+                : 'bg-success/10 text-success'
+              : 'select-none bg-transparent text-transparent',
+          )}
+        >
+          {notice?.text ?? '\u00A0'}
+        </div>
+      </div>
 
+      {/* Scrollable tab panel */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-6 py-4">
         {activeTab === 'my' ? (
           <div className="flex flex-col gap-4">
             {/* Create role mask */}
@@ -828,7 +872,7 @@ export function MasksManagementDialog({
                 value={newMaskName}
                 onChange={(e) => setNewMaskName(e.target.value)}
                 maxLength={80}
-                placeholder="新建角色/NPC 面具名称（如：旅店老板、神秘人）"
+                placeholder="输入新角色面具名称"
                 disabled={busy}
                 className="min-w-0 flex-1 py-1.5 text-xs"
               />
@@ -842,9 +886,7 @@ export function MasksManagementDialog({
             <section className="flex flex-col gap-2">
               <h3 className="text-xs font-semibold text-text-muted">自身面具</h3>
               {selfMasks.length === 0 ? (
-                <p className="rounded-card bg-surface-muted/40 p-3 text-xs text-text-muted">
-                  暂无自身面具数据。
-                </p>
+                <p className="py-2 text-xs text-text-muted">暂无自身面具数据。</p>
               ) : (
                 <ul className="divide-y divide-border-subtle">
                   {selfMasks.map((mask) => (
@@ -856,8 +898,14 @@ export function MasksManagementDialog({
                       onSetDefaultAvatar={handleSetDefaultAvatar}
                       onAddAvatarFile={handleAddAvatarFile}
                       onAddAvatarUrl={handleAddAvatarUrl}
-                      onDeleteAvatar={handleDeleteAvatar}
-                      onDeleteMask={handleDeleteMask}
+                      onRequestDeleteAvatar={(targetMask, avatar) => {
+                        setConfirmError(null);
+                        setConfirmAction({ kind: 'deleteAvatar', mask: targetMask, avatar });
+                      }}
+                      onRequestDeleteMask={(targetMask) => {
+                        setConfirmError(null);
+                        setConfirmAction({ kind: 'deleteMask', mask: targetMask });
+                      }}
                     />
                   ))}
                 </ul>
@@ -865,13 +913,13 @@ export function MasksManagementDialog({
             </section>
 
             {/* Role Masks */}
-            <section className="flex flex-col gap-2">
+            <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
               <h3 className="text-xs font-semibold text-text-muted">
                 角色面具（{roleMasks.length}）
               </h3>
               {roleMasks.length === 0 ? (
-                <p className="rounded-card bg-surface-muted/40 p-3 text-xs text-text-muted">
-                  还没有角色面具，可在上方创建一个 NPC 或马甲面具并配置表情差分。
+                <p className="py-2 text-xs text-text-muted">
+                  暂无角色面具，可在上方创建并配置表情差分。
                 </p>
               ) : (
                 <ul className="divide-y divide-border-subtle">
@@ -884,8 +932,14 @@ export function MasksManagementDialog({
                       onSetDefaultAvatar={handleSetDefaultAvatar}
                       onAddAvatarFile={handleAddAvatarFile}
                       onAddAvatarUrl={handleAddAvatarUrl}
-                      onDeleteAvatar={handleDeleteAvatar}
-                      onDeleteMask={handleDeleteMask}
+                      onRequestDeleteAvatar={(targetMask, avatar) => {
+                        setConfirmError(null);
+                        setConfirmAction({ kind: 'deleteAvatar', mask: targetMask, avatar });
+                      }}
+                      onRequestDeleteMask={(targetMask) => {
+                        setConfirmError(null);
+                        setConfirmAction({ kind: 'deleteMask', mask: targetMask });
+                      }}
                     />
                   ))}
                 </ul>
@@ -898,18 +952,14 @@ export function MasksManagementDialog({
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-3">
               <span className="text-xs font-semibold text-text">目标房间</span>
               {rooms.length > 0 ? (
-                <select
+                <Select
+                  size="sm"
                   aria-label="选择面具所属房间"
                   value={effectiveRoomId}
-                  onChange={(e) => setSelectedRoomId(e.target.value)}
-                  className="cursor-pointer rounded-control border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
-                >
-                  {rooms.map((room) => (
-                    <option key={room.roomId} value={room.roomId}>
-                      {room.name}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={setSelectedRoomId}
+                  options={roomOptions}
+                  className="w-auto min-w-40"
+                />
               ) : (
                 <span className="text-xs text-text-muted">暂无可用房间</span>
               )}
@@ -923,20 +973,15 @@ export function MasksManagementDialog({
                   {addableRoleMasks.length > 0 ? (
                     <div className="flex flex-col gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        <Select
+                          size="sm"
                           aria-label="选择要加入房间的面具"
                           value={effectiveAddRoomMaskId}
-                          onChange={(e) => setAddRoomMaskId(e.target.value)}
+                          onValueChange={setAddRoomMaskId}
+                          options={addableMaskOptions}
                           disabled={busy}
-                          className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-3 py-1.5 text-xs text-text outline-none focus:border-accent"
-                        >
-                          {addableRoleMasks.map((mask) => (
-                            <option key={mask.maskId} value={mask.maskId}>
-                              {mask.name}（{(mask.avatars ?? []).length} 张差分 ·{' '}
-                              {(mask.characters ?? []).length} 张角色卡）
-                            </option>
-                          ))}
-                        </select>
+                          className="min-w-0 flex-1"
+                        />
                         <Button
                           size="sm"
                           disabled={busy || !effectiveAddRoomMaskId}
@@ -958,9 +1003,7 @@ export function MasksManagementDialog({
                       </label>
                     </div>
                   ) : (
-                    <p className="text-xs text-text-muted">
-                      没有可加入的新角色面具（可在「我的面具」中创建）。
-                    </p>
+                    <p className="text-xs text-text-muted">没有可加入的新角色面具。</p>
                   )}
                 </section>
 
@@ -970,9 +1013,7 @@ export function MasksManagementDialog({
                     当前房间已挂载面具（{roomMasks.length}）
                   </h3>
                   {roomMasks.length === 0 ? (
-                    <p className="rounded-card bg-surface-muted/40 p-4 text-center text-xs text-text-muted">
-                      该房间尚未挂载面具。
-                    </p>
+                    <p className="py-4 text-center text-xs text-text-muted">该房间尚未挂载面具。</p>
                   ) : (
                     <ul className="divide-y divide-border-subtle">
                       {roomMasks.map((mask) => {
@@ -996,6 +1037,13 @@ export function MasksManagementDialog({
                             ? grantSelectionByMask[mask.maskId]!
                             : (grantableMembers[0]?.userId ?? '');
 
+                        const metaParts: string[] = [
+                          `${(mask.avatars ?? []).length} 张差分`,
+                          `${(mask.characters ?? []).length} 张角色卡`,
+                        ];
+                        if (mask.isOwner) metaParts.unshift('我创建');
+                        if (mask.canUse) metaParts.unshift('可用');
+
                         return (
                           <li key={mask.maskId} className="flex flex-col gap-2.5 py-3">
                             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1014,12 +1062,9 @@ export function MasksManagementDialog({
                                     >
                                       {mask.kind === MaskKind.self ? '自身' : '角色'}
                                     </Badge>
-                                    {mask.canUse ? <Badge variant="success">可用</Badge> : null}
-                                    {mask.isOwner ? <Badge variant="warning">我创建</Badge> : null}
                                   </div>
                                   <p className="mt-0.5 text-2xs text-text-muted">
-                                    {(mask.avatars ?? []).length} 张差分头像 ·{' '}
-                                    {(mask.characters ?? []).length} 张挂载角色卡
+                                    {metaParts.join(' · ')}
                                   </p>
                                 </div>
                               </div>
@@ -1029,7 +1074,10 @@ export function MasksManagementDialog({
                                   size="sm"
                                   variant="ghost"
                                   disabled={busy}
-                                  onClick={() => void handleRemoveMaskFromRoom(mask)}
+                                  onClick={() => {
+                                    setConfirmError(null);
+                                    setConfirmAction({ kind: 'removeRoomMask', mask });
+                                  }}
                                   className="text-danger hover:text-danger"
                                 >
                                   <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
@@ -1041,7 +1089,7 @@ export function MasksManagementDialog({
                             {canManage ? (
                               <div className="flex flex-col gap-2 border-t border-border-subtle pt-2.5">
                                 <span className="text-2xs font-medium text-text-muted">
-                                  使用权授权（允许其他成员在当前房间使用此面具发言）：
+                                  房间使用授权
                                 </span>
 
                                 {grantedIds.length > 0 ? (
@@ -1049,18 +1097,20 @@ export function MasksManagementDialog({
                                     {grantedIds.map((uid) => (
                                       <span
                                         key={uid}
-                                        className="inline-flex items-center gap-1.5 rounded-full bg-surface px-2.5 py-0.5 text-2xs text-text"
+                                        className="inline-flex items-center gap-1.5 rounded-sm border border-border-subtle bg-surface-muted/70 px-2 py-0.5 text-2xs text-text"
                                       >
                                         <span>{memberById.get(uid)?.name ?? uid}</span>
-                                        <button
-                                          type="button"
-                                          aria-label={`撤销 ${memberById.get(uid)?.name ?? uid} 的面具使用权`}
-                                          disabled={busy}
-                                          onClick={() => void handleRevokeGrant(mask, uid)}
-                                          className="cursor-pointer text-text-muted hover:text-danger disabled:opacity-50"
-                                        >
-                                          <X className="icon-stroke size-3" aria-hidden="true" />
-                                        </button>
+                                        <ActionTooltip content="撤销授权">
+                                          <button
+                                            type="button"
+                                            aria-label={`撤销 ${memberById.get(uid)?.name ?? uid} 的面具使用权`}
+                                            disabled={busy}
+                                            onClick={() => void handleRevokeGrant(mask, uid)}
+                                            className="focus-ring-inset cursor-pointer rounded-sm text-text-muted hover:text-danger disabled:opacity-50"
+                                          >
+                                            <X className="icon-stroke size-3" aria-hidden="true" />
+                                          </button>
+                                        </ActionTooltip>
                                       </span>
                                     ))}
                                   </div>
@@ -1072,24 +1122,23 @@ export function MasksManagementDialog({
 
                                 {grantableMembers.length > 0 ? (
                                   <div className="flex flex-wrap items-center gap-2">
-                                    <select
+                                    <Select
+                                      size="sm"
                                       aria-label={`选择要授权使用 ${mask.name} 的成员`}
                                       value={selectedGrantUserId}
-                                      onChange={(e) =>
+                                      onValueChange={(nextUserId) =>
                                         setGrantSelectionByMask((prev) => ({
                                           ...prev,
-                                          [mask.maskId]: e.target.value,
+                                          [mask.maskId]: nextUserId,
                                         }))
                                       }
+                                      options={grantableMembers.map((member) => ({
+                                        value: member.userId,
+                                        label: member.name,
+                                      }))}
                                       disabled={busy}
-                                      className="min-w-0 flex-1 cursor-pointer rounded-control border border-border-subtle bg-surface px-2.5 py-1.5 text-xs text-text outline-none focus:border-accent"
-                                    >
-                                      {grantableMembers.map((member) => (
-                                        <option key={member.userId} value={member.userId}>
-                                          {member.name}
-                                        </option>
-                                      ))}
-                                    </select>
+                                      className="min-w-0 flex-1"
+                                    />
                                     <Button
                                       size="sm"
                                       variant="secondary"
@@ -1123,6 +1172,26 @@ export function MasksManagementDialog({
           </div>
         )}
       </div>
+
+      {confirmDialogConfig ? (
+        <ConfirmDialog
+          open={Boolean(confirmAction)}
+          onOpenChange={(open) => {
+            if (!open) {
+              setConfirmAction(null);
+              setConfirmError(null);
+            }
+          }}
+          title={confirmDialogConfig.title}
+          description={confirmDialogConfig.description}
+          consequence={confirmDialogConfig.consequence}
+          confirmLabel={confirmDialogConfig.confirmLabel}
+          variant="destructive"
+          pending={confirmDialogConfig.pending}
+          error={confirmError}
+          onConfirm={handleConfirmSubmit}
+        />
+      ) : null}
     </Dialog>
   );
 }

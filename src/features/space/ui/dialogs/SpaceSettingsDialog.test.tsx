@@ -238,7 +238,10 @@ describe('SpaceSettingsDialog', () => {
       });
     });
 
+    // Archive only requires confirmation dialog
     fireEvent.click(screen.getByRole('button', { name: '仅归档空间' }));
+    expect(archiveSpaceMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认归档' }));
     await waitFor(() => {
       expect(archiveSpaceMutate).toHaveBeenCalledWith({
         spaceId: 'space-1',
@@ -246,22 +249,18 @@ describe('SpaceSettingsDialog', () => {
       });
     });
 
-    // Archive + unveil requires 2-step confirmation
+    // Archive + unveil requires confirmation dialog
     const callsBeforeUnveilClick = archiveSpaceMutate.mock.calls.length;
-    fireEvent.click(screen.getByRole('button', { name: '归档并向全员揭开历史帷幕' }));
+    fireEvent.click(screen.getByRole('button', { name: '归档并揭开历史帷幕' }));
     expect(archiveSpaceMutate).toHaveBeenCalledTimes(callsBeforeUnveilClick);
-    expect(
-      screen.getByText(
-        '揭开后，全空间成员将永久可见归档前的所有历史暗骰与私语（重开后新暗骰仍受保护）。确认归档并揭幕？',
-      ),
-    ).toBeDefined();
+    expect(screen.getByRole('dialog', { name: '归档并揭开历史帷幕' })).toBeDefined();
 
     // Cancel closes confirmation without submitting
     fireEvent.click(screen.getByRole('button', { name: '取消' }));
     expect(archiveSpaceMutate).toHaveBeenCalledTimes(callsBeforeUnveilClick);
 
     // Re-open and confirm submits { archived: true, unveil: true }
-    fireEvent.click(screen.getByRole('button', { name: '归档并向全员揭开历史帷幕' }));
+    fireEvent.click(screen.getByRole('button', { name: '归档并揭开历史帷幕' }));
     fireEvent.click(screen.getByRole('button', { name: '确认归档并揭幕' }));
     await waitFor(() => {
       expect(archiveSpaceMutate).toHaveBeenCalledWith({
@@ -270,7 +269,11 @@ describe('SpaceSettingsDialog', () => {
       });
     });
 
-    fireEvent.click(screen.getByRole('button', { name: '确认转让 KP' }));
+    // Transfer owner requires confirmation dialog (no single-click transfer)
+    fireEvent.click(screen.getByRole('button', { name: '转让守密人' }));
+    expect(transferSpaceMutate).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: '转让守密人权限' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '确认转让' }));
     await waitFor(() => {
       expect(transferSpaceMutate).toHaveBeenCalledWith({
         spaceId: 'space-1',
@@ -279,6 +282,8 @@ describe('SpaceSettingsDialog', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: '解散空间' }));
+    expect(screen.getByRole('dialog', { name: '解散空间' })).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消' }));
     fireEvent.change(screen.getByLabelText('确认空间名称'), { target: { value: '阿卡姆雨夜' } });
     fireEvent.click(screen.getByRole('button', { name: '确认永久解散' }));
 
@@ -304,7 +309,8 @@ describe('SpaceSettingsDialog', () => {
       </QueryClientProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: '一键揭开历史帷幕' }));
+    fireEvent.click(screen.getByRole('button', { name: '揭开历史帷幕' }));
+    expect(screen.getByRole('dialog', { name: '揭开历史帷幕' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '确认揭开历史帷幕' }));
 
     await waitFor(() => {
@@ -322,10 +328,8 @@ describe('SpaceSettingsDialog', () => {
     );
 
     expect(screen.getByText('已揭幕')).toBeDefined();
-    expect(
-      screen.getByText(/向全员揭开历史帷幕（重开空间后，旧秘密保持可读，新发暗骰依然受帷幕保护）/),
-    ).toBeDefined();
-    expect(screen.queryByRole('button', { name: '一键揭开历史帷幕' })).toBeNull();
+    expect(screen.getByText(/向全员揭开历史帷幕，重开后新产生的暗骰仍受帷幕保护/)).toBeDefined();
+    expect(screen.queryByRole('button', { name: '揭开历史帷幕' })).toBeNull();
   });
 
   it('shows read-only info and leave space action for non-KP members', async () => {
@@ -343,6 +347,7 @@ describe('SpaceSettingsDialog', () => {
 
     expect(screen.queryByRole('button', { name: '解散空间' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '退出空间' }));
+    expect(screen.getByRole('dialog', { name: '退出空间' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '确认退出空间' }));
 
     await waitFor(() => {
@@ -374,18 +379,20 @@ describe('SpaceSettingsDialog', () => {
       </QueryClientProvider>,
     );
 
-    // Zero legacy coc7 plugin query/invocation calls
+    // Zero legacy coc7 plugin query/invocation calls and no hardcoded .setcoc copy
     expect(runRoomQueryMock).not.toHaveBeenCalled();
     expect(submitInvocationMutate).not.toHaveBeenCalled();
+    expect(screen.queryByText(/\.setcoc/)).toBeNull();
 
     // Dropdown shows mask with matching dicemaid card clearly tagged
-    const maskSelect = screen.getByLabelText('空间默认骰娘面具') as HTMLSelectElement;
+    const maskSelect = screen.getByRole('combobox', { name: '空间默认骰娘面具' });
     expect(screen.getByText('默认（使用插件名，不绑定面具）')).toBeDefined();
-    expect(screen.getByText('月无 · 3 差分 · 已配 coc7 骰娘卡')).toBeDefined();
-    expect(screen.getByText('守秘猫猫 · 1 差分')).toBeDefined();
+    fireEvent.click(maskSelect);
+    expect(screen.getByRole('option', { name: '月无 · 3 差分 · 已配 coc7 骰娘卡' })).toBeDefined();
+    expect(screen.getByRole('option', { name: '守秘猫猫 · 1 差分' })).toBeDefined();
 
     // Select mask with existing coc7 dicemaid card & toggle allowCustomBotMask
-    fireEvent.change(maskSelect, { target: { value: 'mask-kp-bot' } });
+    fireEvent.click(screen.getByRole('option', { name: '月无 · 3 差分 · 已配 coc7 骰娘卡' }));
     fireEvent.click(screen.getByLabelText(/允许角色面具使用专属骰娘/));
     fireEvent.click(screen.getByRole('button', { name: '保存骰娘设置' }));
 
@@ -399,7 +406,7 @@ describe('SpaceSettingsDialog', () => {
     // Shows bound dicemaid card status and quick edit button
     expect(screen.getByText(/月无 · coc7 骰娘文案/)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '编辑骰娘文案卡' }));
-    expect(screen.getByRole('dialog', { name: '编辑骰娘角色卡' })).toBeDefined();
+    expect(screen.getByRole('dialog', { name: '编辑骰娘文案卡' })).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }));
     await waitFor(() => {
       expect(updateCharacterMock).toHaveBeenCalledWith(
@@ -411,10 +418,11 @@ describe('SpaceSettingsDialog', () => {
     });
 
     // Switch to mask without matching dicemaid card -> offers create & auto-bind
-    fireEvent.change(maskSelect, { target: { value: 'mask-kp-blank' } });
+    fireEvent.click(maskSelect);
+    fireEvent.click(screen.getByRole('option', { name: '空白面具 · 0 差分' }));
     fireEvent.click(screen.getByRole('button', { name: '为此面具新建本规则骰娘卡' }));
-    expect(screen.getByRole('dialog', { name: '新建骰娘角色卡' })).toBeDefined();
-    fireEvent.click(screen.getByRole('button', { name: '创建骰娘卡' }));
+    expect(screen.getByRole('dialog', { name: '新建骰娘文案卡' })).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: '创建骰娘文案卡' }));
     await waitFor(() => {
       expect(createCharacterMock).toHaveBeenCalledWith(
         expect.objectContaining({

@@ -8,8 +8,10 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/classNames';
 import type { ActivePresenceStatus, PresenceMember, PresenceStatus } from '@/lib/realtimeClient';
+import { AnchoredPopover } from '../composer/AnchoredPopover';
 
 export const PRESENCE_TYPING_DEBOUNCE_MS = 300;
 export const PRESENCE_IDLE_TIMEOUT_MS = 10_000;
@@ -26,6 +28,14 @@ const MANUAL_OPTIONS: Array<{ value: 'idle' | 'wait' | 'leave'; label: string }>
   { value: 'wait', label: '等待扮演' },
   { value: 'leave', label: '暂离' },
 ];
+
+const STATUS_LABELS: Record<ActivePresenceStatus, string> = {
+  input: '正在输入',
+  wait: '等待扮演',
+  leave: '暂离',
+};
+
+const MAX_INLINE_VISIBLE_MEMBERS = 2;
 
 export interface PresenceBarHandle {
   notifyTyping: () => void;
@@ -68,7 +78,8 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
   const [selfStatus, setSelfStatus] = useState<'idle' | 'wait' | 'leave'>('idle');
   const [typingActive, setTypingActive] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerAnchorRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
 
   const manualStatusRef = useRef<'idle' | 'wait' | 'leave'>('idle');
   const lastSentStatusRef = useRef<PresenceStatus>('idle');
@@ -132,21 +143,22 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
     };
   }, [canSendPresence, clearAllTimers, roomId, scheduleLeaveTimer]);
 
-  // Close dropdown on outside click or Escape
+  // Close dropdown on outside click (Escape is coordinated via AnchoredPopover + registerTopOverlay)
   useEffect(() => {
     if (!menuOpen) return;
     function onPointerDown(event: PointerEvent) {
-      if (menuRef.current?.contains(event.target as Node)) return;
+      const target = event.target as Node | null;
+      if (
+        target &&
+        (triggerAnchorRef.current?.contains(target) || popoverRef.current?.contains(target))
+      ) {
+        return;
+      }
       setMenuOpen(false);
     }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMenuOpen(false);
-    }
     document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
     };
   }, [menuOpen]);
 
@@ -258,14 +270,14 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
   }
 
   const manualStatusControl = canSendPresence ? (
-    <div ref={menuRef} className="relative shrink-0">
+    <div ref={triggerAnchorRef} className="relative shrink-0">
       <button
         type="button"
         aria-label="切换个人状态"
         aria-expanded={menuOpen}
         onClick={() => setMenuOpen((prev) => !prev)}
         className={cn(
-          'inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 text-2xs font-medium transition-colors',
+          'inline-flex cursor-pointer items-center gap-1 rounded-control px-2 py-0.5 text-2xs font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
           typingActive
             ? 'bg-accent/15 text-accent hover:bg-accent/20'
             : selfStatus === 'wait'
@@ -293,13 +305,15 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
       </button>
 
       {menuOpen ? (
-        <div
+        <AnchoredPopover
+          anchorRef={triggerAnchorRef}
+          popoverRef={popoverRef}
+          align={variant === 'inline' ? 'left' : 'right'}
+          gap={6}
           role="menu"
-          aria-label="手动状态选择"
-          className={cn(
-            'absolute bottom-full z-30 mb-1.5 flex w-28 flex-col gap-0.5 rounded-overlay border border-border bg-surface p-1 shadow-md',
-            variant === 'inline' ? 'left-0' : 'right-0',
-          )}
+          ariaLabel="手动状态选择"
+          onEscape={() => setMenuOpen(false)}
+          className="flex w-28 flex-col gap-0.5 p-1"
         >
           {MANUAL_OPTIONS.map((opt) => (
             <button
@@ -308,32 +322,56 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
               role="menuitem"
               onClick={() => handleSelectManualStatus(opt.value)}
               className={cn(
-                'w-full cursor-pointer rounded-control px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-surface-muted',
-                selfStatus === opt.value ? 'bg-accent/15 font-semibold text-accent' : 'text-text',
+                'w-full cursor-pointer rounded-control px-2.5 py-1.5 text-left text-xs font-medium outline-none transition-colors hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+                selfStatus === opt.value ? 'bg-accent/15 text-accent' : 'text-text',
               )}
             >
               {opt.label}
             </button>
           ))}
-        </div>
+        </AnchoredPopover>
       ) : null}
     </div>
   ) : null;
 
   if (variant === 'inline') {
+    const visibleMembers = orderedMembers.slice(0, MAX_INLINE_VISIBLE_MEMBERS);
+    const hiddenMembers = orderedMembers.slice(MAX_INLINE_VISIBLE_MEMBERS);
+    const hiddenTitle = hiddenMembers
+      .map((m) => `${memberNames.get(m.userId) ?? m.userId} ${STATUS_LABELS[m.status]}`)
+      .join('、');
+
     return (
-      <div aria-label="房间在线状态" className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <div
+        aria-label="房间在线状态"
+        className="flex h-7 min-w-0 flex-1 flex-nowrap items-center gap-1.5"
+      >
         {manualStatusControl}
-        {orderedMembers.map((member) => {
-          const name = memberNames.get(member.userId) ?? member.userId;
-          return (
-            <PresenceCapsule
-              key={`${member.userId}:${member.status}`}
-              name={name}
-              status={member.status}
-            />
-          );
-        })}
+        {orderedMembers.length > 0 ? (
+          <div className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-hidden">
+            {visibleMembers.map((member) => {
+              const name = memberNames.get(member.userId) ?? member.userId;
+              return (
+                <PresenceCapsule
+                  key={`${member.userId}:${member.status}`}
+                  name={name}
+                  status={member.status}
+                />
+              );
+            })}
+            {hiddenMembers.length > 0 ? (
+              <ActionTooltip content={hiddenTitle}>
+                <span
+                  tabIndex={0}
+                  aria-label={hiddenTitle}
+                  className="shrink-0 rounded-sm bg-surface-muted px-1.5 py-0.5 text-2xs font-medium text-text-muted outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+                >
+                  +{hiddenMembers.length}
+                </span>
+              </ActionTooltip>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -370,8 +408,8 @@ export const PresenceBar = forwardRef<PresenceBarHandle, PresenceBarProps>(funct
 function PresenceCapsule({ name, status }: { name: string; status: ActivePresenceStatus }) {
   if (status === 'input') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sm bg-accent/12 px-1.5 py-0.5 text-2xs text-accent">
-        <PencilLine className="icon-stroke size-3" />
+      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-accent/12 px-1.5 py-0.5 text-2xs text-accent">
+        <PencilLine className="icon-stroke size-3 shrink-0" />
         <span className="max-w-24 truncate font-medium">{name}</span>
         <span>正在输入</span>
       </span>
@@ -379,16 +417,16 @@ function PresenceCapsule({ name, status }: { name: string; status: ActivePresenc
   }
   if (status === 'wait') {
     return (
-      <span className="inline-flex items-center gap-1 rounded-sm bg-info/12 px-1.5 py-0.5 text-2xs text-info">
-        <Clock className="icon-stroke size-3" />
+      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-info/12 px-1.5 py-0.5 text-2xs text-info">
+        <Clock className="icon-stroke size-3 shrink-0" />
         <span className="max-w-24 truncate font-medium">{name}</span>
         <span>等待扮演</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-sm bg-warning/12 px-1.5 py-0.5 text-2xs text-warning">
-      <Coffee className="icon-stroke size-3" />
+    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-sm bg-warning/12 px-1.5 py-0.5 text-2xs text-warning">
+      <Coffee className="icon-stroke size-3 shrink-0" />
       <span className="max-w-24 truncate font-medium">{name}</span>
       <span>暂离</span>
     </span>

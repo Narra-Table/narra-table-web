@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { registerTopOverlay } from '@/components/ui/dialog';
 import { messageParagraphText } from '../../model/text';
 import type { RoomMessage } from '../../model/types';
 
@@ -94,26 +95,20 @@ export function MessageContextMenu({
   }, [x, y]);
 
   useEffect(() => {
+    const unregisterEscape = registerTopOverlay(onClose);
     function handlePointerDown(event: PointerEvent) {
       if (menuRef.current?.contains(event.target as Node)) return;
       onClose();
-    }
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        onClose();
-      }
     }
     function handleViewportChange() {
       onClose();
     }
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleViewportChange);
     window.addEventListener('scroll', handleViewportChange, true);
     return () => {
+      unregisterEscape();
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('resize', handleViewportChange);
       window.removeEventListener('scroll', handleViewportChange, true);
     };

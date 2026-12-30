@@ -40,16 +40,13 @@ export function SpacesContent() {
     const layoutKey = space.spaceId || space.name || String(index);
     return { space, index, layoutKey, layoutHash: hashString(layoutKey) };
   });
-  const placeholderLayouts =
+  const landscapeKeys = new Set(
     cardLayout === 'mixed'
       ? spaceLayouts
-          .filter(({ space }) => !space.coverMedia && !space.avatar)
           .toSorted((a, b) => a.layoutHash - b.layoutHash || a.index - b.index)
-      : [];
-  const landscapePlaceholderKeys = new Set(
-    placeholderLayouts
-      .slice(0, Math.round(placeholderLayouts.length / 2))
-      .map(({ layoutKey }) => layoutKey),
+          .slice(0, Math.round(spaceLayouts.length / 2))
+          .map(({ layoutKey }) => layoutKey)
+      : [],
   );
 
   useEffect(() => {
@@ -79,7 +76,7 @@ export function SpacesContent() {
       space={space}
       layoutHash={layoutHash}
       cardLayout={cardLayout}
-      fallbackLandscape={landscapePlaceholderKeys.has(layoutKey)}
+      fallbackLandscape={landscapeKeys.has(layoutKey)}
       pinned={Boolean(space.spaceId && pinnedIds.includes(space.spaceId))}
       onTogglePin={() => {
         if (space.spaceId) togglePinnedSpace(space.spaceId);
@@ -88,30 +85,25 @@ export function SpacesContent() {
   ));
 
   return (
-    <div className="scroll-subtle-native-hidden flex-1 overflow-y-auto p-8">
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-text">跑团空间</h1>
-          <p className="mt-1 text-sm text-text-muted">
-            选择一个空间继续冒险，或使用邀请链接加入同伴的跑团桌
-          </p>
-        </div>
+    <div className="scroll-thin flex-1 overflow-y-auto p-6 sm:p-8">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-text">跑团空间</h1>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => setAcceptingInvite(true)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-4 py-2 text-sm font-medium text-text transition-colors hover:border-border hover:bg-surface-muted"
+            className="flex cursor-pointer items-center gap-1.5 rounded-control border border-border-subtle bg-surface px-4 py-2 text-sm font-medium text-text outline-none transition-colors hover:border-border hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
-            <KeyRound className="icon-stroke size-4 text-accent" />
+            <KeyRound className="icon-stroke size-4 text-accent" aria-hidden="true" />
             接受邀请
           </button>
           <button
             type="button"
             onClick={() => setCreating(true)}
-            className="flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-accent-text transition-opacity hover:opacity-90"
+            className="flex cursor-pointer items-center gap-1.5 rounded-control bg-accent px-4 py-2 text-sm font-semibold text-accent-text outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
           >
-            <Plus className="icon-stroke size-4" />
+            <Plus className="icon-stroke size-4" aria-hidden="true" />
             创建空间
           </button>
         </div>
@@ -136,7 +128,7 @@ export function SpacesContent() {
               <div
                 data-space-sizer
                 aria-hidden="true"
-                className="w-full min-[480px]:w-[calc((100%-24px)/2)] min-[600px]:w-[calc((100%-48px)/3)] min-[720px]:w-[calc((100%-72px)/4)] min-[900px]:w-[calc((100%-96px)/5)]"
+                className="w-full sm:w-[calc((100%-24px)/2)] lg:w-[calc((100%-48px)/3)] min-[1440px]:w-[calc((100%-72px)/4)]"
               />
               {spaceCards}
             </div>
@@ -144,12 +136,11 @@ export function SpacesContent() {
         </>
       )}
 
-      {!isLoading && visibleSpaces.length === 0 && (
+      {!isLoading && visibleSpaces.length === 0 ? (
         <div className="mt-20 flex flex-col items-center justify-center text-text-muted">
-          <p className="text-base">还没有任何空间</p>
-          <p className="mt-1 text-sm">点击右上角「创建空间」或「接受邀请」开启你的第一次跑团吧！</p>
+          <p className="text-base">暂无跑团空间</p>
         </div>
-      )}
+      ) : null}
       {creating ? <CreateSpaceDialog onClose={() => setCreating(false)} /> : null}
       {acceptingInvite ? <AcceptInviteDialog onClose={() => setAcceptingInvite(false)} /> : null}
     </div>

@@ -4,6 +4,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/classNames';
 import {
@@ -144,7 +145,7 @@ export function Coc7CharacterEditor({
       stats: rolled,
       status: nextStatus,
     });
-    setImportNotice('已按 3d6×5 / (2d6+6)×5 随机生成核心属性，并自动同步衍生状态。');
+    setImportNotice('已随机生成核心属性并同步衍生状态。');
   }
 
   function handleRecalculateDerived() {
@@ -152,7 +153,7 @@ export function Coc7CharacterEditor({
       ...data,
       status: deriveCoc7Status(data.stats, data.skills['克苏鲁神话'] ?? 0),
     });
-    setImportNotice('已根据当前属性与克苏鲁神话重新计算 HP / MP / SAN。');
+    setImportNotice('已重新计算 HP / MP / SAN。');
   }
 
   function handleAddQuickSkill(name: string, base: number) {
@@ -230,58 +231,58 @@ export function Coc7CharacterEditor({
     if (!stPreview || stPreview.totalMatched === 0) return;
     onChangeData(stPreview.data);
     setImportNotice(
-      `已从 .st 导入 ${stPreview.matchedStats.length} 项核心属性、${stPreview.matchedStatus.length} 项状态与 ${stPreview.matchedSkills.length} 项技能，请确认无误后保存。`,
+      `已导入 ${stPreview.matchedStats.length} 项属性、${stPreview.matchedStatus.length} 项状态、${stPreview.matchedSkills.length} 项技能。`,
     );
     onTabChange('visual');
   }
 
   return (
-    <div className="overflow-hidden rounded-card bg-surface-muted/35">
-      <div
-        role="tablist"
-        aria-label="CoC7 车卡编辑模式"
-        className="flex gap-1 border-b border-border-subtle bg-surface-muted/50 p-1.5"
-      >
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              disabled={disabled}
-              onClick={() => onTabChange(tab.id)}
-              className={cn(
-                'cursor-pointer rounded-control px-3.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
-                isActive
-                  ? 'bg-surface text-accent shadow-xs'
-                  : 'text-text-muted hover:bg-surface/50 hover:text-text',
-              )}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+    <div className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-2 border-b border-border-subtle pb-3">
+        <div
+          role="tablist"
+          aria-label="CoC7 车卡编辑模式"
+          className="inline-flex items-center gap-0.5 rounded-control bg-surface-muted/70 p-0.5"
+        >
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                disabled={disabled}
+                onClick={() => onTabChange(tab.id)}
+                className={cn(
+                  'cursor-pointer rounded-sm px-3 py-1.5 text-xs font-medium transition-colors disabled:opacity-50',
+                  isActive ? 'bg-surface text-accent' : 'text-text-muted hover:text-text',
+                )}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {activeTab === 'visual' ? (
-        <div className="flex flex-col gap-5 p-4">
+        <div className="flex flex-col divide-y divide-border-subtle">
           {importNotice ? (
-            <div className="flex items-center justify-between gap-2 rounded-control bg-success/10 px-3 py-2 text-xs text-success">
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-control bg-success/10 px-3 py-2 text-xs text-success">
               <span>{importNotice}</span>
               <button
                 type="button"
                 onClick={() => setImportNotice(null)}
                 className="cursor-pointer text-2xs underline"
               >
-                知道了
+                关闭
               </button>
             </div>
           ) : null}
 
-          <section className="flex flex-col gap-3">
-            <h3 className="text-xs font-semibold text-text">调查员基础信息</h3>
+          <section className="flex flex-col gap-3 pb-4">
+            <h3 className="text-xs font-semibold text-text">基础信息</h3>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {COC7_BASIC_FIELDS.map((field) => (
                 <div key={field.key}>
@@ -299,10 +300,10 @@ export function Coc7CharacterEditor({
             </div>
           </section>
 
-          <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
+          <section className="flex flex-col gap-3 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <h3 className="text-xs font-semibold text-text">核心属性（9 项）</h3>
+                <h3 className="text-xs font-semibold text-text">核心属性</h3>
                 <Badge>
                   不含幸运 {statSumWithoutLuck} · 含幸运 {statSumWithLuck}
                 </Badge>
@@ -314,8 +315,8 @@ export function Coc7CharacterEditor({
                 disabled={disabled}
                 onClick={handleRollAllStats}
               >
-                <Dices className="icon-stroke size-3.5 text-accent" />
-                一键随机属性
+                <Dices className="icon-stroke size-3.5 text-accent" aria-hidden="true" />
+                随机属性
               </Button>
             </div>
 
@@ -323,7 +324,7 @@ export function Coc7CharacterEditor({
               {COC7_STAT_META.map((stat) => (
                 <div
                   key={stat.key}
-                  className="flex flex-col gap-1 rounded-control bg-surface p-2.5"
+                  className="flex flex-col gap-1 rounded-control border border-border-subtle p-2.5"
                 >
                   <label
                     htmlFor={`coc7-stat-${stat.key}`}
@@ -350,9 +351,9 @@ export function Coc7CharacterEditor({
             </div>
           </section>
 
-          <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
+          <section className="flex flex-col gap-3 py-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-text">衍生状态与推导数值</h3>
+              <h3 className="text-xs font-semibold text-text">衍生状态</h3>
               <Button
                 type="button"
                 variant="ghost"
@@ -360,13 +361,13 @@ export function Coc7CharacterEditor({
                 disabled={disabled}
                 onClick={handleRecalculateDerived}
               >
-                <RefreshCw className="icon-stroke size-3.5" />
-                按属性重算 HP/MP/SAN
+                <RefreshCw className="icon-stroke size-3.5" aria-hidden="true" />
+                按属性重算
               </Button>
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <div className="flex flex-col gap-1.5 rounded-control bg-surface p-2.5">
+              <div className="flex flex-col gap-1.5 rounded-control border border-border-subtle p-2.5">
                 <span className="text-xs font-medium text-text">生命值 HP</span>
                 <div className="flex items-center gap-1.5">
                   <Input
@@ -393,7 +394,7 @@ export function Coc7CharacterEditor({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5 rounded-control bg-surface p-2.5">
+              <div className="flex flex-col gap-1.5 rounded-control border border-border-subtle p-2.5">
                 <span className="text-xs font-medium text-text">魔法值 MP</span>
                 <div className="flex items-center gap-1.5">
                   <Input
@@ -420,7 +421,7 @@ export function Coc7CharacterEditor({
                 </div>
               </div>
 
-              <div className="flex flex-col gap-1.5 rounded-control bg-surface p-2.5">
+              <div className="flex flex-col gap-1.5 rounded-control border border-border-subtle p-2.5">
                 <span className="text-xs font-medium text-text">理智值 SAN</span>
                 <div className="flex items-center gap-1.5">
                   <Input
@@ -448,7 +449,7 @@ export function Coc7CharacterEditor({
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2 rounded-control bg-surface px-3 py-2 text-xs">
+            <div className="grid grid-cols-3 gap-2 rounded-control border border-border-subtle px-3 py-2 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-text-muted">伤害加值 DB</span>
                 <span className="font-semibold text-accent">{derived.db}</span>
@@ -464,62 +465,56 @@ export function Coc7CharacterEditor({
             </div>
           </section>
 
-          <section className="flex flex-col gap-2 border-t border-border-subtle pt-4">
-            <FieldLabel htmlFor="coc7-rule-select">检定房规（cocRule）</FieldLabel>
-            <select
+          <section className="flex flex-col gap-2 py-4">
+            <FieldLabel htmlFor="coc7-rule-select">检定房规</FieldLabel>
+            <Select
               id="coc7-rule-select"
-              value={data.cocRule ?? 2}
-              onChange={(e) =>
+              size="sm"
+              aria-label="检定房规"
+              value={String(data.cocRule ?? 2)}
+              onValueChange={(value) =>
                 onChangeData({
                   ...data,
-                  cocRule: clampCoc7Int(Number.parseInt(e.target.value, 10), 0, 5),
+                  cocRule: clampCoc7Int(Number.parseInt(value, 10), 0, 5),
                 })
               }
               disabled={disabled}
-              className="w-full rounded-control border border-border bg-surface-muted px-3 py-2 text-xs text-text focus:border-accent focus:outline-none"
-            >
-              {COC7_RULE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+              options={COC7_RULE_OPTIONS.map((opt) => ({
+                value: String(opt.value),
+                label: opt.label,
+              }))}
+            />
             <p className="text-2xs text-text-muted">{selectedRule.description}</p>
           </section>
 
-          <section className="flex flex-col gap-3 border-t border-border-subtle pt-4">
+          <section className="flex flex-col gap-3 pt-4">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-xs font-semibold text-text">技能列表</h3>
               <Badge>{skillEntries.length} / 128</Badge>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-2xs text-text-muted">
-                常见 CoC7 技能快捷添加（点击按基础值加入）
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {COC7_COMMON_SKILLS.map((preset) => {
-                  const exists = Object.prototype.hasOwnProperty.call(data.skills, preset.name);
-                  return (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      disabled={disabled || exists}
-                      onClick={() => handleAddQuickSkill(preset.name, preset.base)}
-                      className={cn(
-                        'inline-flex cursor-pointer items-center gap-1 rounded-control px-2.5 py-1 text-2xs font-medium transition-colors disabled:cursor-default',
-                        exists
-                          ? 'bg-accent/15 text-accent'
-                          : 'bg-surface text-text hover:bg-surface-muted hover:text-accent',
-                      )}
-                    >
-                      {exists ? <Check className="icon-stroke size-3" /> : null}
-                      <span>{preset.name}</span>
-                      <span className="text-text-muted">{preset.base}</span>
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="flex flex-wrap gap-1.5">
+              {COC7_COMMON_SKILLS.map((preset) => {
+                const exists = Object.prototype.hasOwnProperty.call(data.skills, preset.name);
+                return (
+                  <button
+                    key={preset.name}
+                    type="button"
+                    disabled={disabled || exists}
+                    onClick={() => handleAddQuickSkill(preset.name, preset.base)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded-control border px-2.5 py-1 text-2xs font-medium transition-colors disabled:cursor-default',
+                      exists
+                        ? 'border-accent/30 bg-accent/15 text-accent'
+                        : 'border-border-subtle bg-surface text-text hover:bg-surface-muted hover:text-accent',
+                    )}
+                  >
+                    {exists ? <Check className="icon-stroke size-3" aria-hidden="true" /> : null}
+                    <span>{preset.name}</span>
+                    <span className="text-text-muted">{preset.base}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -528,7 +523,7 @@ export function Coc7CharacterEditor({
                 value={newSkillName}
                 onChange={(e) => setNewSkillName(e.target.value)}
                 onKeyDown={handleSkillKeyDown}
-                placeholder="自定义技能名，如：考古学、射击(步枪)"
+                placeholder="技能名称，如考古学、射击"
                 disabled={disabled}
                 className="min-w-0 flex-1 px-3 py-1.5 text-xs"
               />
@@ -550,7 +545,7 @@ export function Coc7CharacterEditor({
                 disabled={disabled}
                 onClick={handleAddCustomSkill}
               >
-                <Plus className="icon-stroke size-3.5" />
+                <Plus className="icon-stroke size-3.5" aria-hidden="true" />
                 添加技能
               </Button>
             </div>
@@ -558,15 +553,13 @@ export function Coc7CharacterEditor({
             {skillError ? <p className="text-xs text-danger">{skillError}</p> : null}
 
             {skillEntries.length === 0 ? (
-              <p className="rounded-control bg-surface/60 px-3 py-4 text-center text-xs text-text-muted">
-                尚未添加技能，可点击上方常见技能快捷加入，或在「.st 一键导入」中批量粘贴。
-              </p>
+              <p className="py-3 text-center text-xs text-text-muted">暂无技能</p>
             ) : (
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {skillEntries.map(([skillName, skillVal]) => (
                   <div
                     key={skillName}
-                    className="flex items-center justify-between gap-2 rounded-control bg-surface px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-control border border-border-subtle px-2.5 py-1.5"
                   >
                     <span className="truncate text-xs font-medium text-text">{skillName}</span>
                     <div className="flex shrink-0 items-center gap-1.5">
@@ -589,7 +582,7 @@ export function Coc7CharacterEditor({
                         onClick={() => handleRemoveSkill(skillName)}
                         className="cursor-pointer p-1 text-text-muted hover:text-danger disabled:opacity-50"
                       >
-                        <Trash2 className="icon-stroke size-3.5" />
+                        <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
@@ -599,9 +592,9 @@ export function Coc7CharacterEditor({
           </section>
         </div>
       ) : activeTab === 'st' ? (
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <FieldLabel htmlFor="coc7-st-input">粘贴 .st 属性字符串</FieldLabel>
+            <FieldLabel htmlFor="coc7-st-input">.st 属性字符串</FieldLabel>
             <Button
               type="button"
               variant="ghost"
@@ -624,16 +617,10 @@ export function Coc7CharacterEditor({
             className="font-mono text-xs"
           />
 
-          <p className="text-2xs text-text-muted">
-            支持 <code>.st</code>、<code>。st</code>{' '}
-            或纯属性串，兼容全角空格/冒号与中英文别名；未显式填写的 HP/MP/SAN 将按 CoC7
-            规则自动推导。
-          </p>
-
           {stPreview ? (
-            <div className="flex flex-col gap-2.5 rounded-card bg-surface p-3.5 text-xs">
+            <div className="flex flex-col gap-2.5 rounded-control border border-border-subtle p-3.5 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-semibold text-text">实时解析预览</span>
+                <span className="font-semibold text-text">解析预览</span>
                 {stPreview.totalMatched > 0 ? (
                   <>
                     <Badge variant="info">核心属性 {stPreview.matchedStats.length} 项</Badge>
@@ -697,24 +684,24 @@ export function Coc7CharacterEditor({
               disabled={disabled || !stPreview || stPreview.totalMatched === 0}
               onClick={handleApplySt}
             >
-              <Sparkles className="icon-stroke size-3.5" />
+              <Sparkles className="icon-stroke size-3.5" aria-hidden="true" />
               应用到车卡表单并预览
             </Button>
           </div>
         </div>
       ) : (
-        <div className="flex flex-col gap-2.5 p-4">
+        <div className="flex flex-col gap-2.5">
           <Textarea
             aria-label="高级规则数据 (JSON)"
             value={jsonText}
             onChange={(e) => onChangeJsonText(e.target.value)}
-            rows={12}
+            rows={14}
             disabled={disabled}
             className="font-mono text-xs"
           />
           {jsonValidation ? (
             jsonValidation.valid ? (
-              <p className="text-2xs text-success">JSON 结构已通过 CoC7 规则插件 Schema 校验。</p>
+              <p className="text-2xs text-success">JSON 校验通过</p>
             ) : (
               <div className="flex flex-col gap-0.5 text-2xs text-danger">
                 {jsonValidation.errors.map((err) => (

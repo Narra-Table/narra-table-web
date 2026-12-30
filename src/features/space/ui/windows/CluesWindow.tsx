@@ -36,6 +36,7 @@ import {
   useUpdateSpaceClue,
 } from '@/api';
 import type {
+  ClueFolder,
   Member,
   PublishSpaceClueAudience,
   Room,
@@ -46,9 +47,11 @@ import type {
 import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog } from '@/components/ui/dialog';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
@@ -57,6 +60,12 @@ import { cn } from '@/lib/classNames';
 type CluesTab = 'space' | 'folders';
 type Notice = { kind: 'success' | 'error'; text: string };
 type ImagePreviewState = { title: string; source: MediaSource };
+type PendingDelete =
+  | { kind: 'spaceClue'; clue: SpaceClue }
+  | { kind: 'savedClue'; clue: SavedClue }
+  | { kind: 'folder'; folder: ClueFolder };
+
+const PUBLISH_FORM_ID = 'publish-clue-form';
 
 function ClueImageThumb({
   source,
@@ -75,10 +84,15 @@ function ClueImageThumb({
       type="button"
       aria-label={`查看大图 ${title}`}
       onClick={() => onPreview({ title, source })}
-      className="group relative block h-36 w-full max-w-64 cursor-pointer overflow-hidden rounded-thumb border border-border-subtle bg-surface-muted text-left transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-accent"
+      className="group relative block h-36 w-full max-w-64 cursor-pointer overflow-hidden rounded-thumb border border-border-subtle bg-surface-muted text-left outline-none transition-opacity hover:opacity-95 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
     >
       {media.url ? (
-        <img src={media.url} alt={title} className="size-full object-cover" />
+        <img
+          src={media.url}
+          alt={title}
+          draggable={false}
+          className="size-full select-none object-cover"
+        />
       ) : (
         <div className="grid size-full place-items-center text-xs text-text-muted">
           {media.failed ? '图片加载失败' : '图片加载中…'}
@@ -98,12 +112,13 @@ function ClueImagePreviewDialog({
   const media = useMediaSource(preview.source);
   return (
     <Dialog title={preview.title} onClose={onClose} className="max-w-3xl">
-      <div className="flex max-h-[70vh] items-center justify-center overflow-auto rounded-card bg-app-bg p-2">
+      <div className="scroll-thin flex max-h-[70vh] items-center justify-center overflow-auto rounded-card bg-app-bg p-2">
         {media.url ? (
           <img
             src={media.url}
             alt={preview.title}
-            className="max-h-[65vh] max-w-full rounded-thumb object-contain"
+            draggable={false}
+            className="max-h-[65vh] max-w-full select-none rounded-thumb object-contain"
           />
         ) : (
           <p className="py-12 text-sm text-text-muted">
@@ -187,31 +202,46 @@ function PublishClueDialog({
       title={`投放到房间：${clue.title}`}
       onClose={onClose}
       closeDisabled={publishMutation.isPending}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={onClose}
+            disabled={publishMutation.isPending}
+          >
+            取消
+          </Button>
+          <Button
+            type="submit"
+            form={PUBLISH_FORM_ID}
+            size="sm"
+            disabled={publishMutation.isPending || !targetRoomId}
+          >
+            <Send className="icon-stroke size-3.5" aria-hidden="true" />
+            {publishMutation.isPending ? '投放中…' : '确认投放'}
+          </Button>
+        </div>
+      }
     >
-      <form onSubmit={(e) => void handleSubmit(e)} className="flex flex-col gap-4">
-        {error ? (
-          <p role="alert" className="rounded-control bg-danger/10 px-3 py-2 text-xs text-danger">
-            {error}
-          </p>
-        ) : null}
-
+      <form
+        id={PUBLISH_FORM_ID}
+        onSubmit={(e) => void handleSubmit(e)}
+        className="flex flex-col gap-4"
+      >
         <Field>
           <FieldLabel htmlFor="publish-clue-room">目标房间</FieldLabel>
-          <select
+          <Select
             id="publish-clue-room"
             aria-label="目标房间"
             value={targetRoomId}
-            onChange={(e) => setTargetRoomId(e.target.value)}
+            onValueChange={setTargetRoomId}
             disabled={publishMutation.isPending}
-            className="w-full cursor-pointer rounded-control border border-border bg-surface px-3 py-2 text-sm text-text outline-none focus:border-accent"
-          >
-            {rooms.map((room) => (
-              <option key={room.roomId} value={room.roomId}>
-                {room.name}
-                {room.visibility === 'private' ? ' [私密]' : ''}
-              </option>
-            ))}
-          </select>
+            options={rooms.map((room) => ({
+              value: room.roomId,
+              label: `${room.name}${room.visibility === 'private' ? ' [私密]' : ''}`,
+            }))}
+          />
         </Field>
 
         <Field>
@@ -219,8 +249,8 @@ function PublishClueDialog({
           <div className="flex flex-wrap gap-2">
             {(
               [
-                { value: 'room', label: '公开（房间全员）' },
-                { value: 'kp', label: '仅 KP' },
+                { value: 'room', label: '房间全员' },
+                { value: 'kp', label: '仅守密人' },
                 { value: 'members', label: '指定成员' },
               ] as const
             ).map((option) => (
@@ -243,9 +273,9 @@ function PublishClueDialog({
         </Field>
 
         {audienceKind === 'members' ? (
-          <div className="flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-control border border-border-subtle bg-surface-muted/40 p-2.5">
+          <div className="scroll-thin flex max-h-40 flex-col gap-1.5 overflow-y-auto rounded-control border border-border-subtle bg-surface-muted/40 p-2.5">
             {members.length === 0 ? (
-              <p className="text-xs text-text-muted">暂无空间成员可选。</p>
+              <p className="text-xs text-text-muted">暂无空间成员可选</p>
             ) : (
               members.map((member) => (
                 <label
@@ -259,7 +289,7 @@ function PublishClueDialog({
                   />
                   <span>{member.name}</span>
                   <span className="text-text-muted">
-                    ({member.isOwner ? 'KP' : member.role === 'observer' ? 'OB' : 'PL'})
+                    （{member.isOwner ? '守密人' : member.role === 'observer' ? '观战' : '玩家'}）
                   </span>
                 </label>
               ))
@@ -274,18 +304,12 @@ function PublishClueDialog({
             onChange={(e) => setRevealClue(e.target.checked)}
             disabled={publishMutation.isPending}
           />
-          <span>同时设为已揭示（让玩家在线索板中也能看到）</span>
+          <span>同时向玩家揭示</span>
         </label>
 
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={publishMutation.isPending}>
-            取消
-          </Button>
-          <Button type="submit" size="sm" disabled={publishMutation.isPending || !targetRoomId}>
-            <Send className="icon-stroke size-3.5" aria-hidden="true" />
-            {publishMutation.isPending ? '投放中…' : '确认投放'}
-          </Button>
-        </div>
+        <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+          {error ?? ''}
+        </p>
       </form>
     </Dialog>
   );
@@ -346,6 +370,8 @@ export function CluesWindow({
   const [searchText, setSearchText] = useState('');
   const [notice, setNotice] = useState<Notice | null>(null);
   const [imagePreview, setImagePreview] = useState<ImagePreviewState | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Space clue create state
   const [createClueOpen, setCreateClueOpen] = useState(false);
@@ -365,7 +391,6 @@ export function CluesWindow({
   const [editClueImage, setEditClueImage] = useState<MediaSource | undefined>(undefined);
   const [editClueClearImage, setEditClueClearImage] = useState(false);
   const editClueFileRef = useRef<HTMLInputElement>(null);
-  const [confirmDeleteClueId, setConfirmDeleteClueId] = useState<string | null>(null);
   const [publishingClue, setPublishingClue] = useState<SpaceClue | null>(null);
 
   // Folders tab state
@@ -374,7 +399,6 @@ export function CluesWindow({
   const [newFolderName, setNewFolderName] = useState('');
   const [renamingFolderId, setRenamingFolderId] = useState<string | null>(null);
   const [renameFolderName, setRenameFolderName] = useState('');
-  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState<string | null>(null);
 
   // Manual saved clue creation
   const [creatingSavedOpen, setCreatingSavedOpen] = useState(false);
@@ -387,6 +411,7 @@ export function CluesWindow({
 
   // Saved clue inline edit
   const [editingSavedId, setEditingSavedId] = useState<string | null>(null);
+  const [focusNoteOnEdit, setFocusNoteOnEdit] = useState(false);
   const [editSavedTitle, setEditSavedTitle] = useState('');
   const [editSavedDesc, setEditSavedDesc] = useState('');
   const [editSavedNote, setEditSavedNote] = useState('');
@@ -526,7 +551,6 @@ export function CluesWindow({
     setEditClueKpNote(clue.kpNote ?? '');
     setEditClueImage(clue.imageMedia);
     setEditClueClearImage(false);
-    setConfirmDeleteClueId(null);
   }
 
   async function handleSaveSpaceClueEdit(clue: SpaceClue) {
@@ -591,27 +615,8 @@ export function CluesWindow({
     }
   }
 
-  async function handleDeleteSpaceClue(clue: SpaceClue) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await deleteSpaceClueMutation.mutateAsync({
-          spaceId,
-          clueId: clue.clueId,
-        }),
-      );
-      await invalidateSpaceClues();
-      setConfirmDeleteClueId(null);
-      setNotice({ kind: 'success', text: `已删除线索「${clue.title}」。` });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除线索失败',
-      });
-    }
-  }
-
   async function handleBookmarkClue(clue: SpaceClue) {
+    if (savedSourceClueIds.has(clue.clueId)) return;
     setNotice(null);
     try {
       const targetFolderId =
@@ -688,29 +693,6 @@ export function CluesWindow({
     }
   }
 
-  async function handleDeleteFolder(folderId: string) {
-    setNotice(null);
-    try {
-      unwrapApiResponse(
-        await deleteFolderMutation.mutateAsync({
-          spaceId,
-          folderId,
-        }),
-      );
-      await invalidateFolders();
-      setConfirmDeleteFolderId(null);
-      if (selectedFolderId === folderId) {
-        setSelectedFolderId('all');
-      }
-      setNotice({ kind: 'success', text: '已删除线索夹。' });
-    } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除线索夹失败',
-      });
-    }
-  }
-
   async function handleCreateManualSavedClue(event: FormEvent) {
     event.preventDefault();
     const title = newSavedTitle.trim();
@@ -749,8 +731,9 @@ export function CluesWindow({
     }
   }
 
-  function startEditSavedClue(item: SavedClue) {
+  function startEditSavedClue(item: SavedClue, focusNote = false) {
     setEditingSavedId(item.savedClueId);
+    setFocusNoteOnEdit(focusNote);
     setEditSavedTitle(item.title);
     setEditSavedDesc(item.description);
     setEditSavedNote(item.note);
@@ -779,6 +762,7 @@ export function CluesWindow({
       );
       await invalidateFolders();
       setEditingSavedId(null);
+      setFocusNoteOnEdit(false);
       setNotice({ kind: 'success', text: '个人线索与推理笔记已保存。' });
     } catch (err) {
       setNotice({
@@ -788,24 +772,70 @@ export function CluesWindow({
     }
   }
 
-  async function handleDeleteSavedClue(savedClueId: string) {
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
+    setDeleteError(null);
     setNotice(null);
     try {
-      unwrapApiResponse(
-        await deleteSavedClueMutation.mutateAsync({
-          spaceId,
-          savedClueId,
-        }),
-      );
-      await invalidateFolders();
-      setNotice({ kind: 'success', text: '已移除收藏线索。' });
+      if (pendingDelete.kind === 'spaceClue') {
+        unwrapApiResponse(
+          await deleteSpaceClueMutation.mutateAsync({
+            spaceId,
+            clueId: pendingDelete.clue.clueId,
+          }),
+        );
+        await invalidateSpaceClues();
+        setNotice({ kind: 'success', text: `已删除线索「${pendingDelete.clue.title}」。` });
+      } else if (pendingDelete.kind === 'savedClue') {
+        unwrapApiResponse(
+          await deleteSavedClueMutation.mutateAsync({
+            spaceId,
+            savedClueId: pendingDelete.clue.savedClueId,
+          }),
+        );
+        await invalidateFolders();
+        setNotice({ kind: 'success', text: '已删除个人线索。' });
+      } else {
+        unwrapApiResponse(
+          await deleteFolderMutation.mutateAsync({
+            spaceId,
+            folderId: pendingDelete.folder.folderId,
+          }),
+        );
+        await invalidateFolders();
+        if (selectedFolderId === pendingDelete.folder.folderId) {
+          setSelectedFolderId('all');
+        }
+        setNotice({ kind: 'success', text: `已删除线索夹「${pendingDelete.folder.name}」。` });
+      }
+      setPendingDelete(null);
     } catch (err) {
-      setNotice({
-        kind: 'error',
-        text: err instanceof ApiError ? err.message : '删除收藏线索失败',
-      });
+      setDeleteError(err instanceof ApiError ? err.message : '删除失败，请重试');
     }
   }
+
+  const deleteDialogConfig = pendingDelete
+    ? pendingDelete.kind === 'spaceClue'
+      ? {
+          title: '删除空间线索',
+          description: `确定删除空间线索「${pendingDelete.clue.title}」吗？`,
+          consequence: '删除后该线索将从空间线索板移除，玩家已收藏到个人线索夹的副本不受影响。',
+          pending: deleteSpaceClueMutation.isPending,
+        }
+      : pendingDelete.kind === 'savedClue'
+        ? {
+            title: '删除个人线索',
+            description: `确定删除个人线索「${pendingDelete.clue.title}」吗？`,
+            consequence: '删除后该线索及其推理笔记将无法恢复。',
+            pending: deleteSavedClueMutation.isPending,
+          }
+        : {
+            title: '删除线索夹',
+            description: `确定删除线索夹「${pendingDelete.folder.name}」吗？`,
+            consequence: `将连带删除该线索夹内的 ${(pendingDelete.folder.clues ?? []).length} 条个人线索与推理笔记，且无法恢复。`,
+            pending: deleteFolderMutation.isPending,
+          }
+    : null;
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
@@ -829,7 +859,7 @@ export function CluesWindow({
             )}
           >
             <span>空间线索</span>
-            <span className="rounded-full bg-surface px-1.5 text-2xs text-text-muted">
+            <span className="rounded-sm bg-surface px-1.5 text-2xs text-text-muted">
               {spaceClues.length}
             </span>
           </button>
@@ -846,7 +876,7 @@ export function CluesWindow({
             )}
           >
             <span>我的线索夹</span>
-            <span className="rounded-full bg-surface px-1.5 text-2xs text-text-muted">
+            <span className="rounded-sm bg-surface px-1.5 text-2xs text-text-muted">
               {allSavedClues.length}
             </span>
           </button>
@@ -897,10 +927,7 @@ export function CluesWindow({
             <>
               {canManageSpaceClues ? (
                 <div className="flex flex-col gap-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs text-text-muted">
-                      KP 可集中筹备空间线索，并按需揭示或投放到任意房间。
-                    </p>
+                  <div className="flex justify-end">
                     <Button
                       size="sm"
                       variant={createClueOpen ? 'secondary' : 'primary'}
@@ -929,25 +956,23 @@ export function CluesWindow({
                         />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="new-space-clue-desc">线索描述（玩家可见）</FieldLabel>
+                        <FieldLabel htmlFor="new-space-clue-desc">线索描述</FieldLabel>
                         <Textarea
                           id="new-space-clue-desc"
                           value={newClueDesc}
                           onChange={(e) => setNewClueDesc(e.target.value)}
-                          placeholder="描述调查员发现的细节内容…"
+                          placeholder="玩家可见的线索内容…"
                           maxLength={8000}
                           disabled={busy}
                         />
                       </Field>
                       <Field>
-                        <FieldLabel htmlFor="new-space-clue-kpnote">
-                          仅 KP 可见备注（真意 / 触发条件）
-                        </FieldLabel>
+                        <FieldLabel htmlFor="new-space-clue-kpnote">仅守密人可见备注</FieldLabel>
                         <Textarea
                           id="new-space-clue-kpnote"
                           value={newClueKpNote}
                           onChange={(e) => setNewClueKpNote(e.target.value)}
-                          placeholder="例如：侦查困难成功时额外提示刻字日期…"
+                          placeholder="真意或触发条件…"
                           maxLength={4000}
                           disabled={busy}
                         />
@@ -1021,11 +1046,7 @@ export function CluesWindow({
 
               {filteredSpaceClues.length === 0 ? (
                 <div className="py-10 text-center text-sm text-text-muted">
-                  {normalizedQuery
-                    ? '未找到匹配的空间线索。'
-                    : isOwner
-                      ? '还没有空间线索，点击上方「新建线索」开始整理模组资料吧。'
-                      : '守密人暂未向玩家揭示任何线索。'}
+                  {normalizedQuery ? '未找到匹配的线索' : '暂无空间线索'}
                 </div>
               ) : (
                 <div className="divide-y divide-border-subtle">
@@ -1063,7 +1084,7 @@ export function CluesWindow({
                             </Field>
                             <Field>
                               <FieldLabel htmlFor={`edit-clue-kp-${clue.clueId}`}>
-                                仅 KP 可见备注
+                                仅守密人可见备注
                               </FieldLabel>
                               <Textarea
                                 id={`edit-clue-kp-${clue.clueId}`}
@@ -1139,7 +1160,7 @@ export function CluesWindow({
                                   ) : (
                                     <Badge variant="warning" className="items-center gap-1">
                                       <Lock className="icon-stroke size-3" aria-hidden="true" />
-                                      仅 KP 可见
+                                      仅守密人可见
                                     </Badge>
                                   )
                                 ) : null}
@@ -1149,7 +1170,7 @@ export function CluesWindow({
                                 <Button
                                   size="sm"
                                   variant={alreadySaved ? 'secondary' : 'primary'}
-                                  disabled={busy}
+                                  disabled={busy || alreadySaved}
                                   onClick={() => void handleBookmarkClue(clue)}
                                 >
                                   {alreadySaved ? (
@@ -1186,7 +1207,7 @@ export function CluesWindow({
                               <div className="rounded-r-control border-l-2 border-warning bg-warning/8 px-3 py-2 text-xs">
                                 <p className="mb-1 flex items-center gap-1 font-semibold text-warning">
                                   <Lock className="icon-stroke size-3" aria-hidden="true" />
-                                  仅 KP 可见备注
+                                  仅守密人可见备注
                                 </p>
                                 <p className="whitespace-pre-wrap text-text">{clue.kpNote}</p>
                               </div>
@@ -1231,37 +1252,19 @@ export function CluesWindow({
                                   投放到房间
                                 </Button>
 
-                                {confirmDeleteClueId === clue.clueId ? (
-                                  <div className="ml-auto flex items-center gap-1.5">
-                                    <Button
-                                      size="sm"
-                                      variant="ghost"
-                                      disabled={busy}
-                                      onClick={() => setConfirmDeleteClueId(null)}
-                                    >
-                                      取消
-                                    </Button>
-                                    <Button
-                                      size="sm"
-                                      variant="destructive"
-                                      disabled={busy}
-                                      onClick={() => void handleDeleteSpaceClue(clue)}
-                                    >
-                                      确认删除
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    className="ml-auto text-danger hover:text-danger"
-                                    disabled={busy}
-                                    onClick={() => setConfirmDeleteClueId(clue.clueId)}
-                                  >
-                                    <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-                                    删除
-                                  </Button>
-                                )}
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="ml-auto text-danger hover:text-danger"
+                                  disabled={busy}
+                                  onClick={() => {
+                                    setDeleteError(null);
+                                    setPendingDelete({ kind: 'spaceClue', clue });
+                                  }}
+                                >
+                                  <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+                                  删除
+                                </Button>
                               </div>
                             ) : null}
                           </>
@@ -1275,99 +1278,100 @@ export function CluesWindow({
           ) : (
             /* My Clue Folders Tab */
             <div className="flex flex-col gap-4">
-              {/* Folder pill bar */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  aria-pressed={selectedFolderId === 'all'}
-                  onClick={() => {
-                    setSelectedFolderId('all');
-                    setRenamingFolderId(null);
-                    setConfirmDeleteFolderId(null);
-                  }}
-                  className={cn(
-                    'inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium transition-colors',
-                    selectedFolderId === 'all'
-                      ? 'bg-accent/15 text-accent'
-                      : 'bg-surface-muted/70 text-text-muted hover:text-text',
-                  )}
-                >
-                  <FolderOpen className="icon-stroke size-3.5" aria-hidden="true" />
-                  <span>全部</span>
-                  <span className="text-2xs opacity-80">({allSavedClues.length})</span>
-                </button>
+              {/* Single-row horizontally scrollable folder strip */}
+              <div className="flex items-center gap-2">
+                <div className="scroll-subtle-native-hidden flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+                  <button
+                    type="button"
+                    aria-pressed={selectedFolderId === 'all'}
+                    onClick={() => {
+                      setSelectedFolderId('all');
+                      setRenamingFolderId(null);
+                    }}
+                    className={cn(
+                      'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                      selectedFolderId === 'all'
+                        ? 'bg-accent/15 text-accent'
+                        : 'bg-surface-muted/70 text-text-muted hover:text-text',
+                    )}
+                  >
+                    <FolderOpen className="icon-stroke size-3.5" aria-hidden="true" />
+                    <span>全部</span>
+                    <span className="text-2xs opacity-80">({allSavedClues.length})</span>
+                  </button>
 
-                {clueFolders.map((folder) => {
-                  const active = selectedFolderId === folder.folderId;
-                  return (
-                    <button
-                      key={folder.folderId}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        setSelectedFolderId(folder.folderId);
-                        setRenamingFolderId(null);
-                        setConfirmDeleteFolderId(null);
-                      }}
-                      className={cn(
-                        'inline-flex cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium transition-colors',
-                        active
-                          ? 'bg-accent/15 text-accent'
-                          : 'bg-surface-muted/70 text-text-muted hover:text-text',
-                      )}
-                    >
-                      <span>{folder.name}</span>
-                      <span className="text-2xs opacity-80">({(folder.clues ?? []).length})</span>
-                    </button>
-                  );
-                })}
+                  {clueFolders.map((folder) => {
+                    const active = selectedFolderId === folder.folderId;
+                    return (
+                      <button
+                        key={folder.folderId}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          setSelectedFolderId(folder.folderId);
+                          setRenamingFolderId(null);
+                        }}
+                        className={cn(
+                          'inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-control px-3 py-1.5 text-xs font-medium whitespace-nowrap transition-colors',
+                          active
+                            ? 'bg-accent/15 text-accent'
+                            : 'bg-surface-muted/70 text-text-muted hover:text-text',
+                        )}
+                      >
+                        <span>{folder.name}</span>
+                        <span className="text-2xs opacity-80">({(folder.clues ?? []).length})</span>
+                      </button>
+                    );
+                  })}
+                </div>
 
                 {canManageFolders ? (
-                  creatingFolder ? (
-                    <form
-                      onSubmit={(e) => void handleCreateFolder(e)}
-                      className="flex items-center gap-1.5"
-                    >
-                      <Input
-                        aria-label="新线索夹名称"
-                        value={newFolderName}
-                        onChange={(e) => setNewFolderName(e.target.value)}
-                        placeholder="线索夹名称…"
-                        maxLength={80}
-                        className="h-8 w-36 py-1 text-xs"
-                        disabled={busy}
-                      />
-                      <Button type="submit" size="sm" disabled={busy || !newFolderName.trim()}>
-                        创建
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          setCreatingFolder(false);
-                          setNewFolderName('');
-                        }}
-                      >
-                        取消
-                      </Button>
-                    </form>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => setCreatingFolder(true)}
-                      disabled={busy}
-                    >
-                      <FolderPlus className="icon-stroke size-3.5" aria-hidden="true" />
-                      新建线索夹
-                    </Button>
-                  )
+                  <Button
+                    size="sm"
+                    variant={creatingFolder ? 'secondary' : 'ghost'}
+                    onClick={() => setCreatingFolder((open) => !open)}
+                    disabled={busy}
+                  >
+                    <FolderPlus className="icon-stroke size-3.5" aria-hidden="true" />
+                    新建线索夹
+                  </Button>
                 ) : (
-                  <Badge variant="neutral" className="ml-auto">
-                    {spaceArchived ? '空间已归档（只读）' : '观战只读'}
+                  <Badge variant="neutral" className="shrink-0">
+                    {spaceArchived ? '空间已归档' : '观战只读'}
                   </Badge>
                 )}
               </div>
+
+              {canManageFolders && creatingFolder ? (
+                <form
+                  onSubmit={(e) => void handleCreateFolder(e)}
+                  className="flex flex-wrap items-center gap-2 rounded-control border border-border-subtle bg-surface-muted/25 px-3 py-2"
+                >
+                  <Input
+                    aria-label="新线索夹名称"
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    placeholder="线索夹名称…"
+                    maxLength={80}
+                    className="h-8 min-w-0 flex-1 py-1 text-xs"
+                    disabled={busy}
+                    autoFocus
+                  />
+                  <Button type="submit" size="sm" disabled={busy || !newFolderName.trim()}>
+                    创建
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setCreatingFolder(false);
+                      setNewFolderName('');
+                    }}
+                  >
+                    取消
+                  </Button>
+                </form>
+              ) : null}
 
               {/* Selected folder actions (rename / delete) */}
               {canManageFolders && selectedFolder ? (
@@ -1411,36 +1415,19 @@ export function CluesWindow({
                           <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
                           重命名
                         </Button>
-                        {confirmDeleteFolderId === selectedFolder.folderId ? (
-                          <>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => setConfirmDeleteFolderId(null)}
-                            >
-                              取消
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="destructive"
-                              disabled={busy}
-                              onClick={() => void handleDeleteFolder(selectedFolder.folderId)}
-                            >
-                              确认删除夹
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="text-danger hover:text-danger"
-                            disabled={busy}
-                            onClick={() => setConfirmDeleteFolderId(selectedFolder.folderId)}
-                          >
-                            <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
-                            删除线索夹
-                          </Button>
-                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-danger hover:text-danger"
+                          disabled={busy}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setPendingDelete({ kind: 'folder', folder: selectedFolder });
+                          }}
+                        >
+                          <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
+                          删除线索夹
+                        </Button>
                       </div>
                     </>
                   )}
@@ -1491,20 +1478,17 @@ export function CluesWindow({
                         {clueFolders.length > 0 ? (
                           <Field>
                             <FieldLabel htmlFor="new-saved-folder">归属线索夹</FieldLabel>
-                            <select
+                            <Select
                               id="new-saved-folder"
                               aria-label="归属线索夹"
                               value={newSavedFolderId}
-                              onChange={(e) => setNewSavedFolderId(e.target.value)}
+                              onValueChange={setNewSavedFolderId}
                               disabled={busy}
-                              className="h-9 w-full cursor-pointer rounded-control border border-border bg-surface px-3 text-sm text-text outline-none focus:border-accent"
-                            >
-                              {clueFolders.map((folder) => (
-                                <option key={folder.folderId} value={folder.folderId}>
-                                  {folder.name}
-                                </option>
-                              ))}
-                            </select>
+                              options={clueFolders.map((folder) => ({
+                                value: folder.folderId,
+                                label: folder.name,
+                              }))}
+                            />
                           </Field>
                         ) : null}
                       </div>
@@ -1580,9 +1564,7 @@ export function CluesWindow({
               {/* Saved clues list */}
               {visibleSavedClues.length === 0 ? (
                 <div className="py-10 text-center text-sm text-text-muted">
-                  {normalizedQuery
-                    ? '未找到匹配的个人收藏线索。'
-                    : '线索夹还是空的，可以从「空间线索」一键收藏，或手动记一条推理笔记。'}
+                  {normalizedQuery ? '未找到匹配的个人线索' : '暂无个人线索'}
                 </div>
               ) : (
                 <div className="divide-y divide-border-subtle">
@@ -1613,20 +1595,17 @@ export function CluesWindow({
                                   <FieldLabel htmlFor={`edit-saved-folder-${item.savedClueId}`}>
                                     切换线索夹
                                   </FieldLabel>
-                                  <select
+                                  <Select
                                     id={`edit-saved-folder-${item.savedClueId}`}
                                     aria-label="切换线索夹"
                                     value={editSavedFolderId}
-                                    onChange={(e) => setEditSavedFolderId(e.target.value)}
+                                    onValueChange={setEditSavedFolderId}
                                     disabled={busy}
-                                    className="h-9 w-full cursor-pointer rounded-control border border-border bg-surface px-3 text-sm text-text outline-none focus:border-accent"
-                                  >
-                                    {clueFolders.map((folder) => (
-                                      <option key={folder.folderId} value={folder.folderId}>
-                                        {folder.name}
-                                      </option>
-                                    ))}
-                                  </select>
+                                    options={clueFolders.map((folder) => ({
+                                      value: folder.folderId,
+                                      label: folder.name,
+                                    }))}
+                                  />
                                 </Field>
                               ) : null}
                             </div>
@@ -1652,6 +1631,7 @@ export function CluesWindow({
                                 onChange={(e) => setEditSavedNote(e.target.value)}
                                 maxLength={4000}
                                 disabled={busy}
+                                autoFocus={focusNoteOnEdit}
                               />
                             </Field>
                             <div className="flex justify-end gap-2">
@@ -1659,7 +1639,10 @@ export function CluesWindow({
                                 size="sm"
                                 variant="ghost"
                                 disabled={busy}
-                                onClick={() => setEditingSavedId(null)}
+                                onClick={() => {
+                                  setEditingSavedId(null);
+                                  setFocusNoteOnEdit(false);
+                                }}
                               >
                                 取消
                               </Button>
@@ -1689,7 +1672,7 @@ export function CluesWindow({
                                     size="sm"
                                     variant="ghost"
                                     disabled={busy}
-                                    onClick={() => startEditSavedClue(item)}
+                                    onClick={() => startEditSavedClue(item, false)}
                                   >
                                     <Pencil className="icon-stroke size-3.5" aria-hidden="true" />
                                     编辑
@@ -1699,7 +1682,10 @@ export function CluesWindow({
                                     variant="ghost"
                                     className="text-danger hover:text-danger"
                                     disabled={busy}
-                                    onClick={() => void handleDeleteSavedClue(item.savedClueId)}
+                                    onClick={() => {
+                                      setDeleteError(null);
+                                      setPendingDelete({ kind: 'savedClue', clue: item });
+                                    }}
                                   >
                                     <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
                                     删除
@@ -1722,15 +1708,49 @@ export function CluesWindow({
                               />
                             ) : null}
 
-                            <div className="rounded-r-control border-l-2 border-accent bg-surface-muted/40 px-3 py-2 text-xs">
-                              <p className="mb-1 flex items-center gap-1.5 font-semibold text-accent">
-                                <NotebookPen className="icon-stroke size-3.5" aria-hidden="true" />
-                                推理笔记
-                              </p>
-                              <p className="whitespace-pre-wrap text-text">
-                                {item.note.trim() || '暂无推理笔记，点击「编辑」补充你的分析。'}
-                              </p>
-                            </div>
+                            {canManageFolders ? (
+                              <button
+                                type="button"
+                                aria-label={`编辑推理笔记 ${item.title}`}
+                                disabled={busy}
+                                onClick={() => startEditSavedClue(item, true)}
+                                className="w-full cursor-pointer rounded-r-control border-l-2 border-accent bg-surface-muted/40 px-3 py-2 text-left text-xs outline-none transition-colors hover:bg-surface-muted/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                              >
+                                <p className="mb-1 flex items-center gap-1.5 font-semibold text-accent">
+                                  <NotebookPen
+                                    className="icon-stroke size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  推理笔记
+                                </p>
+                                <p
+                                  className={cn(
+                                    'whitespace-pre-wrap',
+                                    item.note.trim() ? 'text-text' : 'text-text-muted',
+                                  )}
+                                >
+                                  {item.note.trim() || '添加推理笔记…'}
+                                </p>
+                              </button>
+                            ) : (
+                              <div className="rounded-r-control border-l-2 border-accent bg-surface-muted/40 px-3 py-2 text-xs">
+                                <p className="mb-1 flex items-center gap-1.5 font-semibold text-accent">
+                                  <NotebookPen
+                                    className="icon-stroke size-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  推理笔记
+                                </p>
+                                <p
+                                  className={cn(
+                                    'whitespace-pre-wrap',
+                                    item.note.trim() ? 'text-text' : 'text-text-muted',
+                                  )}
+                                >
+                                  {item.note.trim() || '暂无笔记'}
+                                </p>
+                              </div>
+                            )}
                           </>
                         )}
                       </article>
@@ -1758,6 +1778,24 @@ export function CluesWindow({
           onPublished={(text) => setNotice({ kind: 'success', text })}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={deleteDialogConfig !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDelete(null);
+            setDeleteError(null);
+          }
+        }}
+        title={deleteDialogConfig?.title ?? ''}
+        description={deleteDialogConfig?.description}
+        consequence={deleteDialogConfig?.consequence}
+        confirmLabel="确认删除"
+        variant="destructive"
+        pending={deleteDialogConfig?.pending ?? false}
+        error={deleteError}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

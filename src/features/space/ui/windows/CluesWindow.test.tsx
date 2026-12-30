@@ -179,17 +179,17 @@ describe('CluesWindow', () => {
     );
 
     expect(screen.getByText('带血的怀表')).toBeDefined();
-    expect(screen.getByText('仅 KP 可见')).toBeDefined();
+    expect(screen.getByText('仅守密人可见')).toBeDefined();
     expect(screen.getByText('困难侦查可见内部刻字 1924。')).toBeDefined();
     expect(screen.getByText('已揭示')).toBeDefined();
 
     // Create a new clue
     fireEvent.click(screen.getByRole('button', { name: '新建线索' }));
     fireEvent.change(screen.getByLabelText('线索标题'), { target: { value: '地下室钥匙' } });
-    fireEvent.change(screen.getByLabelText('线索描述（玩家可见）'), {
+    fireEvent.change(screen.getByLabelText('线索描述'), {
       target: { value: '生锈的黄铜钥匙' },
     });
-    fireEvent.change(screen.getByLabelText('仅 KP 可见备注（真意 / 触发条件）'), {
+    fireEvent.change(screen.getByLabelText('仅守密人可见备注'), {
       target: { value: '可打开祭坛暗门' },
     });
     fireEvent.click(screen.getByRole('button', { name: '创建线索' }));
@@ -325,8 +325,10 @@ describe('CluesWindow', () => {
       });
     });
 
-    // Delete saved clue
+    // Delete saved clue requires ConfirmDialog
     fireEvent.click(screen.getByRole('button', { name: '删除' }));
+    expect(deleteSavedClueMutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: '确认删除' }));
     await waitFor(() => {
       expect(deleteSavedClueMutate).toHaveBeenCalledWith({
         spaceId: 'space-1',
@@ -356,5 +358,54 @@ describe('CluesWindow', () => {
     fireEvent.click(screen.getByRole('tab', { name: /我的线索夹/ }));
     expect(screen.getByText('观战只读')).toBeDefined();
     expect(screen.queryByRole('button', { name: '新建线索夹' })).toBeNull();
+  });
+
+  it('disables already-bookmarked space clue button to prevent duplicates and opens note editor on direct click', () => {
+    mockUserId = 'u-pl';
+    mockSpaceClues = [mockSpaceClues[1]!];
+    mockClueFolders = [
+      {
+        folderId: 'folder-1',
+        spaceId: 'space-1',
+        name: '关键物证',
+        sortOrder: 0,
+        createdAt: '2026-01-01T00:00:00Z',
+        clues: [
+          {
+            savedClueId: 'saved-1',
+            spaceId: 'space-1',
+            folderId: 'folder-1',
+            sourceClueId: 'clue-2',
+            title: '教堂邀请函',
+            description: '署名未知的漆封信件。',
+            note: '',
+            createdAt: '2026-01-01T00:00:00Z',
+            updatedAt: '2026-01-01T00:00:00Z',
+          },
+        ],
+      },
+    ];
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <CluesWindow
+          spaceId="space-1"
+          space={{ ...sampleSpace, myRole: 'member' }}
+          rooms={sampleRooms}
+          activeRoomId="room-1"
+        />
+      </QueryClientProvider>,
+    );
+
+    const savedBtn = screen.getByRole('button', { name: '已收藏' }) as HTMLButtonElement;
+    expect(savedBtn.disabled).toBe(true);
+    fireEvent.click(savedBtn);
+    expect(createSavedClueMutate).not.toHaveBeenCalled();
+
+    // Direct click on reasoning note block opens inline edit
+    fireEvent.click(screen.getByRole('tab', { name: /我的线索夹/ }));
+    fireEvent.click(screen.getByRole('button', { name: '编辑推理笔记 教堂邀请函' }));
+    expect(screen.getByLabelText('推理笔记')).toBeDefined();
   });
 });

@@ -5,17 +5,31 @@ import { Input } from '@/components/ui/input';
 
 export function DialogShell({
   label,
+  title,
+  description,
+  footer,
   pending,
   onClose,
   children,
 }: {
-  label: string;
+  label?: string;
+  title?: string;
+  description?: ReactNode;
+  footer?: ReactNode;
   pending: boolean;
   onClose: () => void;
   children: ReactNode;
 }) {
   return (
-    <Dialog label={label} closeDisabled={pending} onClose={onClose} className="max-w-md p-6">
+    <Dialog
+      label={label}
+      title={title}
+      description={description}
+      footer={footer}
+      closeDisabled={pending}
+      onClose={onClose}
+      className="max-w-md"
+    >
       {children}
     </Dialog>
   );

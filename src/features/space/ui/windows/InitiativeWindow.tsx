@@ -11,13 +11,15 @@ import {
   Swords,
   Trash2,
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { getListRoomStatesQueryKey, useListRoomStates, usePutRoomState, useRoomMasks } from '@/api';
 import type { Room } from '@/api/model';
 import { AutoHideScrollArea } from '@/components/ui/auto-hide-scroll-area';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { cn } from '@/lib/classNames';
 import { useRoomRealtime } from '@/lib/realtimeClient';
@@ -34,6 +36,7 @@ import {
 } from '../../lib/tabletopState';
 
 type Notice = { kind: 'success' | 'error'; text: string };
+type PendingConfirm = { kind: 'resetRounds' } | { kind: 'deleteEntry'; entry: InitiativeEntry };
 
 export function InitiativeWindow({
   room,
@@ -59,6 +62,7 @@ export function InitiativeWindow({
 
   const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const [addFormExpanded, setAddFormExpanded] = useState<boolean | null>(null);
   const [newName, setNewName] = useState('');
   const [newValue, setNewValue] = useState('10');
   const [newNote, setNewNote] = useState('');
@@ -67,6 +71,9 @@ export function InitiativeWindow({
   const [editName, setEditName] = useState('');
   const [editValue, setEditValue] = useState('0');
   const [editNote, setEditNote] = useState('');
+
+  const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const queryStates = useMemo(
     () => (statesQuery.data?.status === 200 ? (statesQuery.data.data ?? []) : []),
@@ -90,11 +97,12 @@ export function InitiativeWindow({
   );
 
   const busy = putRoomStateMutation.isPending;
+  const isAddFormOpen = addFormExpanded ?? initiative.entries.length === 0;
 
   if (!room) {
     return (
       <div className="grid min-h-0 flex-1 place-items-center bg-surface p-6 text-sm text-text-muted">
-        暂无可用房间，请在「房间与成员」窗口中创建或选择房间。
+        暂无可用房间。
       </div>
     );
   }
@@ -105,7 +113,6 @@ export function InitiativeWindow({
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
           <Swords className="icon-stroke size-8 text-accent" aria-hidden="true" />
           <p className="text-sm font-medium text-text">尚未加入房间「{room.name}」</p>
-          <p className="text-xs text-text-muted">加入房间后即可实时同步并操作本房间的先攻表。</p>
           <Button
             size="sm"
             disabled={joining}
@@ -195,14 +202,6 @@ export function InitiativeWindow({
         activeIndex: initiative.entries.length - 1,
       });
     }
-  }
-
-  async function handleResetRounds() {
-    await commitInitiative({
-      ...initiative,
-      round: 1,
-      activeIndex: 0,
-    });
   }
 
   async function handleAddEntry(event: FormEvent) {
@@ -319,6 +318,16 @@ export function InitiativeWindow({
     }
   }
 
+  function handleEditKeyDown(event: KeyboardEvent<HTMLInputElement>, entryId: string) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void handleSaveEdit(entryId);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      setEditingEntryId(null);
+    }
+  }
+
   async function handleSetActive(index: number) {
     await commitInitiative({
       ...initiative,
@@ -326,32 +335,63 @@ export function InitiativeWindow({
     });
   }
 
-  async function handleRemoveEntry(entryId: string) {
+  async function handleConfirmAction() {
+    if (!pendingConfirm) return;
+    setConfirmError(null);
+    if (pendingConfirm.kind === 'resetRounds') {
+      const ok = await commitInitiative({
+        ...initiative,
+        round: 1,
+        activeIndex: 0,
+      });
+      if (ok) {
+        setPendingConfirm(null);
+      } else {
+        setConfirmError('重置回合失败，请重试。');
+      }
+      return;
+    }
+
+    const entryId = pendingConfirm.entry.id;
     const currentActiveId = initiative.entries[initiative.activeIndex]?.id;
     const preserveId = currentActiveId === entryId ? undefined : currentActiveId;
-    await commitInitiative(
+    const ok = await commitInitiative(
       {
         ...initiative,
         entries: initiative.entries.filter((item) => item.id !== entryId),
       },
       preserveId,
     );
+    if (ok) {
+      setPendingConfirm(null);
+    } else {
+      setConfirmError('删除参战者失败，请重试。');
+    }
   }
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-surface">
       {/* Turn control bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle px-4 py-2.5">
         <div className="flex items-center gap-2">
           <Badge variant="warning" className="items-center gap-1 px-2.5 py-1 text-xs font-semibold">
             <Swords className="icon-stroke size-3.5" aria-hidden="true" />第 {initiative.round} 轮
           </Badge>
-          <span className="text-xs text-text-muted">共 {initiative.entries.length} 位参战</span>
+          <span className="text-xs text-text-muted">{initiative.entries.length} 位参战</span>
           {readOnly ? <Badge variant="neutral">只读</Badge> : null}
         </div>
 
         {!readOnly ? (
           <div className="flex flex-wrap items-center gap-1.5">
+            <Button
+              size="sm"
+              variant={isAddFormOpen ? 'secondary' : 'ghost'}
+              aria-expanded={isAddFormOpen}
+              onClick={() => setAddFormExpanded(!isAddFormOpen)}
+            >
+              <Plus className="icon-stroke size-3.5" aria-hidden="true" />
+              添加
+            </Button>
             <Button
               size="sm"
               variant="secondary"
@@ -373,7 +413,10 @@ export function InitiativeWindow({
               size="sm"
               variant="ghost"
               disabled={busy || (initiative.round === 1 && initiative.activeIndex === 0)}
-              onClick={() => void handleResetRounds()}
+              onClick={() => {
+                setConfirmError(null);
+                setPendingConfirm({ kind: 'resetRounds' });
+              }}
             >
               <RotateCcw className="icon-stroke size-3.5" aria-hidden="true" />
               重置回合
@@ -383,11 +426,11 @@ export function InitiativeWindow({
       </div>
 
       {notice ? (
-        <div className="px-4 pt-3">
+        <div className="px-4 pt-2.5">
           <p
             role={notice.kind === 'error' ? 'alert' : 'status'}
             className={cn(
-              'rounded-control px-3 py-2 text-xs',
+              'rounded-control px-3 py-1.5 text-xs',
               notice.kind === 'error' ? 'bg-danger/10 text-danger' : 'bg-success/10 text-success',
             )}
           >
@@ -396,8 +439,8 @@ export function InitiativeWindow({
         </div>
       ) : null}
 
-      {/* Inline add bar */}
-      {!readOnly ? (
+      {/* Collapsible add participant bar */}
+      {!readOnly && isAddFormOpen ? (
         <form
           onSubmit={(e) => void handleAddEntry(e)}
           className="flex flex-col gap-2 border-b border-border-subtle bg-surface-muted/20 px-4 py-3"
@@ -427,7 +470,7 @@ export function InitiativeWindow({
               aria-label="先攻备注"
               value={newNote}
               onChange={(e) => setNewNote(e.target.value)}
-              placeholder="备注（可选，如状态/持械）"
+              placeholder="备注，如状态、持械"
               className="h-8 min-w-44 flex-1 py-1 text-xs"
               maxLength={120}
               disabled={busy}
@@ -435,7 +478,7 @@ export function InitiativeWindow({
             <div className="flex shrink-0 items-center gap-2">
               <Button type="submit" size="sm" disabled={busy || !newName.trim()}>
                 <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                添加
+                确认添加
               </Button>
               <Button
                 size="sm"
@@ -455,9 +498,7 @@ export function InitiativeWindow({
       <AutoHideScrollArea className="flex-1">
         <div className="flex flex-col divide-y divide-border-subtle/60">
           {initiative.entries.length === 0 ? (
-            <div className="p-10 text-center text-sm text-text-muted">
-              当前先攻表为空。{readOnly ? '' : '可在上方添加参战者，或一键导入本房间角色面具。'}
-            </div>
+            <div className="p-10 text-center text-sm text-text-muted">当前先攻表为空</div>
           ) : (
             initiative.entries.map((entry, index) => {
               const isActive = index === initiative.activeIndex;
@@ -478,14 +519,17 @@ export function InitiativeWindow({
                         aria-label={`编辑名称 ${entry.name}`}
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
+                        onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
                         className="h-8 min-w-32 flex-1 py-1 text-xs"
                         disabled={busy}
+                        autoFocus
                       />
                       <Input
                         aria-label={`编辑先攻 ${entry.name}`}
                         type="number"
                         value={editValue}
                         onChange={(e) => setEditValue(e.target.value)}
+                        onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
                         className="h-8 w-20 py-1 text-xs"
                         disabled={busy}
                       />
@@ -493,6 +537,7 @@ export function InitiativeWindow({
                         aria-label={`编辑备注 ${entry.name}`}
                         value={editNote}
                         onChange={(e) => setEditNote(e.target.value)}
+                        onKeyDown={(e) => handleEditKeyDown(e, entry.id)}
                         placeholder="备注"
                         className="h-8 min-w-28 flex-1 py-1 text-xs"
                         disabled={busy}
@@ -509,21 +554,55 @@ export function InitiativeWindow({
                       </Button>
                     </div>
                   ) : (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span
-                          className={cn(
-                            'grid size-8 shrink-0 place-items-center rounded-control text-sm font-semibold',
-                            isActive ? 'bg-accent text-accent-text' : 'bg-surface-muted text-text',
-                          )}
-                        >
-                          {entry.value}
-                        </span>
-                        <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {readOnly ? (
+                          <span
+                            className={cn(
+                              'grid size-8 shrink-0 place-items-center rounded-control text-sm font-semibold',
+                              isActive
+                                ? 'bg-accent text-accent-text'
+                                : 'bg-surface-muted text-text',
+                            )}
+                          >
+                            {entry.value}
+                          </span>
+                        ) : (
+                          <ActionTooltip content="编辑先攻">
+                            <button
+                              type="button"
+                              aria-label={`修改先攻数值 ${entry.name}`}
+                              disabled={busy}
+                              onClick={() => startEditEntry(entry)}
+                              className={cn(
+                                'grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-sm font-semibold outline-none transition-opacity hover:opacity-85 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50',
+                                isActive
+                                  ? 'bg-accent text-accent-text'
+                                  : 'bg-surface-muted text-text',
+                              )}
+                            >
+                              {entry.value}
+                            </button>
+                          </ActionTooltip>
+                        )}
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="truncate text-sm font-semibold text-text">
-                              {entry.name}
-                            </span>
+                            {readOnly ? (
+                              <span className="truncate text-sm font-semibold text-text">
+                                {entry.name}
+                              </span>
+                            ) : (
+                              <ActionTooltip content="编辑名称">
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => startEditEntry(entry)}
+                                  className="min-w-0 cursor-pointer truncate rounded-sm text-left text-sm font-semibold text-text outline-none transition-colors hover:text-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent disabled:opacity-50"
+                                >
+                                  {entry.name}
+                                </button>
+                              </ActionTooltip>
+                            )}
                             {isActive ? <Badge variant="warning">当前行动</Badge> : null}
                           </div>
                           {entry.note ? (
@@ -533,39 +612,48 @@ export function InitiativeWindow({
                       </div>
 
                       {!readOnly ? (
-                        <div className="flex items-center gap-0.5">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`降低先攻 ${entry.name}`}
-                            title="先攻 -1"
-                            disabled={busy}
-                            onClick={() => void handleAdjustValue(entry, -1)}
-                          >
-                            <Minus className="icon-stroke size-3.5" aria-hidden="true" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`提高先攻 ${entry.name}`}
-                            title="先攻 +1"
-                            disabled={busy}
-                            onClick={() => void handleAdjustValue(entry, 1)}
-                          >
-                            <Plus className="icon-stroke size-3.5" aria-hidden="true" />
-                          </Button>
-                          {!isActive ? (
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <ActionTooltip content="先攻 -1">
                             <Button
-                              size="sm"
+                              size="icon"
                               variant="ghost"
-                              aria-label={`设为当前行动 ${entry.name}`}
+                              aria-label={`降低先攻 ${entry.name}`}
                               disabled={busy}
-                              onClick={() => void handleSetActive(index)}
+                              onClick={() => void handleAdjustValue(entry, -1)}
                             >
-                              <Play className="icon-stroke size-3.5" aria-hidden="true" />
-                              行动
+                              <Minus className="icon-stroke size-3.5" aria-hidden="true" />
                             </Button>
-                          ) : null}
+                          </ActionTooltip>
+                          <ActionTooltip content="先攻 +1">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              aria-label={`提高先攻 ${entry.name}`}
+                              disabled={busy}
+                              onClick={() => void handleAdjustValue(entry, 1)}
+                            >
+                              <Plus className="icon-stroke size-3.5" aria-hidden="true" />
+                            </Button>
+                          </ActionTooltip>
+                          <div className="flex w-16 shrink-0 justify-center">
+                            {isActive ? (
+                              <span className="inline-flex h-7 w-full items-center justify-center text-2xs font-medium text-accent">
+                                行动中
+                              </span>
+                            ) : (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                aria-label={`设为当前行动 ${entry.name}`}
+                                disabled={busy}
+                                onClick={() => void handleSetActive(index)}
+                                className="w-full px-1.5"
+                              >
+                                <Play className="icon-stroke size-3.5" aria-hidden="true" />
+                                行动
+                              </Button>
+                            )}
+                          </div>
                           <Button
                             size="icon"
                             variant="ghost"
@@ -581,7 +669,10 @@ export function InitiativeWindow({
                             aria-label={`删除 ${entry.name}`}
                             className="text-danger hover:text-danger"
                             disabled={busy}
-                            onClick={() => void handleRemoveEntry(entry.id)}
+                            onClick={() => {
+                              setConfirmError(null);
+                              setPendingConfirm({ kind: 'deleteEntry', entry });
+                            }}
                           >
                             <Trash2 className="icon-stroke size-3.5" aria-hidden="true" />
                           </Button>
@@ -595,6 +686,34 @@ export function InitiativeWindow({
           )}
         </div>
       </AutoHideScrollArea>
+
+      <ConfirmDialog
+        open={pendingConfirm !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingConfirm(null);
+            setConfirmError(null);
+          }
+        }}
+        title={pendingConfirm?.kind === 'resetRounds' ? '重置回合' : '删除参战者'}
+        description={
+          pendingConfirm?.kind === 'resetRounds'
+            ? '确定将先攻表重置回第 1 轮首位行动吗？'
+            : pendingConfirm?.kind === 'deleteEntry'
+              ? `确定将「${pendingConfirm.entry.name}」移出先攻表吗？`
+              : undefined
+        }
+        consequence={
+          pendingConfirm?.kind === 'resetRounds'
+            ? `当前进度（第 ${initiative.round} 轮）将重置为第 1 轮，参战者列表保留不变。`
+            : '删除后该参战者将从本房间先攻表中移除。'
+        }
+        confirmLabel={pendingConfirm?.kind === 'resetRounds' ? '确认重置' : '确认删除'}
+        variant="destructive"
+        pending={busy}
+        error={confirmError}
+        onConfirm={handleConfirmAction}
+      />
     </div>
   );
 }
