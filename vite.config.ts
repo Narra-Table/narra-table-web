@@ -110,8 +110,10 @@ export default defineConfig({
     },
   },
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@': resolve(__dirname, './src'),
+      'doormaker/host': resolve(__dirname, '../packages/doormaker/src/host/index.ts'),
     },
   },
   build: {
@@ -135,6 +137,9 @@ export default defineConfig({
   },
   server: {
     watch,
+    fs: {
+      allow: [resolve(__dirname, '..')],
+    },
     proxy: {
       '/api/v2/ws': { target: wsOrigin, ws: true },
       '/api': { target: apiOrigin, changeOrigin: true },

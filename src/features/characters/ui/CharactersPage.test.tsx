@@ -1,8 +1,13 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { forwardRef, useImperativeHandle } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Character, Mask } from '@/api/model';
+import type {
+  NarratableDoormakerHostHandle,
+  NarratableDoormakerHostProps,
+} from '@/components/doormaker';
 import { CharactersPage } from './CharactersPage';
 
 const apiMocks = vi.hoisted(() => ({
@@ -20,6 +25,13 @@ const apiMocks = vi.hoisted(() => ({
   updateCharacter: vi.fn(),
   deleteCharacter: vi.fn(),
   characters: vi.fn(),
+  pluginWindowAsset: vi.fn(),
+}));
+
+const doormakerHostMock = vi.hoisted(() => ({
+  latestProps: null as NarratableDoormakerHostProps | null,
+  push: vi.fn(),
+  renderCount: 0,
 }));
 
 const createMaskMutate = vi.hoisted(() => vi.fn());
@@ -39,6 +51,27 @@ vi.mock('@/api', () => ({
   ...apiMocks,
   getCharactersQueryKey: () => ['/api/v2/characters'],
   getListMasksQueryKey: () => ['/api/v2/masks'],
+}));
+
+vi.mock('@/components/doormaker', () => ({
+  NarratableDoormakerHost: forwardRef<NarratableDoormakerHostHandle, NarratableDoormakerHostProps>(
+    function MockNarratableDoormakerHost(props, ref) {
+      doormakerHostMock.latestProps = props;
+      doormakerHostMock.renderCount += 1;
+      useImperativeHandle(
+        ref,
+        () => ({
+          push: doormakerHostMock.push,
+        }),
+        [],
+      );
+      return (
+        <div data-testid="mock-doormaker-host" data-script-length={props.scriptCode?.length ?? 0}>
+          插件角色卡编辑器已挂载
+        </div>
+      );
+    },
+  ),
 }));
 
 const customRuleCharacter: Character = {
@@ -165,6 +198,8 @@ const mockMasks: Mask[] = [
 describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    doormakerHostMock.latestProps = null;
+    doormakerHostMock.renderCount = 0;
     apiMocks.useCapabilities.mockReturnValue({
       data: {
         status: 200,
@@ -235,6 +270,11 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     apiMocks.deleteCharacter.mockResolvedValue({
       status: 200,
       data: { ok: true },
+      headers: new Headers(),
+    });
+    apiMocks.pluginWindowAsset.mockResolvedValue({
+      status: 200,
+      data: '/* plugin editor worker */',
       headers: new Headers(),
     });
     createMaskMutate.mockResolvedValue({ status: 201, data: { maskId: 'mask-new' } });
@@ -551,15 +591,142 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     });
   });
 
-  it('supports CoC7 visual sheet editing, .st one-click import, and submits schema-valid CoC7 JSON', async () => {
+  it('dynamically discovers characterEditor doormaker window, loads script without roomId, validates RPC change, and submits', async () => {
     apiMocks.useCapabilities.mockReturnValue({
       data: {
         status: 200,
         data: {
           plugins: [
             { pluginId: 'builtin.chat', implementationVersion: '1.0.0' },
-            { pluginId: 'coc7', implementationVersion: '0.1.0' },
+            {
+              pluginId: 'coc7',
+              implementationVersion: '0.1.0',
+              contentDigest: 'sha256:coc7-digest',
+              windows: [
+                {
+                  windowId: 'sheet',
+                  slot: 'room',
+                  mode: 'iframe',
+                  entry: 'window/index.html',
+                },
+                {
+                  windowId: 'character-editor',
+                  slot: 'characterEditor',
+                  mode: 'doormaker',
+                  entry: 'window/character-editor.js',
+                },
+              ],
+            },
             { pluginId: 'dnd5e', implementationVersion: '0.2.0' },
+          ],
+        },
+      },
+    });
+    apiMocks.pluginWindowAsset.mockResolvedValueOnce({
+      status: 200,
+      data: 'self.postMessage({ kind: "ready" });',
+      headers: new Headers(),
+    });
+
+    const qc = new QueryClient();
+    render(
+      <QueryClientProvider client={qc}>
+        <CharactersPage />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
+    fireEvent.click(screen.getByRole('button', { name: '新建角色卡' }));
+
+    await waitFor(() => {
+      expect(apiMocks.pluginWindowAsset).toHaveBeenCalledWith(
+        'coc7',
+        'character-editor',
+        'character-editor.js',
+        { digest: 'sha256:coc7-digest' },
+      );
+    });
+    expect(apiMocks.pluginWindowAsset.mock.calls[0]?.[3]).not.toHaveProperty('roomId');
+    expect(await screen.findByTestId('mock-doormaker-host')).toBeDefined();
+    expect(doormakerHostMock.latestProps?.scriptCode).toBe('self.postMessage({ kind: "ready" });');
+
+    fireEvent.change(screen.getByLabelText('角色名称'), { target: { value: '哈维·沃尔特斯' } });
+
+    // Invalid editor state blocks submission and shows validation error
+    await act(async () => {
+      await doormakerHostMock.latestProps?.onRpcRequest?.('characterEditor.change', {
+        data: { stats: { str: -5 } },
+        valid: false,
+        errors: ['力量属性不能为负数'],
+      });
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('力量属性不能为负数');
+    expect(apiMocks.createCharacter).not.toHaveBeenCalled();
+
+    // Valid editor update clears top-level error and submits new data
+    const nextSheetData = {
+      basic: { occupation: '教授', era: '1920s' },
+      stats: {
+        str: 60,
+        con: 55,
+        siz: 65,
+        dex: 70,
+        app: 50,
+        int: 75,
+        pow: 60,
+        edu: 80,
+        luck: 50,
+      },
+      status: { hp: 12, maxHp: 12, mp: 12, maxMp: 12, san: 60, maxSan: 94 },
+      skills: { 侦查: 65, 考古学: 55 },
+      cocRule: 0,
+    };
+    await act(async () => {
+      await doormakerHostMock.latestProps?.onRpcRequest?.('characterEditor.change', {
+        data: nextSheetData,
+        valid: true,
+        errors: [],
+      });
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('alert')).toBeNull();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
+
+    await waitFor(() => {
+      expect(apiMocks.createCharacter).toHaveBeenCalledWith({
+        kind: 'character',
+        ruleId: 'coc7',
+        presentation: { name: '哈维·沃尔特斯', avatar: '' },
+        data: nextSheetData,
+      });
+    });
+  });
+
+  it('falls back gracefully to collapsible JSON editor when plugin declares no characterEditor window', async () => {
+    apiMocks.useCapabilities.mockReturnValue({
+      data: {
+        status: 200,
+        data: {
+          plugins: [
+            { pluginId: 'builtin.chat', implementationVersion: '1.0.0' },
+            {
+              pluginId: 'coc7',
+              implementationVersion: '0.1.0',
+              contentDigest: 'sha256:no-editor',
+              windows: [
+                {
+                  windowId: 'sheet',
+                  slot: 'room',
+                  mode: 'iframe',
+                  entry: 'window/index.html',
+                },
+              ],
+            },
           ],
         },
       },
@@ -575,81 +742,8 @@ describe('CharactersPage Mask Studio, Normal Cards & Dice Maid Cards', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^角色卡/ }));
     fireEvent.click(screen.getByRole('button', { name: '新建角色卡' }));
 
-    // CoC7 is first non-chat plugin so visual tab should be active by default
-    expect(screen.getByRole('tab', { name: '可视化车卡' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
-    expect(screen.getByRole('tab', { name: '.st 一键导入' })).toBeDefined();
-    expect(screen.getByRole('tab', { name: '高级 JSON' })).toBeDefined();
-
-    fireEvent.change(screen.getByLabelText('角色名称'), { target: { value: '哈维·沃尔特斯' } });
-    fireEvent.change(screen.getByLabelText('职业'), { target: { value: '教授' } });
-    fireEvent.change(screen.getByLabelText('年代'), { target: { value: '1920s' } });
-
-    // Switch to .st import tab and paste .st text
-    fireEvent.click(screen.getByRole('tab', { name: '.st 一键导入' }));
-    fireEvent.change(screen.getByLabelText('.st 导入文本'), {
-      target: {
-        value:
-          '.st 力量60 体质55 体型65 敏捷70 外貌50 智力75 意志60 教育80 幸运50 侦查65 图书馆70 cm5',
-      },
-    });
-
-    expect(screen.getByText('核心属性 9 项')).toBeDefined();
-    expect(screen.getByText('技能 3 项')).toBeDefined();
-
-    // Apply and verify switch back to visual tab
-    fireEvent.click(screen.getByRole('button', { name: '应用到车卡表单并预览' }));
-    expect(screen.getByRole('tab', { name: '可视化车卡' }).getAttribute('aria-selected')).toBe(
-      'true',
-    );
-
-    // Add a custom skill via visual editor
-    fireEvent.change(screen.getByLabelText('新技能名称'), { target: { value: '考古学' } });
-    fireEvent.change(screen.getByLabelText('新技能数值'), { target: { value: '55' } });
-    fireEvent.click(screen.getByRole('button', { name: '添加技能' }));
-
-    // Change house rule
-    fireEvent.click(screen.getByRole('combobox', { name: '检定房规' }));
-    fireEvent.click(screen.getByRole('option', { name: '0 · 规则书标准' }));
-
-    fireEvent.click(screen.getByRole('button', { name: '创建角色卡' }));
-
-    await waitFor(() => {
-      expect(apiMocks.createCharacter).toHaveBeenCalledWith({
-        kind: 'character',
-        ruleId: 'coc7',
-        presentation: { name: '哈维·沃尔特斯', avatar: '' },
-        data: {
-          basic: { occupation: '教授', era: '1920s' },
-          stats: {
-            str: 60,
-            con: 55,
-            siz: 65,
-            dex: 70,
-            app: 50,
-            int: 75,
-            pow: 60,
-            edu: 80,
-            luck: 50,
-          },
-          status: {
-            hp: 12,
-            maxHp: 12,
-            mp: 12,
-            maxMp: 12,
-            san: 60,
-            maxSan: 94,
-          },
-          skills: {
-            侦查: 65,
-            图书馆使用: 70,
-            克苏鲁神话: 5,
-            考古学: 55,
-          },
-          cocRule: 0,
-        },
-      });
-    });
+    expect(apiMocks.pluginWindowAsset).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('mock-doormaker-host')).toBeNull();
+    expect(screen.getByRole('button', { name: /^高级规则数据/ })).toBeDefined();
   });
 });

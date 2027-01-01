@@ -25,7 +25,8 @@
 
     /* Path alias */
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "doormaker/host": ["../packages/doormaker/src/host/index.ts"]
     }
   },
   "include": ["src"]

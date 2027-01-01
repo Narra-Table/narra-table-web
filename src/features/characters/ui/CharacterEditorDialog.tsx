@@ -1,14 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronRight, Upload } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { ChevronDown, ChevronRight, RefreshCw, Upload } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   characters as fetchCharacters,
   createCharacter,
   getCharactersQueryKey,
+  pluginWindowAsset,
   updateCharacter,
   useCapabilities,
 } from '@/api';
 import { CharacterInputKind, type Character } from '@/api/model';
+import {
+  NarratableDoormakerHost,
+  type NarratableDoormakerHostHandle,
+} from '@/components/doormaker';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,13 +25,6 @@ import { Textarea } from '@/components/ui/textarea';
 import { uploadMediaFile, useMediaSource, type MediaSource } from '@/features/resources';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import {
-  createDefaultCoc7Data,
-  normalizeCoc7Data,
-  serializeCoc7Data,
-  validateCoc7Data,
-  type Coc7CharacterData,
-} from '../lib/coc7Sheet';
-import {
   createDefaultDicemaidData,
   normalizeDicemaidData,
   serializeDicemaidData,
@@ -34,10 +32,32 @@ import {
   type DicemaidCardData,
 } from '../lib/dicemaidCopywriting';
 import { formatRuleDataJson, parseRuleDataJson } from '../model/characterData';
-import { Coc7CharacterEditor, type Coc7EditorTab } from './Coc7CharacterEditor';
 import { DicemaidCardEditor, type DicemaidEditorTab } from './DicemaidCardEditor';
 
 const FORM_ID = 'character-editor-form';
+
+interface PluginEditorState {
+  received: boolean;
+  data: unknown;
+  valid: boolean;
+  errors: string[];
+}
+
+const INITIAL_PLUGIN_EDITOR_STATE: PluginEditorState = {
+  received: false,
+  data: undefined,
+  valid: true,
+  errors: [],
+};
+
+function resolveDoormakerEntryAsset(entry: string | undefined): string {
+  const trimmed = entry?.trim() ?? '';
+  if (!trimmed) return 'index.js';
+  const cleanPath = trimmed.split(/[?#]/)[0] ?? '';
+  const parts = cleanPath.replaceAll('\\', '/').split('/').filter(Boolean);
+  const base = parts.at(-1);
+  return base && base !== '.' && base !== '..' ? base : 'index.js';
+}
 
 export function CharacterEditorDialog({
   initial,
@@ -80,13 +100,6 @@ export function CharacterEditorDialog({
   const [expectedRevision, setExpectedRevision] = useState(initial?.revision ?? '');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [coc7Tab, setCoc7Tab] = useState<Coc7EditorTab>('visual');
-  const [coc7Data, setCoc7Data] = useState<Coc7CharacterData>(() =>
-    !isDicemaid && initial?.ruleId === 'coc7'
-      ? normalizeCoc7Data(initial.data)
-      : createDefaultCoc7Data(),
-  );
-
   const [dicemaidTab, setDicemaidTab] = useState<DicemaidEditorTab>('visual');
   const [dicemaidData, setDicemaidData] = useState<DicemaidCardData>(() =>
     isDicemaid && initial ? normalizeDicemaidData(initial.data) : createDefaultDicemaidData(),
@@ -97,14 +110,23 @@ export function CharacterEditorDialog({
       const base = initial ? normalizeDicemaidData(initial.data) : createDefaultDicemaidData();
       return formatRuleDataJson(serializeDicemaidData(base));
     }
-    return initial?.ruleId === 'coc7'
-      ? formatRuleDataJson(serializeCoc7Data(normalizeCoc7Data(initial.data)))
-      : formatRuleDataJson(initial?.data);
+    return formatRuleDataJson(initial?.data);
   });
   const [jsonDirty, setJsonDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
+
+  const editorHostRef = useRef<NarratableDoormakerHostHandle>(null);
+  const pendingRef = useRef(pending);
+  pendingRef.current = pending;
+
+  const [fallbackToJson, setFallbackToJson] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [editorScript, setEditorScript] = useState<string | null>(null);
+  const [editorLoading, setEditorLoading] = useState(false);
+  const [editorLoadError, setEditorLoadError] = useState<string | null>(null);
+  const [editorState, setEditorState] = useState<PluginEditorState>(INITIAL_PLUGIN_EDITOR_STATE);
 
   const { data: capsRes } = useCapabilities();
   const rulePlugins = useMemo(
@@ -127,7 +149,120 @@ export function CharacterEditorDialog({
   );
   const copywritingKeys = useMemo(() => selectedPlugin?.copywritingKeys ?? [], [selectedPlugin]);
 
-  const isCoc7Character = !isDicemaid && effectiveRuleId === 'coc7';
+  const editorWindow = useMemo(
+    () =>
+      !isDicemaid
+        ? selectedPlugin?.windows?.find(
+            (w) => w.slot === 'characterEditor' && w.mode === 'doormaker',
+          )
+        : undefined,
+    [isDicemaid, selectedPlugin],
+  );
+
+  const hasPluginEditor = Boolean(editorWindow && selectedPlugin?.contentDigest);
+  const usePluginEditor = hasPluginEditor && !fallbackToJson;
+
+  const editorPluginId = selectedPlugin?.pluginId ?? '';
+  const editorWindowId = editorWindow?.windowId ?? '';
+  const editorWindowEntry = editorWindow?.entry ?? '';
+  const editorContentDigest = selectedPlugin?.contentDigest ?? '';
+
+  useEffect(() => {
+    setEditorState(INITIAL_PLUGIN_EDITOR_STATE);
+
+    if (!usePluginEditor || !editorPluginId || !editorWindowId || !editorContentDigest) {
+      setEditorScript(null);
+      setEditorLoading(false);
+      setEditorLoadError(null);
+      return;
+    }
+
+    let cancelled = false;
+    setEditorScript(null);
+    setEditorLoading(true);
+    setEditorLoadError(null);
+
+    const entryAsset = resolveDoormakerEntryAsset(editorWindowEntry);
+    void (async () => {
+      try {
+        const res = await pluginWindowAsset(editorPluginId, editorWindowId, entryAsset, {
+          digest: editorContentDigest,
+        });
+        if (cancelled) return;
+        const script = String(unwrapApiResponse(res) ?? '');
+        if (!script.trim()) {
+          throw new Error('插件角色卡编辑器脚本为空');
+        }
+        setEditorScript(script);
+        setEditorLoading(false);
+      } catch (err) {
+        if (cancelled) return;
+        setEditorScript(null);
+        setEditorLoading(false);
+        setEditorLoadError(
+          err instanceof ApiError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : '加载规则角色卡编辑器失败',
+        );
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    editorContentDigest,
+    editorPluginId,
+    editorWindowEntry,
+    editorWindowId,
+    reloadNonce,
+    usePluginEditor,
+  ]);
+
+  const editorInitialProps = useMemo(
+    () => ({
+      initialData: initial && initial.ruleId === effectiveRuleId ? initial.data : undefined,
+      disabled: pendingRef.current,
+    }),
+    [effectiveRuleId, initial],
+  );
+
+  useEffect(() => {
+    if (!usePluginEditor || !editorScript) return;
+    editorHostRef.current?.push('setDisabled', { disabled: pending });
+  }, [editorScript, pending, usePluginEditor]);
+
+  const handleEditorReady = useCallback(() => {
+    editorHostRef.current?.push('setDisabled', { disabled: pendingRef.current });
+  }, []);
+
+  const handleEditorError = useCallback((err: Error) => {
+    setEditorLoadError(err.message || '规则角色卡编辑器运行异常');
+  }, []);
+
+  const handleEditorRpcRequest = useCallback(async (method: string, input: unknown) => {
+    if (method !== 'characterEditor.change') {
+      throw new Error(`Unsupported character editor RPC method: ${method}`);
+    }
+    const payload =
+      input && typeof input === 'object'
+        ? (input as { data?: unknown; valid?: unknown; errors?: unknown })
+        : {};
+    const valid = payload.valid !== false;
+    const errors = Array.isArray(payload.errors)
+      ? payload.errors.filter((item): item is string => typeof item === 'string' && item.length > 0)
+      : [];
+    setEditorState({
+      received: true,
+      data: payload.data,
+      valid,
+      errors,
+    });
+    setError('');
+    return { ok: true };
+  }, []);
 
   const advancedFieldCount = useMemo(() => {
     const parsed = parseRuleDataJson(jsonText);
@@ -140,37 +275,21 @@ export function CharacterEditorDialog({
   const mediaPreview = useMediaSource(previewSource);
   const resolvedAvatar = mediaPreview.url;
 
-  function handleCoc7DataChange(next: Coc7CharacterData) {
-    setCoc7Data(next);
-    setJsonText(formatRuleDataJson(serializeCoc7Data(next)));
-    setJsonDirty(false);
+  function handleSwitchToJsonFallback() {
+    if (editorState.received && editorState.data !== undefined) {
+      setJsonText(formatRuleDataJson(editorState.data));
+      setJsonDirty(true);
+    }
+    setFallbackToJson(true);
+    setShowAdvanced(true);
     setError('');
   }
 
-  function handleCoc7TabChange(nextTab: Coc7EditorTab) {
-    if (nextTab === coc7Tab) return;
-    if (coc7Tab === 'json' && jsonDirty) {
-      const parsed = parseRuleDataJson(jsonText);
-      if (!parsed.ok) {
-        setError(parsed.error);
-        return;
-      }
-      const checked = validateCoc7Data(parsed.value);
-      if (!checked.valid) {
-        setError(`CoC7 数据校验未通过：${checked.errors[0]}`);
-        return;
-      }
-      const normalized = normalizeCoc7Data(parsed.value);
-      setCoc7Data(normalized);
-      setJsonText(formatRuleDataJson(serializeCoc7Data(normalized)));
-      setJsonDirty(false);
-      setError('');
-    } else if (nextTab === 'json') {
-      setJsonText(formatRuleDataJson(serializeCoc7Data(coc7Data)));
-      setJsonDirty(false);
-      setError('');
-    }
-    setCoc7Tab(nextTab);
+  function handleRetryPluginEditor() {
+    setFallbackToJson(false);
+    setEditorLoadError(null);
+    setError('');
+    setReloadNonce((prev) => prev + 1);
   }
 
   function handleDicemaidDataChange(next: DicemaidCardData) {
@@ -262,27 +381,22 @@ export function CharacterEditorDialog({
       } else {
         nextData = serializeDicemaidData(dicemaidData);
       }
-    } else if (isCoc7Character) {
-      if (coc7Tab === 'json' && jsonDirty) {
-        const parsed = parseRuleDataJson(jsonText);
-        if (!parsed.ok) {
-          setError(parsed.error);
-          return;
-        }
-        const checked = validateCoc7Data(parsed.value);
-        if (!checked.valid) {
-          setError(`CoC7 数据校验未通过：${checked.errors[0]}`);
-          return;
-        }
-        nextData = parsed.value;
+    } else if (usePluginEditor) {
+      if (editorLoading) {
+        setError('正在加载规则角色卡编辑器，请稍候');
+        return;
+      }
+      if (editorLoadError) {
+        setError('规则角色卡编辑器加载失败，请重试加载或切换为高级 JSON 编辑');
+        return;
+      }
+      if (!editorState.received) {
+        nextData = initial && initial.ruleId === effectiveRuleId ? initial.data : {};
+      } else if (!editorState.valid) {
+        setError(editorState.errors[0] || '规则数据校验未通过');
+        return;
       } else {
-        const serialized = serializeCoc7Data(coc7Data);
-        const checked = validateCoc7Data(serialized);
-        if (!checked.valid) {
-          setError(`CoC7 数据校验未通过：${checked.errors[0]}`);
-          return;
-        }
-        nextData = serialized;
+        nextData = editorState.data ?? {};
       }
     } else if (initial && !jsonDirty) {
       nextData = initial.data;
@@ -484,13 +598,10 @@ export function CharacterEditorDialog({
                 value={effectiveRuleId}
                 onValueChange={(nextRule) => {
                   setSelectedRuleId(nextRule);
+                  setFallbackToJson(false);
                   setError('');
                   if (isDicemaid) {
                     setJsonText(formatRuleDataJson(serializeDicemaidData(dicemaidData)));
-                    setJsonDirty(false);
-                  } else if (nextRule === 'coc7') {
-                    setCoc7Tab('visual');
-                    setJsonText(formatRuleDataJson(serializeCoc7Data(coc7Data)));
                     setJsonDirty(false);
                   } else {
                     setJsonText('{}');
@@ -507,7 +618,10 @@ export function CharacterEditorDialog({
               <Input
                 id="char-rule-select"
                 value={selectedRuleId}
-                onChange={(e) => setSelectedRuleId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedRuleId(e.target.value);
+                  setFallbackToJson(false);
+                }}
                 placeholder="输入规则插件 ID"
                 disabled={pending}
                 required
@@ -531,21 +645,69 @@ export function CharacterEditorDialog({
               copywritingKeys={copywritingKeys}
               disabled={pending}
             />
-          ) : isCoc7Character ? (
-            <Coc7CharacterEditor
-              activeTab={coc7Tab}
-              onTabChange={handleCoc7TabChange}
-              data={coc7Data}
-              onChangeData={handleCoc7DataChange}
-              jsonText={jsonText}
-              onChangeJsonText={(next) => {
-                setJsonText(next);
-                setJsonDirty(true);
-              }}
-              disabled={pending}
-            />
+          ) : usePluginEditor ? (
+            editorLoading ? (
+              <div className="flex min-h-32 items-center justify-center rounded-card border border-border-subtle bg-surface-muted/40 p-6 text-xs text-text-muted">
+                正在加载规则角色卡编辑器…
+              </div>
+            ) : editorLoadError ? (
+              <div className="flex flex-col items-center justify-center gap-3 rounded-card border border-border-subtle bg-surface-muted/40 p-6 text-center">
+                <p className="text-xs text-danger">{editorLoadError}</p>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={pending}
+                    onClick={handleRetryPluginEditor}
+                  >
+                    <RefreshCw className="icon-stroke size-3.5" aria-hidden="true" />
+                    重试加载
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={handleSwitchToJsonFallback}
+                  >
+                    切换为高级 JSON 编辑
+                  </Button>
+                </div>
+              </div>
+            ) : editorScript && selectedPlugin && editorWindow ? (
+              <NarratableDoormakerHost
+                ref={editorHostRef}
+                key={`${selectedPlugin.pluginId}:${editorWindow.windowId}:${selectedPlugin.contentDigest}:${reloadNonce}`}
+                scriptCode={editorScript}
+                initialProps={editorInitialProps}
+                onRpcRequest={handleEditorRpcRequest}
+                onReady={handleEditorReady}
+                onError={handleEditorError}
+                loadingFallback={
+                  <div className="flex min-h-32 items-center justify-center rounded-card border border-border-subtle bg-surface-muted/40 p-6 text-xs text-text-muted">
+                    正在初始化规则角色卡编辑器…
+                  </div>
+                }
+              />
+            ) : null
           ) : (
             <div className="flex flex-col gap-2">
+              {hasPluginEditor && fallbackToJson ? (
+                <div className="flex items-center justify-between gap-2 rounded-control border border-border-subtle bg-surface-muted/40 px-3 py-2 text-xs text-text-muted">
+                  <span>当前已切换为高级 JSON 编辑模式</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={pending}
+                    onClick={handleRetryPluginEditor}
+                  >
+                    重试规则编辑器
+                  </Button>
+                </div>
+              ) : null}
+
               <button
                 type="button"
                 aria-expanded={showAdvanced}
