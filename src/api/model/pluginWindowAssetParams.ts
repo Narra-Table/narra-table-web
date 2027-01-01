@@ -6,6 +6,6 @@
  */
 
 export type PluginWindowAssetParams = {
-roomId: string;
+roomId?: string;
 digest: string;
 };

@@ -4,6 +4,7 @@ import type { BridgeContext } from '@/api/model';
 import { ApiError } from '@/lib/apiClient';
 import {
   buildSandboxedWindowSrcdoc,
+  createPluginBridgeRpcHandler,
   createPluginBridgeSession,
   resolveWindowEntryAsset,
   resolveWindowLinkedAssets,
@@ -253,5 +254,97 @@ describe('createPluginBridgeSession', () => {
       nonce: 'n-err',
       error: 'revision_conflict',
     });
+  });
+});
+
+describe('createPluginBridgeRpcHandler', () => {
+  it('supports custom fallback on resolveWindowEntryAsset for doormaker JS entry', () => {
+    expect(resolveWindowEntryAsset(undefined, 'index.js')).toBe('index.js');
+    expect(resolveWindowEntryAsset('window/sheet.js', 'index.js')).toBe('sheet.js');
+  });
+
+  it('validates methods, fields, digests, invocation tracking, and ApiError code translation', async () => {
+    const fetchContext = vi.fn(async () => sampleContext);
+    const runQuery = vi.fn(async () => ({ revision: '4', data: { san: 60 } }));
+    const invokeCommand = vi.fn(async () => ({
+      clientOperationId: 'op-dm-1',
+      invocationId: 'inv-dm-1',
+      status: 'running',
+    }));
+    const onTrackInvocation = vi.fn();
+    const onClose = vi.fn();
+
+    const rpc = createPluginBridgeRpcHandler({
+      roomId: 'room-1',
+      pluginDigest: 'digest-abc',
+      allowedMethods: ['context', 'query', 'invoke', 'subscribe', 'close'],
+      fetchContext,
+      runQuery,
+      invokeCommand,
+      onTrackInvocation,
+      onClose,
+    });
+
+    expect(rpc.isSubscribed()).toBe(false);
+
+    await expect(rpc.handleRpc('context')).resolves.toEqual(sampleContext);
+    await expect(
+      rpc.handleRpc('query', { name: 'mvp.character', input: { roomCharacterId: 'rc-1' } }),
+    ).resolves.toEqual({ revision: '4', data: { san: 60 } });
+    expect(runQuery).toHaveBeenCalledWith('room-1', {
+      name: 'mvp.character',
+      input: { roomCharacterId: 'rc-1' },
+      expectedPluginDigest: 'digest-abc',
+    });
+
+    await expect(
+      rpc.handleRpc('invoke', {
+        clientOperationId: 'op-dm-1',
+        targetAction: 'mvp.check',
+        structuredInput: { skill: '侦查' },
+      }),
+    ).resolves.toEqual({
+      clientOperationId: 'op-dm-1',
+      invocationId: 'inv-dm-1',
+      status: 'running',
+    });
+    expect(onTrackInvocation).toHaveBeenCalledWith('inv-dm-1');
+
+    // Disallowed method & invalid payloads
+    await expect(rpc.handleRpc('unknown')).rejects.toThrow('unsupported_bridge_method');
+    await expect(rpc.handleRpc('query', { name: '' })).rejects.toThrow('invalid_bridge_input');
+    await expect(
+      rpc.handleRpc('invoke', {
+        clientOperationId: 'op-bad',
+        targetAction: 'mvp.check',
+        expectedPluginDigest: 'forged',
+      }),
+    ).rejects.toThrow('invalid_bridge_input');
+
+    // Digest change rejected with binding_changed
+    fetchContext.mockResolvedValueOnce({
+      ...sampleContext,
+      plugin: { ...sampleContext.plugin, contentDigest: 'new-digest' },
+    });
+    await expect(rpc.handleRpc('context')).rejects.toThrow('binding_changed');
+
+    // ApiError translates to structured code
+    invokeCommand.mockRejectedValueOnce(
+      new ApiError('Version conflict', 409, { code: 'revision_conflict', message: 'conflict' }),
+    );
+    await expect(
+      rpc.handleRpc('invoke', { clientOperationId: 'op-2', targetAction: 'mvp.check' }),
+    ).rejects.toThrow('revision_conflict');
+
+    // Subscribe & close
+    await expect(rpc.handleRpc('subscribe')).resolves.toEqual({ ok: true });
+    expect(rpc.isSubscribed()).toBe(true);
+    await expect(rpc.handleRpc('close')).resolves.toEqual({ ok: true });
+    expect(onClose).toHaveBeenCalledOnce();
+
+    // Disposed handler rejects further calls
+    rpc.dispose();
+    expect(rpc.isSubscribed()).toBe(false);
+    await expect(rpc.handleRpc('context')).rejects.toThrow('bridge_error');
   });
 });

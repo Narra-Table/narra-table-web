@@ -145,3 +145,5 @@ export * from './updateSpaceMemberRoleRole.ts';
 export * from './user.ts';
 export * from './userAvatarMedia.ts';
 export * from './window.ts';
+export * from './windowMode.ts';
+export * from './windowSlot.ts';
