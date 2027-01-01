@@ -8,8 +8,10 @@ import type {
   InvocationStatusView,
   Message,
   MessageSubmit,
+  NotificationView,
   Receipt,
   RoomCharacter,
+  RoomState,
 } from '@/api/model';
 import { ApiError, getApiErrorCode, unwrapApiResponse } from './apiClient';
 import {
@@ -29,6 +31,19 @@ export type RealtimeConnectionStatus =
 
 export type PendingOperationStatus = 'pending' | 'failed' | 'unconfirmed';
 
+export type PresenceStatus = 'idle' | 'input' | 'wait' | 'leave';
+export type ActivePresenceStatus = 'input' | 'wait' | 'leave';
+
+export interface PresenceMember {
+  userId: string;
+  status: ActivePresenceStatus;
+}
+
+export interface NotificationsChangedEvent {
+  unreadCount: number;
+  latest?: NotificationView;
+}
+
 export interface PendingRoomOperation {
   clientOperationId: string;
   requestId: string;
@@ -44,10 +59,13 @@ export interface RoomRealtimeState {
   roomId: string;
   syncId: string | null;
   checkpoint: string | null;
+  orderRevision: string | null;
   synced: boolean;
   revokedReason: string | null;
   messages: Message[];
   characters: RoomCharacter[];
+  roomStates: RoomState[];
+  presenceMembers: PresenceMember[];
   hasMoreHistory: boolean;
   nextCursor?: string;
   loadingHistory: boolean;
@@ -84,21 +102,66 @@ interface WsFrame {
   reason?: string;
   requestId?: string;
   view?: {
+    orderRevision?: string;
     messages?: Message[] | null;
     characters?: RoomCharacter[] | null;
+    roomStates?: RoomState[] | null;
   };
   changes?: {
+    orderRevision?: string;
     messages?: Message[] | null;
     removedMessageIds?: string[] | null;
     characters?: RoomCharacter[] | null;
     removedCharacterIds?: string[] | null;
+    roomStates?: RoomState[] | null;
   };
-  receipt?: Receipt;
+  members?: Array<{ userId?: string; status?: string }> | null;
+  unreadCount?: number;
+  latest?: NotificationView;
+  receipt?: Receipt & {
+    reason?: string;
+    safeReason?: string;
+  };
   error?: {
     code?: string;
     message?: string;
+    reason?: string;
+    safeReason?: string;
     requestId?: string;
   };
+}
+
+const OPERATION_ERROR_LABELS: Readonly<Record<string, string>> = {
+  plugin_error: '规则指令执行失败，请检查指令参数或当前发言角色卡',
+  observer_readonly: '观战（OB）身份仅可阅读，无法发言',
+  space_archived: '空间已归档，当前仅供只读浏览',
+  rate_limited: '发送过于频繁，请稍后再试',
+  forbidden: '没有权限执行该操作',
+  invalid_audience: '所选受众无效，请重新选择可见范围',
+  invalid_input: '消息格式无效，请检查后重试',
+  execution_timeout: '规则指令执行超时，请稍后重试',
+};
+
+export interface OperationErrorLike {
+  code?: string;
+  message?: string;
+  reason?: string;
+  safeReason?: string;
+}
+
+export function formatOperationError(error?: OperationErrorLike | null): string {
+  if (!error) return '发送失败';
+  const code = error.code?.trim() ?? '';
+  const reason = error.reason?.trim() || error.safeReason?.trim() || '';
+  const message = error.message?.trim() ?? '';
+
+  if (reason && reason !== code) return reason;
+  if (message && message !== code) return message;
+  if (code && OPERATION_ERROR_LABELS[code]) return OPERATION_ERROR_LABELS[code];
+  if (message && OPERATION_ERROR_LABELS[message]) return OPERATION_ERROR_LABELS[message];
+  if (message) return message;
+  if (code) return code;
+  return '发送失败';
 }
 
 export interface WebSocketLike {
@@ -153,15 +216,27 @@ export function resolveWsUrl(
   return `${proto}//${loc.host}/api/v2/ws`;
 }
 
+export function compareMessages(a: Message, b: Message): number {
+  const aPosValid = typeof a.position === 'number' && Number.isFinite(a.position);
+  const bPosValid = typeof b.position === 'number' && Number.isFinite(b.position);
+  if (aPosValid && bPosValid && a.position !== b.position) {
+    return a.position - b.position;
+  }
+  const aTs = Date.parse(a.createdAt);
+  const bTs = Date.parse(b.createdAt);
+  if (!Number.isNaN(aTs) && !Number.isNaN(bTs) && aTs !== bTs) {
+    return aTs - bTs;
+  }
+  return a.messageId.localeCompare(b.messageId);
+}
+
 function insertMessageOrdered(list: Message[], incoming: Message): void {
-  const incomingTs = Date.parse(incoming.createdAt);
-  if (Number.isNaN(incomingTs) || list.length === 0) {
+  if (list.length === 0) {
     list.push(incoming);
     return;
   }
   for (let i = list.length - 1; i >= 0; i -= 1) {
-    const candidateTs = Date.parse(list[i]!.createdAt);
-    if (Number.isNaN(candidateTs) || candidateTs <= incomingTs) {
+    if (compareMessages(list[i]!, incoming) <= 0) {
       list.splice(i + 1, 0, incoming);
       return;
     }
@@ -170,10 +245,46 @@ function insertMessageOrdered(list: Message[], incoming: Message): void {
 }
 
 function mergeOrderedMessages(older: readonly Message[], live: readonly Message[]): Message[] {
-  if (older.length === 0) return [...live];
+  if (older.length === 0) return [...live].sort(compareMessages);
   const liveIds = new Set(live.map((m) => m.messageId));
   const filteredOlder = older.filter((m) => !liveIds.has(m.messageId));
-  return [...filteredOlder, ...live];
+  return [...filteredOlder, ...live].sort(compareMessages);
+}
+
+function normalizePresenceMembers(
+  raw: Array<{ userId?: string; status?: string }> | null | undefined,
+): PresenceMember[] {
+  if (!raw || raw.length === 0) return [];
+  const result: PresenceMember[] = [];
+  for (const item of raw) {
+    if (
+      typeof item.userId === 'string' &&
+      item.userId.length > 0 &&
+      (item.status === 'input' || item.status === 'wait' || item.status === 'leave')
+    ) {
+      result.push({ userId: item.userId, status: item.status });
+    }
+  }
+  return result;
+}
+
+function mergeRoomStates(
+  current: readonly RoomState[],
+  incoming: readonly RoomState[] | null | undefined,
+): RoomState[] {
+  if (!incoming || incoming.length === 0) return [...current];
+  const next = [...current];
+  for (const state of incoming) {
+    const idx = next.findIndex(
+      (item) => item.namespace === state.namespace && item.key === state.key,
+    );
+    if (idx >= 0) {
+      next[idx] = state;
+    } else {
+      next.push(state);
+    }
+  }
+  return next;
 }
 
 function emptyRoomState(roomId: string): RoomRealtimeState {
@@ -181,10 +292,13 @@ function emptyRoomState(roomId: string): RoomRealtimeState {
     roomId,
     syncId: null,
     checkpoint: null,
+    orderRevision: null,
     synced: false,
     revokedReason: null,
     messages: [],
     characters: [],
+    roomStates: [],
+    presenceMembers: [],
     hasMoreHistory: false,
     nextCursor: undefined,
     loadingHistory: false,
@@ -206,6 +320,8 @@ export class RealtimeCoordinator {
   private authenticated = false;
   private connection: RealtimeConnectionStatus = 'idle';
   private connectionListeners = new Set<() => void>();
+  private orderRevisionListeners = new Set<(roomId: string, orderRevision: string) => void>();
+  private notificationListeners = new Set<(event: NotificationsChangedEvent) => void>();
   private rooms = new Map<string, InternalRoomEntry>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private reconnectAttempt = 0;
@@ -238,6 +354,38 @@ export class RealtimeCoordinator {
       this.connectionListeners.delete(listener);
     };
   };
+
+  onRoomOrderRevisionChanged = (
+    listener: (roomId: string, orderRevision: string) => void,
+  ): (() => void) => {
+    this.orderRevisionListeners.add(listener);
+    return () => {
+      this.orderRevisionListeners.delete(listener);
+    };
+  };
+
+  onNotificationsChanged = (listener: (event: NotificationsChangedEvent) => void): (() => void) => {
+    this.notificationListeners.add(listener);
+    this.ensureSocketConnected();
+    return () => {
+      this.notificationListeners.delete(listener);
+      if (!this.hasActiveSocketSubscribers()) {
+        this.teardownSocket();
+      }
+    };
+  };
+
+  private emitNotificationsChanged(event: NotificationsChangedEvent) {
+    for (const listener of this.notificationListeners) {
+      listener(event);
+    }
+  }
+
+  private emitRoomOrderRevisionChanged(roomId: string, orderRevision: string) {
+    for (const listener of this.orderRevisionListeners) {
+      listener(roomId, orderRevision);
+    }
+  }
 
   private setConnection(next: RealtimeConnectionStatus) {
     if (this.connection === next) return;
@@ -320,7 +468,7 @@ export class RealtimeCoordinator {
         entry.liveMessages = [];
         entry.state = emptyRoomState(roomId);
         this.rooms.delete(roomId);
-        if (!this.hasActiveRoomSubscribers()) {
+        if (!this.hasActiveSocketSubscribers()) {
           this.teardownSocket();
         }
       }
@@ -332,6 +480,10 @@ export class RealtimeCoordinator {
       if (entry.listeners.size > 0) return true;
     }
     return false;
+  }
+
+  private hasActiveSocketSubscribers(): boolean {
+    return this.hasActiveRoomSubscribers() || this.notificationListeners.size > 0;
   }
 
   private teardownSocket() {
@@ -361,7 +513,7 @@ export class RealtimeCoordinator {
   }
 
   private scheduleReconnect() {
-    if (this.reconnectTimer || !this.hasActiveRoomSubscribers()) return;
+    if (this.reconnectTimer || !this.hasActiveSocketSubscribers()) return;
     const token = getAccessToken();
     if (!token && !getRefreshToken()) {
       this.setConnection('offline');
@@ -378,7 +530,7 @@ export class RealtimeCoordinator {
   }
 
   ensureSocketConnected() {
-    if (this.socket || !this.hasActiveRoomSubscribers()) return;
+    if (this.socket || !this.hasActiveSocketSubscribers()) return;
     const token = getAccessToken();
     if (!token) {
       if (getRefreshToken()) {
@@ -425,7 +577,7 @@ export class RealtimeCoordinator {
       this.socket = null;
       this.authenticated = false;
       this.markInFlightUnconfirmed();
-      if (this.hasActiveRoomSubscribers()) {
+      if (this.hasActiveSocketSubscribers()) {
         this.scheduleReconnect();
       } else {
         this.setConnection('idle');
@@ -445,8 +597,12 @@ export class RealtimeCoordinator {
         }
         return op;
       });
-      if (changed) {
-        entry.state = { ...entry.state, pendingOperations: nextPendings };
+      if (changed || entry.state.presenceMembers.length > 0) {
+        entry.state = {
+          ...entry.state,
+          pendingOperations: nextPendings,
+          presenceMembers: [],
+        };
         this.emitRoom(entry);
       }
     }
@@ -510,6 +666,18 @@ export class RealtimeCoordinator {
     }
   }
 
+  sendPresence(roomId: string, status: PresenceStatus, windowId?: string) {
+    if (!roomId || !this.authenticated || this.socket?.readyState !== WS_OPEN) return;
+    this.socket.send(
+      JSON.stringify({
+        type: 'presence.update',
+        roomId,
+        status,
+        ...(windowId ? { windowId } : {}),
+      }),
+    );
+  }
+
   private findEntryBySyncId(syncId: string | undefined): InternalRoomEntry | undefined {
     if (!syncId) return undefined;
     for (const entry of this.rooms.values()) {
@@ -549,18 +717,34 @@ export class RealtimeCoordinator {
       case 'sync.snapshot': {
         const entry = this.findEntryBySyncId(frame.syncId);
         if (!entry) return;
-        entry.liveMessages = [...(frame.view?.messages ?? [])];
+        const incomingOrderRev = frame.view?.orderRevision ?? null;
+        const orderRevChanged = Boolean(
+          incomingOrderRev &&
+          entry.state.orderRevision &&
+          incomingOrderRev !== entry.state.orderRevision,
+        );
+        if (orderRevChanged) {
+          entry.olderMessages = [];
+          entry.historyPrimed = false;
+        }
+        entry.liveMessages = [...(frame.view?.messages ?? [])].sort(compareMessages);
         const characters = [...(frame.view?.characters ?? [])];
+        const roomStates = [...(frame.view?.roomStates ?? [])];
         entry.state = {
           ...entry.state,
           checkpoint: frame.checkpoint ?? null,
+          orderRevision: incomingOrderRev ?? entry.state.orderRevision,
           synced: true,
           revokedReason: null,
           characters,
+          roomStates,
           changeVersion: entry.state.changeVersion + 1,
         };
         this.rebuildMessages(entry);
         this.emitRoom(entry);
+        if (orderRevChanged && incomingOrderRev) {
+          this.emitRoomOrderRevisionChanged(entry.state.roomId, incomingOrderRev);
+        }
         if (!entry.historyPrimed) {
           void this.primeRoomHistory(entry.state.roomId);
         }
@@ -571,6 +755,22 @@ export class RealtimeCoordinator {
         const entry = this.findEntryBySyncId(frame.syncId);
         if (!entry) return;
         if (!entry.state.checkpoint || frame.before !== entry.state.checkpoint) {
+          this.requestResubscribe(entry);
+          return;
+        }
+        const incomingOrderRev = frame.changes?.orderRevision;
+        if (
+          incomingOrderRev &&
+          entry.state.orderRevision &&
+          incomingOrderRev !== entry.state.orderRevision
+        ) {
+          entry.olderMessages = [];
+          entry.historyPrimed = false;
+          entry.state = {
+            ...entry.state,
+            orderRevision: incomingOrderRev,
+          };
+          this.emitRoomOrderRevisionChanged(entry.state.roomId, incomingOrderRev);
           this.requestResubscribe(entry);
           return;
         }
@@ -592,14 +792,10 @@ export class RealtimeCoordinator {
             continue;
           }
 
-          const earliestLoaded = entry.olderMessages[0] ?? entry.liveMessages[0];
-          const incomingTs = Date.parse(incoming.createdAt);
-          const earliestTs = earliestLoaded ? Date.parse(earliestLoaded.createdAt) : Number.NaN;
+          const earliestLoaded = entry.state.messages[0];
           if (
             earliestLoaded &&
-            !Number.isNaN(incomingTs) &&
-            !Number.isNaN(earliestTs) &&
-            incomingTs < earliestTs &&
+            compareMessages(incoming, earliestLoaded) < 0 &&
             (Boolean(incoming.editedAt) || entry.state.hasMoreHistory || !entry.historyPrimed)
           ) {
             // Ignore edits to unloaded historical messages before our loaded window
@@ -631,13 +827,28 @@ export class RealtimeCoordinator {
           }
         }
 
+        const nextRoomStates = mergeRoomStates(entry.state.roomStates, frame.changes?.roomStates);
+
         entry.state = {
           ...entry.state,
           checkpoint: frame.after ?? entry.state.checkpoint,
+          orderRevision: incomingOrderRev ?? entry.state.orderRevision,
           characters: nextCharacters,
+          roomStates: nextRoomStates,
           changeVersion: entry.state.changeVersion + 1,
         };
         this.rebuildMessages(entry);
+        this.emitRoom(entry);
+        return;
+      }
+
+      case 'presence.state': {
+        const entry = frame.roomId ? this.rooms.get(frame.roomId) : undefined;
+        if (!entry) return;
+        entry.state = {
+          ...entry.state,
+          presenceMembers: normalizePresenceMembers(frame.members),
+        };
         this.emitRoom(entry);
         return;
       }
@@ -679,6 +890,19 @@ export class RealtimeCoordinator {
         this.handleReceiptFrame(frame);
         return;
       }
+
+      case 'notifications.changed': {
+        const unreadCount =
+          typeof frame.unreadCount === 'number' && Number.isFinite(frame.unreadCount)
+            ? Math.max(0, Math.floor(frame.unreadCount))
+            : 0;
+        const event: NotificationsChangedEvent = {
+          unreadCount,
+          ...(frame.latest ? { latest: frame.latest } : {}),
+        };
+        this.emitNotificationsChanged(event);
+        return;
+      }
     }
   }
 
@@ -709,9 +933,16 @@ export class RealtimeCoordinator {
     if (frame.receipt?.invocationId) {
       const receiptStatus = frame.receipt.status;
       if (receiptStatus === 'completed' || receiptStatus === 'failed') {
+        const rawReason =
+          frame.receipt.safeReason?.trim() || frame.receipt.reason?.trim() || undefined;
+        const safeReason =
+          receiptStatus === 'failed' && rawReason
+            ? formatOperationError({ code: rawReason, message: rawReason })
+            : rawReason;
         this.invocations.set(frame.receipt.invocationId, {
           invocationId: frame.receipt.invocationId,
           status: receiptStatus,
+          ...(safeReason ? { safeReason } : {}),
         });
         this.invocationMeta.delete(frame.receipt.invocationId);
         this.emitInvocations();
@@ -739,7 +970,7 @@ export class RealtimeCoordinator {
         const updated: PendingRoomOperation = {
           ...current,
           status: 'failed',
-          error: frame.error.message || frame.error.code || '发送失败',
+          error: formatOperationError(frame.error),
         };
         const nextPendings = [...entry.state.pendingOperations];
         nextPendings[idx] = updated;
@@ -794,6 +1025,7 @@ export class RealtimeCoordinator {
       }
       latestEntry.state = {
         ...latestEntry.state,
+        orderRevision: latestEntry.state.orderRevision ?? (data.orderRevision || null),
         hasMoreHistory: Boolean(data.hasMore),
         nextCursor: data.hasMore ? data.nextCursor : undefined,
       };
@@ -916,12 +1148,18 @@ export class RealtimeCoordinator {
       });
     } catch (err) {
       if (gen !== this.generation) return;
+      const body =
+        err instanceof ApiError && typeof err.body === 'object' && err.body !== null
+          ? (err.body as Record<string, unknown>)
+          : undefined;
       this.handleReceiptFrame({
         type: 'operation.receipt',
         requestId,
         error: {
           code: getApiErrorCode(err),
-          message: err instanceof Error ? err.message : '发送失败',
+          message: err instanceof Error ? err.message : undefined,
+          reason: typeof body?.reason === 'string' ? body.reason : undefined,
+          safeReason: typeof body?.safeReason === 'string' ? body.safeReason : undefined,
         },
       });
     }
@@ -944,6 +1182,16 @@ export class RealtimeCoordinator {
       pendingOperations: entry.state.pendingOperations.filter(
         (op) => op.clientOperationId !== clientOperationId,
       ),
+    };
+    this.emitRoom(entry);
+  }
+
+  upsertLocalRoomState(roomId: string, state: RoomState) {
+    const entry = this.getOrCreateRoom(roomId);
+    entry.state = {
+      ...entry.state,
+      roomStates: mergeRoomStates(entry.state.roomStates, [state]),
+      changeVersion: entry.state.changeVersion + 1,
     };
     this.emitRoom(entry);
   }
@@ -1252,14 +1500,33 @@ export function useRoomRealtime(roomId: string | undefined, enabled = true) {
     [roomId],
   );
 
+  const sendPresence = useCallback(
+    (status: PresenceStatus, windowId?: string) => {
+      if (!roomId || !active) return;
+      realtimeCoordinator.sendPresence(roomId, status, windowId);
+    },
+    [active, roomId],
+  );
+
+  const upsertLocalRoomState = useCallback(
+    (nextState: RoomState) => {
+      if (!roomId) return;
+      realtimeCoordinator.upsertLocalRoomState(roomId, nextState);
+    },
+    [roomId],
+  );
+
   return {
     state,
     connection,
+    presenceMembers: state.presenceMembers,
     loadOlder,
     resubscribe,
     submitMessage,
     retryOperation,
     dismissOperation,
+    sendPresence,
+    upsertLocalRoomState,
   };
 }
 

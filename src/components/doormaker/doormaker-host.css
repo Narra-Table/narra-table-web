@@ -1,0 +1,196 @@
+/* Doormaker Host primitive layout, typography, and surface styles.
+ * All visual tokens reference Narratable --theme-*, --radius-*, and --text-* variables
+ * so themes ([data-theme='cinematic'] / [data-theme='pure-white']) switch live.
+ */
+
+.dm-host {
+  width: 100%;
+  color: var(--theme-text);
+}
+
+.dm-box {
+  min-width: 0;
+}
+
+.dm-box-clickable {
+  cursor: pointer;
+}
+
+.dm-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  background-color: var(--theme-surface);
+  border-radius: var(--radius-card);
+}
+
+.dm-panel-bordered {
+  border: 1px solid var(--theme-border-subtle);
+}
+
+.dm-panel-title {
+  font-size: var(--text-base);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--theme-text);
+}
+
+.dm-section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dm-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.375rem;
+}
+
+.dm-section-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--theme-text);
+}
+
+.dm-section-meta {
+  font-size: var(--text-xs);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--theme-text-muted);
+  white-space: nowrap;
+}
+
+.dm-grid {
+  display: grid;
+  align-items: start;
+}
+
+.dm-row {
+  display: flex;
+  flex-direction: row;
+  min-width: 0;
+}
+
+.dm-stack {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Text primitives */
+.dm-text {
+  display: inline;
+  line-height: 1.45;
+}
+
+.dm-text-title {
+  font-size: var(--text-xl);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.dm-text-heading {
+  font-size: var(--text-base);
+  font-weight: 600;
+}
+
+.dm-text-body {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
+.dm-text-caption {
+  font-size: var(--text-xs);
+  font-weight: 400;
+}
+
+.dm-text-mono {
+  font-size: var(--text-xs);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.dm-tone-default {
+  color: var(--theme-text);
+}
+
+.dm-tone-muted {
+  color: var(--theme-text-muted);
+}
+
+.dm-tone-accent {
+  color: var(--theme-accent);
+}
+
+.dm-tone-success {
+  color: var(--theme-success);
+}
+
+.dm-tone-warning {
+  color: var(--theme-warning);
+}
+
+.dm-tone-danger {
+  color: var(--theme-danger);
+}
+
+.dm-weight-regular {
+  font-weight: 400;
+}
+
+.dm-weight-medium {
+  font-weight: 500;
+}
+
+.dm-weight-semibold {
+  font-weight: 600;
+}
+
+.dm-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Divider */
+.dm-divider {
+  background-color: var(--theme-border-subtle);
+  flex-shrink: 0;
+}
+
+.dm-divider-horizontal {
+  width: 100%;
+  height: 1px;
+}
+
+.dm-divider-vertical {
+  width: 1px;
+  align-self: stretch;
+  min-height: 1rem;
+}
+
+/* Surface */
+.dm-surface-frame {
+  display: inline-flex;
+  max-width: 100%;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--theme-border-subtle);
+  overflow: hidden;
+  background-color: var(--theme-surface-muted);
+}
+
+.dm-surface,
+.dm-surface-canvas {
+  display: block;
+  touch-action: none;
+  user-select: none;
+}
+
+.dm-surface-interactive {
+  cursor: crosshair;
+}

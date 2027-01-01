@@ -4,13 +4,23 @@ import { useRef, useState, type FormEvent } from 'react';
 import { createSpace, getSpacesQueryKey, useCapabilities } from '@/api';
 import { Button } from '@/components/ui/button';
 import { FieldLabel } from '@/components/ui/field';
+import { Select } from '@/components/ui/select';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { DialogShell, SpaceNameField } from './shared';
 
-const RULE_LABELS: Record<string, string> = {
-  coc7: '克苏鲁的呼唤 第7版 (CoC 7th)',
-  'mvp.test': 'MVP 基础检定测试规则',
-};
+const FORM_ID = 'create-space-form';
+
+function formatPluginOptionLabel(plugin: {
+  pluginId: string;
+  implementationVersion?: string;
+  name?: string;
+  title?: string;
+}): string {
+  const displayName = plugin.title?.trim() || plugin.name?.trim() || plugin.pluginId;
+  return plugin.implementationVersion
+    ? `${displayName} (v${plugin.implementationVersion})`
+    : displayName;
+}
 
 export function CreateSpaceDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
@@ -25,11 +35,7 @@ export function CreateSpaceDialog({ onClose }: { onClose: () => void }) {
   const rulePlugins = (capsRes?.status === 200 ? (capsRes.data.plugins ?? []) : []).filter(
     (p) => p.pluginId !== 'builtin.chat',
   );
-  const effectivePlugin =
-    selectedPlugin ||
-    rulePlugins.find((p) => p.pluginId === 'coc7')?.pluginId ||
-    rulePlugins[0]?.pluginId ||
-    '';
+  const effectivePlugin = selectedPlugin || rulePlugins[0]?.pluginId || '';
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -64,45 +70,45 @@ export function CreateSpaceDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <DialogShell label="创建空间" pending={pending} onClose={onClose}>
-      <h2 className="text-xl font-semibold text-text">创建跑团空间</h2>
-      <p className="mt-1 text-sm text-text-muted">创建后将自动初始化主房间并绑定所选规则版本。</p>
-      <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+    <DialogShell
+      label="创建空间"
+      title="创建跑团空间"
+      pending={pending}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
+            取消
+          </Button>
+          <Button type="submit" form={FORM_ID} disabled={pending}>
+            {pending ? '创建中…' : '创建并进入'}
+          </Button>
+        </div>
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <SpaceNameField name={name} onName={setName} disabled={pending} autoFocus />
 
         {rulePlugins.length > 0 ? (
           <div>
             <FieldLabel htmlFor="space-rule-select">主规则系统</FieldLabel>
-            <select
+            <Select
               id="space-rule-select"
+              aria-label="主规则系统"
               value={effectivePlugin}
-              onChange={(e) => setSelectedPlugin(e.target.value)}
+              onValueChange={setSelectedPlugin}
               disabled={pending}
-              className="w-full rounded-control border border-border bg-surface-muted px-4 py-2 text-base text-text focus:border-accent focus:outline-none"
-            >
-              {rulePlugins.map((plugin) => (
-                <option key={plugin.pluginId} value={plugin.pluginId}>
-                  {RULE_LABELS[plugin.pluginId] ?? plugin.pluginId} (v{plugin.implementationVersion}
-                  )
-                </option>
-              ))}
-            </select>
+              options={rulePlugins.map((plugin) => ({
+                value: plugin.pluginId,
+                label: formatPluginOptionLabel(plugin),
+              }))}
+            />
           </div>
         ) : null}
 
-        {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
-            取消
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? '创建中...' : '创建并进入'}
-          </Button>
-        </div>
+        <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+          {error}
+        </p>
       </form>
     </DialogShell>
   );

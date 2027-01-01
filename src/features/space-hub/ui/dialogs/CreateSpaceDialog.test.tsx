@@ -83,7 +83,7 @@ describe('CreateSpaceDialog v2 atomic creation', () => {
         <CreateSpaceDialog onClose={vi.fn()} />
       </QueryClientProvider>,
     );
-    const first = screen.getByLabelText('空间名称');
+    const first = screen.getByRole('button', { name: '关闭' });
     const last = screen.getByRole('button', { name: '创建并进入' });
 
     last.focus();

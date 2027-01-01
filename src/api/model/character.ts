@@ -4,11 +4,13 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { CharacterKind } from './characterKind.ts';
 import type { SenderSnapshot } from './senderSnapshot.ts';
 
 export interface Character {
   characterId: string;
   data: unknown;
+  kind: CharacterKind;
   presentation: SenderSnapshot;
   revision: string;
   ruleId: string;

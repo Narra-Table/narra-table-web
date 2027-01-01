@@ -16,12 +16,15 @@ const ALLOWED_INVOKE_KEYS = new Set([
   'audience',
 ]);
 
-export function resolveWindowEntryAsset(entry: string | undefined): string {
+export function resolveWindowEntryAsset(
+  entry: string | undefined,
+  fallback = 'index.html',
+): string {
   const trimmed = entry?.trim() ?? '';
-  if (!trimmed) return 'index.html';
+  if (!trimmed) return fallback;
   const parts = trimmed.replaceAll('\\', '/').split('/').filter(Boolean);
   const base = parts.at(-1);
-  return base && base !== '.' && base !== '..' ? base : 'index.html';
+  return base && base !== '.' && base !== '..' ? base : fallback;
 }
 
 function extractLocalAssetBasename(rawRef: string | null | undefined): string | null {
@@ -91,12 +94,10 @@ export interface BridgeMessageTarget {
   postMessage(message: unknown, targetOrigin: string): void;
 }
 
-export interface PluginBridgeSessionOptions {
-  nonce: string;
+export interface PluginBridgeDispatchOptions {
   roomId: string;
   pluginDigest: string;
   allowedMethods?: readonly string[];
-  getTargetWindow: () => BridgeMessageTarget | null;
   fetchContext: (roomId: string) => Promise<BridgeContext>;
   runQuery: (roomId: string, body: QueryInput) => Promise<unknown>;
   invokeCommand: (body: ChatCommandSubmit) => Promise<Receipt>;
@@ -104,9 +105,25 @@ export interface PluginBridgeSessionOptions {
   onClose?: () => void;
 }
 
+export interface PluginBridgeRpcHandler {
+  handleRpc: (method: string, input?: unknown) => Promise<unknown>;
+  isSubscribed: () => boolean;
+  dispose: () => void;
+}
+
+export interface PluginBridgeSessionOptions extends PluginBridgeDispatchOptions {
+  nonce: string;
+  getTargetWindow: () => BridgeMessageTarget | null;
+}
+
+export interface PluginBridgeInitOptions {
+  focusCharacterId?: string;
+}
+
 export interface PluginBridgeSession {
   handleMessageEvent: (event: { source: unknown; data: unknown }) => Promise<void>;
-  sendInit: () => void;
+  sendInit: (initial?: PluginBridgeInitOptions) => void;
+  focusCharacter: (roomCharacterId: string) => void;
   notifyChanged: () => void;
   isSubscribed: () => boolean;
   dispose: () => void;
@@ -116,12 +133,126 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function createPluginBridgeSession(
-  options: PluginBridgeSessionOptions,
-): PluginBridgeSession {
+export function normalizePluginBridgeError(err: unknown): string {
+  return (
+    getApiErrorCode(err) ?? (err instanceof Error && err.message ? err.message : 'bridge_error')
+  );
+}
+
+export function createPluginBridgeRpcHandler(
+  options: PluginBridgeDispatchOptions,
+): PluginBridgeRpcHandler {
   const allowedMethods = new Set(options.allowedMethods ?? DEFAULT_BRIDGE_METHODS);
   let subscribed = false;
   let disposed = false;
+
+  return {
+    isSubscribed: () => subscribed,
+
+    dispose() {
+      disposed = true;
+      subscribed = false;
+    },
+
+    async handleRpc(method, input) {
+      if (disposed) {
+        throw new Error('bridge_error');
+      }
+
+      try {
+        if (!allowedMethods.has(method)) {
+          throw new Error('unsupported_bridge_method');
+        }
+
+        switch (method) {
+          case 'context': {
+            const context = await options.fetchContext(options.roomId);
+            if (context.plugin.contentDigest !== options.pluginDigest) {
+              throw new Error('binding_changed');
+            }
+            return context;
+          }
+
+          case 'query': {
+            if (!isPlainObject(input) || typeof input.name !== 'string' || !input.name) {
+              throw new Error('invalid_bridge_input');
+            }
+            return await options.runQuery(options.roomId, {
+              name: input.name,
+              input: input.input ?? {},
+              expectedPluginDigest: options.pluginDigest,
+            });
+          }
+
+          case 'invoke': {
+            if (!isPlainObject(input)) {
+              throw new Error('invalid_bridge_input');
+            }
+            if (Object.keys(input).some((key) => !ALLOWED_INVOKE_KEYS.has(key))) {
+              throw new Error('invalid_bridge_input');
+            }
+            if (
+              typeof input.clientOperationId !== 'string' ||
+              !input.clientOperationId ||
+              typeof input.targetAction !== 'string' ||
+              !input.targetAction
+            ) {
+              throw new Error('invalid_bridge_input');
+            }
+            const receipt = await options.invokeCommand({
+              clientOperationId: input.clientOperationId,
+              targetAction: input.targetAction,
+              structuredInput: input.structuredInput ?? {},
+              ...(input.audience ? { audience: input.audience as ChatCommandSubmitAudience } : {}),
+              roomId: options.roomId,
+              expectedPluginDigest: options.pluginDigest,
+            });
+            if (
+              receipt.invocationId &&
+              (receipt.status === 'queued' || receipt.status === 'running' || !receipt.status)
+            ) {
+              options.onTrackInvocation?.(receipt.invocationId);
+            }
+            return receipt;
+          }
+
+          case 'subscribe': {
+            subscribed = true;
+            return { ok: true };
+          }
+
+          case 'close': {
+            options.onClose?.();
+            return { ok: true };
+          }
+
+          default:
+            throw new Error('unsupported_bridge_method');
+        }
+      } catch (err) {
+        throw new Error(normalizePluginBridgeError(err));
+      }
+    },
+  };
+}
+
+export function createPluginBridgeSession(
+  options: PluginBridgeSessionOptions,
+): PluginBridgeSession {
+  let disposed = false;
+  let closeRequested = false;
+  const rpc = createPluginBridgeRpcHandler({
+    roomId: options.roomId,
+    pluginDigest: options.pluginDigest,
+    allowedMethods: options.allowedMethods,
+    fetchContext: options.fetchContext,
+    runQuery: options.runQuery,
+    invokeCommand: options.invokeCommand,
+    onTrackInvocation: options.onTrackInvocation,
+    onClose: () => {
+      closeRequested = true;
+    },
+  });
 
   function respond(id: string, result?: unknown, error?: string) {
     if (disposed) return;
@@ -138,19 +269,35 @@ export function createPluginBridgeSession(
   }
 
   return {
-    sendInit() {
+    sendInit(initial) {
       if (disposed) return;
+      const focusCharacterId = initial?.focusCharacterId?.trim();
       options.getTargetWindow()?.postMessage(
         {
           type: 'bridge.init',
           nonce: options.nonce,
+          ...(focusCharacterId ? { focusCharacterId } : {}),
+        },
+        '*',
+      );
+    },
+
+    focusCharacter(roomCharacterId) {
+      if (disposed) return;
+      const trimmed = roomCharacterId.trim();
+      if (!trimmed) return;
+      options.getTargetWindow()?.postMessage(
+        {
+          type: 'bridge.focusCharacter',
+          nonce: options.nonce,
+          roomCharacterId: trimmed,
         },
         '*',
       );
     },
 
     notifyChanged() {
-      if (disposed || !subscribed) return;
+      if (disposed || !rpc.isSubscribed()) return;
       options.getTargetWindow()?.postMessage(
         {
           type: 'bridge.changed',
@@ -160,11 +307,11 @@ export function createPluginBridgeSession(
       );
     },
 
-    isSubscribed: () => subscribed,
+    isSubscribed: () => rpc.isSubscribed(),
 
     dispose() {
       disposed = true;
-      subscribed = false;
+      rpc.dispose();
     },
 
     async handleMessageEvent(event) {
@@ -181,88 +328,15 @@ export function createPluginBridgeSession(
         if (Object.keys(m).some((key) => !ALLOWED_REQUEST_KEYS.has(key))) {
           throw new Error('invalid_bridge_request');
         }
-        if (!allowedMethods.has(m.method)) {
-          throw new Error('unsupported_bridge_method');
-        }
 
-        switch (m.method) {
-          case 'context': {
-            const context = await options.fetchContext(options.roomId);
-            if (context.plugin.contentDigest !== options.pluginDigest) {
-              throw new Error('binding_changed');
-            }
-            respond(m.id, context);
-            return;
-          }
-
-          case 'query': {
-            if (!isPlainObject(m.input) || typeof m.input.name !== 'string' || !m.input.name) {
-              throw new Error('invalid_bridge_input');
-            }
-            const result = await options.runQuery(options.roomId, {
-              name: m.input.name,
-              input: m.input.input ?? {},
-              expectedPluginDigest: options.pluginDigest,
-            });
-            respond(m.id, result);
-            return;
-          }
-
-          case 'invoke': {
-            if (!isPlainObject(m.input)) {
-              throw new Error('invalid_bridge_input');
-            }
-            if (Object.keys(m.input).some((key) => !ALLOWED_INVOKE_KEYS.has(key))) {
-              throw new Error('invalid_bridge_input');
-            }
-            if (
-              typeof m.input.clientOperationId !== 'string' ||
-              !m.input.clientOperationId ||
-              typeof m.input.targetAction !== 'string' ||
-              !m.input.targetAction
-            ) {
-              throw new Error('invalid_bridge_input');
-            }
-            const receipt = await options.invokeCommand({
-              clientOperationId: m.input.clientOperationId,
-              targetAction: m.input.targetAction,
-              structuredInput: m.input.structuredInput ?? {},
-              ...(m.input.audience
-                ? { audience: m.input.audience as ChatCommandSubmitAudience }
-                : {}),
-              roomId: options.roomId,
-              expectedPluginDigest: options.pluginDigest,
-            });
-            if (
-              receipt.invocationId &&
-              (receipt.status === 'queued' || receipt.status === 'running' || !receipt.status)
-            ) {
-              options.onTrackInvocation?.(receipt.invocationId);
-            }
-            respond(m.id, receipt);
-            return;
-          }
-
-          case 'subscribe': {
-            subscribed = true;
-            respond(m.id, { ok: true });
-            return;
-          }
-
-          case 'close': {
-            respond(m.id, { ok: true });
-            options.onClose?.();
-            return;
-          }
-
-          default:
-            throw new Error('unsupported_bridge_method');
+        closeRequested = false;
+        const result = await rpc.handleRpc(m.method, m.input);
+        respond(m.id, result);
+        if (closeRequested) {
+          options.onClose?.();
         }
       } catch (err) {
-        const code =
-          getApiErrorCode(err) ??
-          (err instanceof Error && err.message ? err.message : 'bridge_error');
-        respond(m.id, undefined, code);
+        respond(m.id, undefined, normalizePluginBridgeError(err));
       }
     },
   };

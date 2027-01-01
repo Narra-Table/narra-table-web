@@ -18,50 +18,88 @@ import type {
 
 import type {
   Asset,
+  Avatar,
   BridgeContext,
   Capabilities,
   Character,
+  ClueFolder,
+  InviteSummary,
   InviteView,
   InvocationStatusView,
+  Mask,
   Member,
+  MessageSearchResult,
+  NotificationList,
+  NotificationReadResult,
   Ok,
   Page,
+  Preference,
+  PublishSpaceClueResult,
   Receipt,
+  ReorderMessagesResult,
   Room,
   RoomCharacter,
+  RoomMaskView,
+  RoomReadResult,
+  RoomState,
+  SavedClue,
   Space,
+  SpaceClue,
   Tokens,
+  ToolPlugin,
   User
 } from '../api/model';
 
 
-export const getLoginResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
+export const getLoginResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), selfMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
 
 export const getLogoutResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getRefreshResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
+export const getRefreshResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), selfMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
 
-export const getRegisterResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
+export const getRegisterResponseMock = (overrideResponse: Partial<Extract<Tokens, object>> = {}): Tokens => ({accessToken: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), refreshToken: faker.string.alpha({length: {min: 10, max: 20}}), user: {avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), selfMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
 
 export const getCapabilitiesResponseMock = (overrideResponse: Partial<Extract<Capabilities, object>> = {}): Capabilities => ({bridgeMethods: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), features: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), limits: {
         [faker.string.alphanumeric(5)]: faker.number.int()
-      }, plugins: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({actions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({describe: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), requiresLog: faker.datatype.boolean()})), null]), capabilities: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), contentDigest: faker.string.alpha({length: {min: 10, max: 20}}), contractVersion: faker.string.alpha({length: {min: 10, max: 20}}), dependencies: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), entry: faker.string.alpha({length: {min: 10, max: 20}}), implementationVersion: faker.string.alpha({length: {min: 10, max: 20}}), listeners: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({event: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), queries: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), null]), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), windows: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({entry: faker.string.alpha({length: {min: 10, max: 20}}), windowId: faker.string.alpha({length: {min: 10, max: 20}})})), null])})), null]), version: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+      }, plugins: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({actions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({describe: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), requiresLog: faker.datatype.boolean()})), null]), capabilities: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), commands: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), aliases: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), examples: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), summary: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), usage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), undefined]), contentDigest: faker.string.alpha({length: {min: 10, max: 20}}), contractVersion: faker.string.alpha({length: {min: 10, max: 20}}), copywritingKeys: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({defaultLines: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), dependencies: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), entry: faker.string.alpha({length: {min: 10, max: 20}}), implementationVersion: faker.string.alpha({length: {min: 10, max: 20}}), listeners: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({event: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), queries: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), null]), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), windows: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({entry: faker.string.alpha({length: {min: 10, max: 20}}), mode: faker.helpers.arrayElement([faker.helpers.arrayElement(['iframe','doormaker'] as const), undefined]), slot: faker.helpers.arrayElement([faker.helpers.arrayElement(['room','characterEditor'] as const), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), windowId: faker.string.alpha({length: {min: 10, max: 20}})})), null])})), null]), version: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getCharactersResponseMock = (): Character[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getCharactersResponseMock = (): Character[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}})})))
 
-export const getCreateCharacterResponseMock = (overrideResponse: Partial<Extract<Character, object>> = {}): Character => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getCreateCharacterResponseMock = (overrideResponse: Partial<Extract<Character, object>> = {}): Character => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getDeleteCharacterResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getUpdateCharacterResponseMock = (overrideResponse: Partial<Extract<Character, object>> = {}): Character => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateCharacterResponseMock = (overrideResponse: Partial<Extract<Character, object>> = {}): Character => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getSubmitInvocationResponseMock = (overrideResponse: Partial<Extract<Receipt, object>> = {}): Receipt => ({clientOperationId: faker.string.alpha({length: {min: 10, max: 20}}), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), resourceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getAcceptInviteResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getAcceptInviteResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
 export const getInvocationResponseMock = (overrideResponse: Partial<Extract<InvocationStatusView, object>> = {}): InvocationStatusView => ({invocationId: faker.string.alpha({length: {min: 10, max: 20}}), safeReason: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(['queued','running','completed','failed'] as const), ...overrideResponse})
 
-export const getMeResponseMock = (overrideResponse: Partial<Extract<User, object>> = {}): User => ({name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getListMasksResponseMock = (): Mask[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), isDefault: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getCreateMaskResponseMock = (overrideResponse: Partial<Extract<Mask, object>> = {}): Mask => ({avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), isDefault: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getDeleteMaskResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateMaskResponseMock = (overrideResponse: Partial<Extract<Mask, object>> = {}): Mask => ({avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), isDefault: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getAddMaskAvatarResponseMock = (overrideResponse: Partial<Extract<Avatar, object>> = {}): Avatar => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), ...overrideResponse})
+
+export const getDeleteMaskAvatarResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateMaskAvatarResponseMock = (overrideResponse: Partial<Extract<Avatar, object>> = {}): Avatar => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), ...overrideResponse})
+
+export const getBindMaskCharacterResponseMock = (overrideResponse: Partial<Extract<Mask, object>> = {}): Mask => ({avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({characterId: faker.string.alpha({length: {min: 10, max: 20}}), isDefault: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUnbindMaskCharacterResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getMeResponseMock = (overrideResponse: Partial<Extract<User, object>> = {}): User => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), selfMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getUpdateMeResponseMock = (overrideResponse: Partial<Extract<User, object>> = {}): User => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), selfMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), userId: faker.string.alpha({length: {min: 10, max: 20}}), username: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getChangePasswordResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
 export const getUploadMediaResponseMock = (overrideResponse: Partial<Extract<Asset, object>> = {}): Asset => ({assetId: faker.string.alpha({length: {min: 10, max: 20}}), mimeType: faker.string.alpha({length: {min: 10, max: 20}}), size: faker.number.int(), ...overrideResponse})
 
@@ -73,39 +111,137 @@ export const getDeleteMessageResponseMock = (overrideResponse: Partial<Extract<O
 
 export const getEditMessageResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
+export const getRecallMessageResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getRestoreMessageResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getNotificationsResponseMock = (overrideResponse: Partial<Extract<NotificationList, object>> = {}): NotificationList => ({items: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['mention','whisper'] as const), messageId: faker.string.alpha({length: {min: 10, max: 20}}), notificationId: faker.string.alpha({length: {min: 10, max: 20}}), preview: faker.string.alpha({length: {min: 10, max: 20}}), readAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), roomId: faker.string.alpha({length: {min: 10, max: 20}}), roomName: faker.string.alpha({length: {min: 10, max: 20}}), senderName: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), spaceName: faker.string.alpha({length: {min: 10, max: 20}})})), null]), unreadCount: faker.number.int(), ...overrideResponse})
+
+export const getMarkAllNotificationsReadResponseMock = (overrideResponse: Partial<Extract<NotificationReadResult, object>> = {}): NotificationReadResult => ({unreadCount: faker.number.int(), ...overrideResponse})
+
+export const getMarkNotificationReadResponseMock = (overrideResponse: Partial<Extract<NotificationReadResult, object>> = {}): NotificationReadResult => ({unreadCount: faker.number.int(), ...overrideResponse})
+
 export const getPluginWindowAssetResponseMock = (): string => (faker.helpers.arrayElement([faker.word.sample(), faker.word.sample(), faker.word.sample()]))
 
-export const getRoomCharactersResponseMock = (): RoomCharacter[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getDeleteRoomResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getImportCharacterResponseMock = (overrideResponse: Partial<Extract<RoomCharacter, object>> = {}): RoomCharacter => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateRoomResponseMock = (overrideResponse: Partial<Extract<Room, object>> = {}): Room => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unreadCount: faker.number.int(), visibility: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getRoomCharactersResponseMock = (): RoomCharacter[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getImportCharacterResponseMock = (overrideResponse: Partial<Extract<RoomCharacter, object>> = {}): RoomCharacter => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getRemoveRoomCharacterResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateRoomCharacterPresentationResponseMock = (overrideResponse: Partial<Extract<RoomCharacter, object>> = {}): RoomCharacter => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getJoinResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
 export const getLeaveResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getRoomMembersResponseMock = (): Member[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({isOwner: faker.datatype.boolean(), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getRoomMasksResponseMock = (): RoomMaskView[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({activeRoomCharacterId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), canUse: faker.datatype.boolean(), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), isActive: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), grantedUserIds: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preference: faker.helpers.arrayElement([{tempAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), tempMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), tempName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), updatedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), selfUserId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})))
 
-export const getMessagesResponseMock = (overrideResponse: Partial<Extract<Page, object>> = {}): Page => ({hasMore: faker.datatype.boolean(), items: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({audience: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['room'] as const)},{kind: faker.helpers.arrayElement(['kp'] as const)},{kind: faker.helpers.arrayElement(['members'] as const), memberIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))},]), blocks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{children: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{marks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['bold','italic','underline','strike'] as const)},{type: faker.helpers.arrayElement(['color','background','ruby'] as const), value: faker.string.alpha({length: {min: 1, max: 20}})},]))), undefined]), text: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['text'] as const)},{targetId: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['mention'] as const)},]))), null]), type: faker.helpers.arrayElement(['paragraph'] as const)},{alt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), type: faker.helpers.arrayElement(['image'] as const)},{source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), type: faker.helpers.arrayElement(['audio'] as const)},]))), null]), canDelete: faker.datatype.boolean(), canEdit: faker.datatype.boolean(), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), editedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.string.alpha({length: {min: 10, max: 20}}), quote: faker.helpers.arrayElement([{available: faker.datatype.boolean(), messageId: faker.string.alpha({length: {min: 10, max: 20}}), previewText: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), senderSnapshot: faker.helpers.arrayElement([{avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined])}, undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), senderSnapshot: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}})), null]), nextCursor: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getAddRoomMaskResponseMock = (overrideResponse: Partial<Extract<RoomMaskView, object>> = {}): RoomMaskView => ({activeRoomCharacterId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), canUse: faker.datatype.boolean(), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), isActive: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), grantedUserIds: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preference: faker.helpers.arrayElement([{tempAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), tempMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), tempName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), updatedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), selfUserId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
-export const getWindowContextResponseMock = (overrideResponse: Partial<Extract<BridgeContext, object>> = {}): BridgeContext => ({plugin: {actions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({describe: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), requiresLog: faker.datatype.boolean()})), null]), capabilities: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), contentDigest: faker.string.alpha({length: {min: 10, max: 20}}), contractVersion: faker.string.alpha({length: {min: 10, max: 20}}), dependencies: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), entry: faker.string.alpha({length: {min: 10, max: 20}}), implementationVersion: faker.string.alpha({length: {min: 10, max: 20}}), listeners: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({event: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), queries: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), null]), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), windows: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({entry: faker.string.alpha({length: {min: 10, max: 20}}), windowId: faker.string.alpha({length: {min: 10, max: 20}})})), null])}, roomId: faker.string.alpha({length: {min: 10, max: 20}}), view: {characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}})})), null]), messages: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({audience: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['room'] as const)},{kind: faker.helpers.arrayElement(['kp'] as const)},{kind: faker.helpers.arrayElement(['members'] as const), memberIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))},]), blocks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{children: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{marks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['bold','italic','underline','strike'] as const)},{type: faker.helpers.arrayElement(['color','background','ruby'] as const), value: faker.string.alpha({length: {min: 1, max: 20}})},]))), undefined]), text: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['text'] as const)},{targetId: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['mention'] as const)},]))), null]), type: faker.helpers.arrayElement(['paragraph'] as const)},{alt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), type: faker.helpers.arrayElement(['image'] as const)},{source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), type: faker.helpers.arrayElement(['audio'] as const)},]))), null]), canDelete: faker.datatype.boolean(), canEdit: faker.datatype.boolean(), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), editedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.string.alpha({length: {min: 10, max: 20}}), quote: faker.helpers.arrayElement([{available: faker.datatype.boolean(), messageId: faker.string.alpha({length: {min: 10, max: 20}}), previewText: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), senderSnapshot: faker.helpers.arrayElement([{avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined])}, undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), senderSnapshot: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}})), null])}, ...overrideResponse})
+export const getRemoveRoomMaskResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getSpacesResponseMock = (): Space[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getSetRoomMaskActiveCharacterResponseMock = (overrideResponse: Partial<Extract<RoomMaskView, object>> = {}): RoomMaskView => ({activeRoomCharacterId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), canUse: faker.datatype.boolean(), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), isActive: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), grantedUserIds: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preference: faker.helpers.arrayElement([{tempAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), tempMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), tempName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), updatedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), selfUserId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
-export const getCreateSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getBindRoomMaskCharacterResponseMock = (overrideResponse: Partial<Extract<RoomMaskView, object>> = {}): RoomMaskView => ({activeRoomCharacterId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), avatars: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}}), maskId: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},])})), null]), canUse: faker.datatype.boolean(), characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), isActive: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['character','dicemaid'] as const), name: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), defaultAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), grantedUserIds: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), isOwner: faker.datatype.boolean(), kind: faker.helpers.arrayElement(['self','role'] as const), maskId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), preference: faker.helpers.arrayElement([{tempAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), tempMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), tempName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), updatedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])}, undefined]), preferredBotMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), selfUserId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
-export const getSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUnbindRoomMaskCharacterResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getInviteResponseMock = (overrideResponse: Partial<Extract<InviteView, object>> = {}): InviteView => ({expiresAt: faker.number.int(), inviteId: faker.string.alpha({length: {min: 10, max: 20}}), inviteToken: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getRevokeRoomMaskResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getGrantRoomMaskResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getDeletePersonaPreferenceResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getSetPersonaPreferenceResponseMock = (overrideResponse: Partial<Extract<Preference, object>> = {}): Preference => ({tempAvatarId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), tempMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), tempName: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), updatedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getRoomMembersResponseMock = (): Member[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), isOwner: faker.datatype.boolean(), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getAddRoomMemberResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getRemoveRoomMemberResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getMessagesResponseMock = (overrideResponse: Partial<Extract<Page, object>> = {}): Page => ({hasMore: faker.datatype.boolean(), items: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({audience: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['room'] as const)},{kind: faker.helpers.arrayElement(['kp'] as const)},{kind: faker.helpers.arrayElement(['members'] as const), memberIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))},]), blocks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{children: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{marks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['bold','italic','underline','strike'] as const)},{type: faker.helpers.arrayElement(['color','background','ruby'] as const), value: faker.string.alpha({length: {min: 1, max: 20}})},]))), undefined]), text: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['text'] as const)},{targetId: faker.string.alpha({length: {min: 1, max: 20}}), targetKind: faker.helpers.arrayElement([faker.helpers.arrayElement(['selfMask','roleMask','account','roomCharacter'] as const), undefined]), type: faker.helpers.arrayElement(['mention'] as const)},]))), null]), type: faker.helpers.arrayElement(['paragraph'] as const)},{alt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), type: faker.helpers.arrayElement(['image'] as const)},{source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), type: faker.helpers.arrayElement(['audio'] as const)},]))), null]), canDelete: faker.datatype.boolean(), canEdit: faker.datatype.boolean(), canRecall: faker.datatype.boolean(), canRestore: faker.datatype.boolean(), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), editedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), maskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.string.alpha({length: {min: 10, max: 20}}), ooc: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), position: faker.number.float({fractionDigits: 2}), quote: faker.helpers.arrayElement([{available: faker.datatype.boolean(), messageId: faker.string.alpha({length: {min: 10, max: 20}}), previewText: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), senderSnapshot: faker.helpers.arrayElement([{avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined])}, undefined]), recalled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), recalledByOwner: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), senderSnapshot: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement(['user','command','result'] as const)})), null]), nextCursor: faker.string.alpha({length: {min: 10, max: 20}}), orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getReorderMessagesResponseMock = (overrideResponse: Partial<Extract<ReorderMessagesResult, object>> = {}): ReorderMessagesResult => ({orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), rebalanced: faker.datatype.boolean(), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getSearchMessagesResponseMock = (overrideResponse: Partial<Extract<MessageSearchResult, object>> = {}): MessageSearchResult => ({items: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({audience: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['room'] as const)},{kind: faker.helpers.arrayElement(['kp'] as const)},{kind: faker.helpers.arrayElement(['members'] as const), memberIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))},]), blocks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{children: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{marks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['bold','italic','underline','strike'] as const)},{type: faker.helpers.arrayElement(['color','background','ruby'] as const), value: faker.string.alpha({length: {min: 1, max: 20}})},]))), undefined]), text: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['text'] as const)},{targetId: faker.string.alpha({length: {min: 1, max: 20}}), targetKind: faker.helpers.arrayElement([faker.helpers.arrayElement(['selfMask','roleMask','account','roomCharacter'] as const), undefined]), type: faker.helpers.arrayElement(['mention'] as const)},]))), null]), type: faker.helpers.arrayElement(['paragraph'] as const)},{alt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), type: faker.helpers.arrayElement(['image'] as const)},{source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), type: faker.helpers.arrayElement(['audio'] as const)},]))), null]), canDelete: faker.datatype.boolean(), canEdit: faker.datatype.boolean(), canRecall: faker.datatype.boolean(), canRestore: faker.datatype.boolean(), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), editedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), maskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.string.alpha({length: {min: 10, max: 20}}), ooc: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), position: faker.number.float({fractionDigits: 2}), quote: faker.helpers.arrayElement([{available: faker.datatype.boolean(), messageId: faker.string.alpha({length: {min: 10, max: 20}}), previewText: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), senderSnapshot: faker.helpers.arrayElement([{avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined])}, undefined]), recalled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), recalledByOwner: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), senderSnapshot: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement(['user','command','result'] as const)})), null]), ...overrideResponse})
+
+export const getMarkRoomReadResponseMock = (overrideResponse: Partial<Extract<RoomReadResult, object>> = {}): RoomReadResult => ({roomId: faker.string.alpha({length: {min: 10, max: 20}}), unreadCount: faker.number.int(), ...overrideResponse})
+
+export const getListRoomStatesResponseMock = (): RoomState[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({data: {}, key: faker.string.alpha({length: {min: 10, max: 20}}), namespace: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), updatedBy: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getGetRoomStateResponseMock = (overrideResponse: Partial<Extract<RoomState, object>> = {}): RoomState => ({data: {}, key: faker.string.alpha({length: {min: 10, max: 20}}), namespace: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), updatedBy: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getPutRoomStateResponseMock = (overrideResponse: Partial<Extract<RoomState, object>> = {}): RoomState => ({data: {}, key: faker.string.alpha({length: {min: 10, max: 20}}), namespace: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), updatedBy: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getWindowContextResponseMock = (overrideResponse: Partial<Extract<BridgeContext, object>> = {}): BridgeContext => ({plugin: {actions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({describe: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), requiresLog: faker.datatype.boolean()})), null]), capabilities: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), commands: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({action: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), aliases: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), examples: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), summary: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), usage: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), undefined]), contentDigest: faker.string.alpha({length: {min: 10, max: 20}}), contractVersion: faker.string.alpha({length: {min: 10, max: 20}}), copywritingKeys: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({defaultLines: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), description: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), key: faker.string.alpha({length: {min: 10, max: 20}}), label: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), dependencies: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), null]), entry: faker.string.alpha({length: {min: 10, max: 20}}), implementationVersion: faker.string.alpha({length: {min: 10, max: 20}}), listeners: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({event: faker.string.alpha({length: {min: 10, max: 20}}), handler: faker.string.alpha({length: {min: 10, max: 20}})})), undefined]), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), queries: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({handler: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}})})), null]), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), windows: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({entry: faker.string.alpha({length: {min: 10, max: 20}}), mode: faker.helpers.arrayElement([faker.helpers.arrayElement(['iframe','doormaker'] as const), undefined]), slot: faker.helpers.arrayElement([faker.helpers.arrayElement(['room','characterEditor'] as const), undefined]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), windowId: faker.string.alpha({length: {min: 10, max: 20}})})), null])}, roomId: faker.string.alpha({length: {min: 10, max: 20}}), view: {characters: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({canAct: faker.datatype.boolean(), canPresent: faker.datatype.boolean(), data: {}, kind: faker.helpers.arrayElement(['character','dicemaid'] as const), presentation: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, revision: faker.string.alpha({length: {min: 10, max: 20}}), roomCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), ruleId: faker.string.alpha({length: {min: 10, max: 20}}), schemaVersion: faker.string.alpha({length: {min: 10, max: 20}}), sourceCharacterId: faker.string.alpha({length: {min: 10, max: 20}}), sourceRevision: faker.string.alpha({length: {min: 10, max: 20}})})), null]), members: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({isOwner: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}})})), null]), messages: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({audience: faker.helpers.arrayElement([{kind: faker.helpers.arrayElement(['room'] as const)},{kind: faker.helpers.arrayElement(['kp'] as const)},{kind: faker.helpers.arrayElement(['members'] as const), memberIds: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}})))},]), blocks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{children: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{marks: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.helpers.arrayElement([{type: faker.helpers.arrayElement(['bold','italic','underline','strike'] as const)},{type: faker.helpers.arrayElement(['color','background','ruby'] as const), value: faker.string.alpha({length: {min: 1, max: 20}})},]))), undefined]), text: faker.string.alpha({length: {min: 1, max: 20}}), type: faker.helpers.arrayElement(['text'] as const)},{targetId: faker.string.alpha({length: {min: 1, max: 20}}), targetKind: faker.helpers.arrayElement([faker.helpers.arrayElement(['selfMask','roleMask','account','roomCharacter'] as const), undefined]), type: faker.helpers.arrayElement(['mention'] as const)},]))), null]), type: faker.helpers.arrayElement(['paragraph'] as const)},{alt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), type: faker.helpers.arrayElement(['image'] as const)},{source: faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), title: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), type: faker.helpers.arrayElement(['audio'] as const)},]))), null]), canDelete: faker.datatype.boolean(), canEdit: faker.datatype.boolean(), canRecall: faker.datatype.boolean(), canRestore: faker.datatype.boolean(), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), editedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), maskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.string.alpha({length: {min: 10, max: 20}}), ooc: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), position: faker.number.float({fractionDigits: 2}), quote: faker.helpers.arrayElement([{available: faker.datatype.boolean(), messageId: faker.string.alpha({length: {min: 10, max: 20}}), previewText: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), senderSnapshot: faker.helpers.arrayElement([{avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, undefined])}, undefined]), recalled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), recalledByOwner: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), senderSnapshot: {avatar: faker.string.alpha({length: {min: 10, max: 20}}), avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}})}, source: faker.helpers.arrayElement(['user','command','result'] as const)})), null]), orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), roomStates: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({data: {}, key: faker.string.alpha({length: {min: 10, max: 20}}), namespace: faker.string.alpha({length: {min: 10, max: 20}}), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), updatedBy: faker.string.alpha({length: {min: 10, max: 20}})})), null])}, viewerUserId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getSpacesResponseMock = (): Space[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})))
+
+export const getCreateSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getDeleteSpaceResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getUpdateSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getArchiveSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getListClueFoldersResponseMock = (): ClueFolder[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({clues: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), note: faker.string.alpha({length: {min: 10, max: 20}}), savedClueId: faker.string.alpha({length: {min: 10, max: 20}}), sourceClueId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceMessageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), spaceId: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getCreateClueFolderResponseMock = (overrideResponse: Partial<Extract<ClueFolder, object>> = {}): ClueFolder => ({clues: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), note: faker.string.alpha({length: {min: 10, max: 20}}), savedClueId: faker.string.alpha({length: {min: 10, max: 20}}), sourceClueId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceMessageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getDeleteClueFolderResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateClueFolderResponseMock = (overrideResponse: Partial<Extract<ClueFolder, object>> = {}): ClueFolder => ({clues: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), note: faker.string.alpha({length: {min: 10, max: 20}}), savedClueId: faker.string.alpha({length: {min: 10, max: 20}}), sourceClueId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceMessageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}})})), null]), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), name: faker.string.alpha({length: {min: 10, max: 20}}), sortOrder: faker.number.int(), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getListSpaceCluesResponseMock = (): SpaceClue[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({clueId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), kpNote: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revealed: faker.datatype.boolean(), revealedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getCreateSpaceClueResponseMock = (overrideResponse: Partial<Extract<SpaceClue, object>> = {}): SpaceClue => ({clueId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), kpNote: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revealed: faker.datatype.boolean(), revealedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getDeleteSpaceClueResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateSpaceClueResponseMock = (overrideResponse: Partial<Extract<SpaceClue, object>> = {}): SpaceClue => ({clueId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), kpNote: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revealed: faker.datatype.boolean(), revealedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getPublishSpaceClueResponseMock = (overrideResponse: Partial<Extract<PublishSpaceClueResult, object>> = {}): PublishSpaceClueResult => ({clue: {clueId: faker.string.alpha({length: {min: 10, max: 20}}), createdAt: faker.string.alpha({length: {min: 10, max: 20}}), createdBy: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), kpNote: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revealed: faker.datatype.boolean(), revealedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), revision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}})}, receipt: {clientOperationId: faker.string.alpha({length: {min: 10, max: 20}}), invocationId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), messageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), resourceId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.string.alpha({length: {min: 10, max: 20}})}, ...overrideResponse})
+
+export const getListInvitesResponseMock = (): InviteSummary[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdBy: faker.string.alpha({length: {min: 10, max: 20}}), defaultRole: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), inviteId: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getInviteResponseMock = (overrideResponse: Partial<Extract<InviteView, object>> = {}): InviteView => ({defaultRole: faker.string.alpha({length: {min: 10, max: 20}}), expiresAt: faker.number.int(), inviteId: faker.string.alpha({length: {min: 10, max: 20}}), inviteToken: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getRevokeInviteResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getSpaceMembersResponseMock = (): Member[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({isOwner: faker.datatype.boolean(), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getSpaceMembersResponseMock = (): Member[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), isOwner: faker.datatype.boolean(), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}})})))
 
-export const getRoomsResponseMock = (): Room[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}})})))
+export const getRemoveSpaceMemberResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
 
-export const getCreateRoomResponseMock = (overrideResponse: Partial<Extract<Room, object>> = {}): Room => ({joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getUpdateSpaceMemberRoleResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), isOwner: faker.datatype.boolean(), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.string.alpha({length: {min: 10, max: 20}}), userId: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getListSpacePluginsResponseMock = (): ToolPlugin[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), digest: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getUnbindSpacePluginResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getBindSpacePluginResponseMock = (overrideResponse: Partial<Extract<ToolPlugin, object>> = {}): ToolPlugin => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), digest: faker.string.alpha({length: {min: 10, max: 20}}), enabled: faker.datatype.boolean(), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getRoomsResponseMock = (): Room[] | null => (Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unreadCount: faker.number.int(), visibility: faker.string.alpha({length: {min: 10, max: 20}})})))
+
+export const getCreateRoomResponseMock = (overrideResponse: Partial<Extract<Room, object>> = {}): Room => ({avatarMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), joined: faker.datatype.boolean(), name: faker.string.alpha({length: {min: 10, max: 20}}), orderRevision: faker.string.alpha({length: {min: 10, max: 20}}), roomId: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unreadCount: faker.number.int(), visibility: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getCreateSavedClueResponseMock = (overrideResponse: Partial<Extract<SavedClue, object>> = {}): SavedClue => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), note: faker.string.alpha({length: {min: 10, max: 20}}), savedClueId: faker.string.alpha({length: {min: 10, max: 20}}), sourceClueId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceMessageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getDeleteSavedClueResponseMock = (overrideResponse: Partial<Extract<Ok, object>> = {}): Ok => ({ok: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateSavedClueResponseMock = (overrideResponse: Partial<Extract<SavedClue, object>> = {}): SavedClue => ({createdAt: faker.string.alpha({length: {min: 10, max: 20}}), description: faker.string.alpha({length: {min: 10, max: 20}}), folderId: faker.string.alpha({length: {min: 10, max: 20}}), imageMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), note: faker.string.alpha({length: {min: 10, max: 20}}), savedClueId: faker.string.alpha({length: {min: 10, max: 20}}), sourceClueId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), sourceMessageId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), title: faker.string.alpha({length: {min: 10, max: 20}}), updatedAt: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getTransferSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
+
+export const getUnveilSpaceResponseMock = (overrideResponse: Partial<Extract<Space, object>> = {}): Space => ({allowCustomBotMask: faker.datatype.boolean(), archived: faker.datatype.boolean(), archivedAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), botMaskId: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), coverMedia: faker.helpers.arrayElement([faker.helpers.arrayElement([{assetId: faker.string.alpha({length: {min: 1, max: 20}}), kind: faker.helpers.arrayElement(['asset'] as const)},{kind: faker.helpers.arrayElement(['external'] as const), url: faker.string.alpha({length: {min: 1, max: 20}})},]), undefined]), description: faker.string.alpha({length: {min: 10, max: 20}}), firstRoomId: faker.string.alpha({length: {min: 10, max: 20}}), frozen: faker.datatype.boolean(), myRole: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), name: faker.string.alpha({length: {min: 10, max: 20}}), ownerId: faker.string.alpha({length: {min: 10, max: 20}}), pluginId: faker.string.alpha({length: {min: 10, max: 20}}), pluginVersion: faker.string.alpha({length: {min: 10, max: 20}}), spaceId: faker.string.alpha({length: {min: 10, max: 20}}), unveiledAt: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
 
 export const getLoginMockHandler = (overrideResponse?: Tokens | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Tokens> | Tokens), options?: RequestHandlerOptions) => {
@@ -252,6 +388,114 @@ export const getInvocationMockHandler = (overrideResponse?: InvocationStatusView
   }, options)
 }
 
+export const getListMasksMockHandler = (overrideResponse?: Mask[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Mask[] | null> | Mask[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/masks', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMasksResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateMaskMockHandler = (overrideResponse?: Mask | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Mask> | Mask), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/masks', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteMaskMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/masks/:maskId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateMaskMockHandler = (overrideResponse?: Mask | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Mask> | Mask), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/masks/:maskId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddMaskAvatarMockHandler = (overrideResponse?: Avatar | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Avatar> | Avatar), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/masks/:maskId/avatars', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddMaskAvatarResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteMaskAvatarMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/masks/:maskId/avatars/:avatarId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteMaskAvatarResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateMaskAvatarMockHandler = (overrideResponse?: Avatar | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Avatar> | Avatar), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/masks/:maskId/avatars/:avatarId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMaskAvatarResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getBindMaskCharacterMockHandler = (overrideResponse?: Mask | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Mask> | Mask), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/masks/:maskId/characters', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getBindMaskCharacterResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnbindMaskCharacterMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/masks/:maskId/characters/:characterId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnbindMaskCharacterResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getMeMockHandler = (overrideResponse?: User | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<User> | User), options?: RequestHandlerOptions) => {
   return http.get('*/api/v2/me', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -259,6 +503,30 @@ export const getMeMockHandler = (overrideResponse?: User | ((info: Parameters<Pa
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getMeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateMeMockHandler = (overrideResponse?: User | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<User> | User), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/me', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangePasswordMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/me/password', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getChangePasswordResponseMock(),
       { status: 200
       })
   }, options)
@@ -328,6 +596,66 @@ export const getEditMessageMockHandler = (overrideResponse?: Ok | ((info: Parame
   }, options)
 }
 
+export const getRecallMessageMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/messages/:messageId/recall', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRecallMessageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRestoreMessageMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/messages/:messageId/restore', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRestoreMessageResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getNotificationsMockHandler = (overrideResponse?: NotificationList | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<NotificationList> | NotificationList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/notifications', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getNotificationsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getMarkAllNotificationsReadMockHandler = (overrideResponse?: NotificationReadResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<NotificationReadResult> | NotificationReadResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/notifications/read-all', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMarkAllNotificationsReadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getMarkNotificationReadMockHandler = (overrideResponse?: NotificationReadResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<NotificationReadResult> | NotificationReadResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/notifications/:notificationId/read', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMarkNotificationReadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getPluginWindowAssetMockHandler = (overrideResponse?: string | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<string> | string), options?: RequestHandlerOptions) => {
   return http.get('*/api/v2/plugins/:pluginId/windows/:windowId/:asset', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -336,6 +664,30 @@ export const getPluginWindowAssetMockHandler = (overrideResponse?: string | ((in
     : getPluginWindowAssetResponseMock();
     const textBody = typeof resolvedBody === 'string' ? resolvedBody : JSON.stringify(resolvedBody ?? null);
     return HttpResponse.text(textBody,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteRoomMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteRoomResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateRoomMockHandler = (overrideResponse?: Room | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Room> | Room), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/rooms/:roomId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateRoomResponseMock(),
       { status: 200
       })
   }, options)
@@ -377,6 +729,18 @@ export const getRemoveRoomCharacterMockHandler = (overrideResponse?: Ok | ((info
   }, options)
 }
 
+export const getUpdateRoomCharacterPresentationMockHandler = (overrideResponse?: RoomCharacter | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<RoomCharacter> | RoomCharacter), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/rooms/:roomId/characters/:roomCharacterId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateRoomCharacterPresentationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getJoinMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
   return http.post('*/api/v2/rooms/:roomId/join', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
 
@@ -401,6 +765,126 @@ export const getLeaveMockHandler = (overrideResponse?: Ok | ((info: Parameters<P
   }, options)
 }
 
+export const getRoomMasksMockHandler = (overrideResponse?: RoomMaskView[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<RoomMaskView[] | null> | RoomMaskView[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/rooms/:roomId/masks', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRoomMasksResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddRoomMaskMockHandler = (overrideResponse?: RoomMaskView | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RoomMaskView> | RoomMaskView), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/rooms/:roomId/masks', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddRoomMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveRoomMaskMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId/masks/:maskId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRemoveRoomMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSetRoomMaskActiveCharacterMockHandler = (overrideResponse?: RoomMaskView | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RoomMaskView> | RoomMaskView), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v2/rooms/:roomId/masks/:maskId/active-character', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetRoomMaskActiveCharacterResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getBindRoomMaskCharacterMockHandler = (overrideResponse?: RoomMaskView | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RoomMaskView> | RoomMaskView), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/rooms/:roomId/masks/:maskId/characters', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getBindRoomMaskCharacterResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnbindRoomMaskCharacterMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId/masks/:maskId/characters/:roomCharacterId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnbindRoomMaskCharacterResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRevokeRoomMaskMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId/masks/:maskId/grants/:userId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRevokeRoomMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGrantRoomMaskMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v2/rooms/:roomId/masks/:maskId/grants/:userId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGrantRoomMaskResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeletePersonaPreferenceMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId/masks/:maskId/preference', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeletePersonaPreferenceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSetPersonaPreferenceMockHandler = (overrideResponse?: Preference | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<Preference> | Preference), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v2/rooms/:roomId/masks/:maskId/preference', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetPersonaPreferenceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getRoomMembersMockHandler = (overrideResponse?: Member[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Member[] | null> | Member[] | null), options?: RequestHandlerOptions) => {
   return http.get('*/api/v2/rooms/:roomId/members', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -408,6 +892,30 @@ export const getRoomMembersMockHandler = (overrideResponse?: Member[] | null | (
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getRoomMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddRoomMemberMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/rooms/:roomId/members', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddRoomMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveRoomMemberMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/rooms/:roomId/members/:userId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRemoveRoomMemberResponseMock(),
       { status: 200
       })
   }, options)
@@ -425,11 +933,83 @@ export const getMessagesMockHandler = (overrideResponse?: Page | ((info: Paramet
   }, options)
 }
 
+export const getReorderMessagesMockHandler = (overrideResponse?: ReorderMessagesResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ReorderMessagesResult> | ReorderMessagesResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/rooms/:roomId/messages/reorder', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReorderMessagesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSearchMessagesMockHandler = (overrideResponse?: MessageSearchResult | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<MessageSearchResult> | MessageSearchResult), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/rooms/:roomId/messages/search', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSearchMessagesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getRunRoomQueryMockHandler = (overrideResponse?: unknown | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
   return http.post('*/api/v2/rooms/:roomId/queries', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
   if (typeof overrideResponse === 'function') {await overrideResponse(info); }
 
     return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getMarkRoomReadMockHandler = (overrideResponse?: RoomReadResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<RoomReadResult> | RoomReadResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/rooms/:roomId/read', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getMarkRoomReadResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListRoomStatesMockHandler = (overrideResponse?: RoomState[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<RoomState[] | null> | RoomState[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/rooms/:roomId/states', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListRoomStatesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetRoomStateMockHandler = (overrideResponse?: RoomState | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<RoomState> | RoomState), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/rooms/:roomId/states/:namespace/:stateKey', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetRoomStateResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPutRoomStateMockHandler = (overrideResponse?: RoomState | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<RoomState> | RoomState), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v2/rooms/:roomId/states/:namespace/:stateKey', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPutRoomStateResponseMock(),
       { status: 200
       })
   }, options)
@@ -471,6 +1051,18 @@ export const getCreateSpaceMockHandler = (overrideResponse?: Space | ((info: Par
   }, options)
 }
 
+export const getDeleteSpaceMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getSpaceMockHandler = (overrideResponse?: Space | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Space> | Space), options?: RequestHandlerOptions) => {
   return http.get('*/api/v2/spaces/:spaceId', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -478,6 +1070,150 @@ export const getSpaceMockHandler = (overrideResponse?: Space | ((info: Parameter
     return HttpResponse.json(overrideResponse !== undefined
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSpaceMockHandler = (overrideResponse?: Space | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Space> | Space), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/spaces/:spaceId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getArchiveSpaceMockHandler = (overrideResponse?: Space | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Space> | Space), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/archive', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getArchiveSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListClueFoldersMockHandler = (overrideResponse?: ClueFolder[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ClueFolder[] | null> | ClueFolder[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/spaces/:spaceId/clue-folders', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListClueFoldersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateClueFolderMockHandler = (overrideResponse?: ClueFolder | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<ClueFolder> | ClueFolder), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/clue-folders', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateClueFolderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteClueFolderMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId/clue-folders/:folderId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteClueFolderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateClueFolderMockHandler = (overrideResponse?: ClueFolder | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<ClueFolder> | ClueFolder), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/spaces/:spaceId/clue-folders/:folderId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateClueFolderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListSpaceCluesMockHandler = (overrideResponse?: SpaceClue[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<SpaceClue[] | null> | SpaceClue[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/spaces/:spaceId/clues', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSpaceCluesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateSpaceClueMockHandler = (overrideResponse?: SpaceClue | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SpaceClue> | SpaceClue), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/clues', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSpaceClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSpaceClueMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId/clues/:clueId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSpaceClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSpaceClueMockHandler = (overrideResponse?: SpaceClue | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SpaceClue> | SpaceClue), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/spaces/:spaceId/clues/:clueId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSpaceClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getPublishSpaceClueMockHandler = (overrideResponse?: PublishSpaceClueResult | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<PublishSpaceClueResult> | PublishSpaceClueResult), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/clues/:clueId/publish', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPublishSpaceClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListInvitesMockHandler = (overrideResponse?: InviteSummary[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<InviteSummary[] | null> | InviteSummary[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/spaces/:spaceId/invites', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListInvitesResponseMock(),
       { status: 200
       })
   }, options)
@@ -519,6 +1255,66 @@ export const getSpaceMembersMockHandler = (overrideResponse?: Member[] | null | 
   }, options)
 }
 
+export const getRemoveSpaceMemberMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId/members/:userId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRemoveSpaceMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSpaceMemberRoleMockHandler = (overrideResponse?: Member | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<Member> | Member), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/spaces/:spaceId/members/:userId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSpaceMemberRoleResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListSpacePluginsMockHandler = (overrideResponse?: ToolPlugin[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<ToolPlugin[] | null> | ToolPlugin[] | null), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v2/spaces/:spaceId/plugins', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSpacePluginsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnbindSpacePluginMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId/plugins/:pluginId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnbindSpacePluginResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getBindSpacePluginMockHandler = (overrideResponse?: ToolPlugin | ((info: Parameters<Parameters<typeof http.put>[1]>[0]) => Promise<ToolPlugin> | ToolPlugin), options?: RequestHandlerOptions) => {
+  return http.put('*/api/v2/spaces/:spaceId/plugins/:pluginId', async (info: Parameters<Parameters<typeof http.put>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getBindSpacePluginResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getRoomsMockHandler = (overrideResponse?: Room[] | null | ((info: Parameters<Parameters<typeof http.get>[1]>[0]) => Promise<Room[] | null> | Room[] | null), options?: RequestHandlerOptions) => {
   return http.get('*/api/v2/spaces/:spaceId/rooms', async (info: Parameters<Parameters<typeof http.get>[1]>[0]) => {
 
@@ -542,6 +1338,66 @@ export const getCreateRoomMockHandler = (overrideResponse?: Room | ((info: Param
       })
   }, options)
 }
+
+export const getCreateSavedClueMockHandler = (overrideResponse?: SavedClue | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<SavedClue> | SavedClue), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/saved-clues', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateSavedClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteSavedClueMockHandler = (overrideResponse?: Ok | ((info: Parameters<Parameters<typeof http.delete>[1]>[0]) => Promise<Ok> | Ok), options?: RequestHandlerOptions) => {
+  return http.delete('*/api/v2/spaces/:spaceId/saved-clues/:savedClueId', async (info: Parameters<Parameters<typeof http.delete>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDeleteSavedClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateSavedClueMockHandler = (overrideResponse?: SavedClue | ((info: Parameters<Parameters<typeof http.patch>[1]>[0]) => Promise<SavedClue> | SavedClue), options?: RequestHandlerOptions) => {
+  return http.patch('*/api/v2/spaces/:spaceId/saved-clues/:savedClueId', async (info: Parameters<Parameters<typeof http.patch>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateSavedClueResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getTransferSpaceMockHandler = (overrideResponse?: Space | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Space> | Space), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/transfer', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getTransferSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnveilSpaceMockHandler = (overrideResponse?: Space | ((info: Parameters<Parameters<typeof http.post>[1]>[0]) => Promise<Space> | Space), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v2/spaces/:spaceId/unveil', async (info: Parameters<Parameters<typeof http.post>[1]>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnveilSpaceResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getNarraTableMock = () => [
   getLoginMockHandler(),
   getLogoutMockHandler(),
@@ -555,28 +1411,88 @@ export const getNarraTableMock = () => [
   getSubmitInvocationMockHandler(),
   getAcceptInviteMockHandler(),
   getInvocationMockHandler(),
+  getListMasksMockHandler(),
+  getCreateMaskMockHandler(),
+  getDeleteMaskMockHandler(),
+  getUpdateMaskMockHandler(),
+  getAddMaskAvatarMockHandler(),
+  getDeleteMaskAvatarMockHandler(),
+  getUpdateMaskAvatarMockHandler(),
+  getBindMaskCharacterMockHandler(),
+  getUnbindMaskCharacterMockHandler(),
   getMeMockHandler(),
+  getUpdateMeMockHandler(),
+  getChangePasswordMockHandler(),
   getUploadMediaMockHandler(),
   getReadMediaMockHandler(),
   getSendMessageMockHandler(),
   getDeleteMessageMockHandler(),
   getEditMessageMockHandler(),
+  getRecallMessageMockHandler(),
+  getRestoreMessageMockHandler(),
+  getNotificationsMockHandler(),
+  getMarkAllNotificationsReadMockHandler(),
+  getMarkNotificationReadMockHandler(),
   getPluginWindowAssetMockHandler(),
+  getDeleteRoomMockHandler(),
+  getUpdateRoomMockHandler(),
   getRoomCharactersMockHandler(),
   getImportCharacterMockHandler(),
   getRemoveRoomCharacterMockHandler(),
+  getUpdateRoomCharacterPresentationMockHandler(),
   getJoinMockHandler(),
   getLeaveMockHandler(),
+  getRoomMasksMockHandler(),
+  getAddRoomMaskMockHandler(),
+  getRemoveRoomMaskMockHandler(),
+  getSetRoomMaskActiveCharacterMockHandler(),
+  getBindRoomMaskCharacterMockHandler(),
+  getUnbindRoomMaskCharacterMockHandler(),
+  getRevokeRoomMaskMockHandler(),
+  getGrantRoomMaskMockHandler(),
+  getDeletePersonaPreferenceMockHandler(),
+  getSetPersonaPreferenceMockHandler(),
   getRoomMembersMockHandler(),
+  getAddRoomMemberMockHandler(),
+  getRemoveRoomMemberMockHandler(),
   getMessagesMockHandler(),
+  getReorderMessagesMockHandler(),
+  getSearchMessagesMockHandler(),
   getRunRoomQueryMockHandler(),
+  getMarkRoomReadMockHandler(),
+  getListRoomStatesMockHandler(),
+  getGetRoomStateMockHandler(),
+  getPutRoomStateMockHandler(),
   getWindowContextMockHandler(),
   getSpacesMockHandler(),
   getCreateSpaceMockHandler(),
+  getDeleteSpaceMockHandler(),
   getSpaceMockHandler(),
+  getUpdateSpaceMockHandler(),
+  getArchiveSpaceMockHandler(),
+  getListClueFoldersMockHandler(),
+  getCreateClueFolderMockHandler(),
+  getDeleteClueFolderMockHandler(),
+  getUpdateClueFolderMockHandler(),
+  getListSpaceCluesMockHandler(),
+  getCreateSpaceClueMockHandler(),
+  getDeleteSpaceClueMockHandler(),
+  getUpdateSpaceClueMockHandler(),
+  getPublishSpaceClueMockHandler(),
+  getListInvitesMockHandler(),
   getInviteMockHandler(),
   getRevokeInviteMockHandler(),
   getSpaceMembersMockHandler(),
+  getRemoveSpaceMemberMockHandler(),
+  getUpdateSpaceMemberRoleMockHandler(),
+  getListSpacePluginsMockHandler(),
+  getUnbindSpacePluginMockHandler(),
+  getBindSpacePluginMockHandler(),
   getRoomsMockHandler(),
-  getCreateRoomMockHandler()
+  getCreateRoomMockHandler(),
+  getCreateSavedClueMockHandler(),
+  getDeleteSavedClueMockHandler(),
+  getUpdateSavedClueMockHandler(),
+  getTransferSpaceMockHandler(),
+  getUnveilSpaceMockHandler()
 ]

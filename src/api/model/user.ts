@@ -4,9 +4,12 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { UserAvatarMedia } from './userAvatarMedia.ts';
 
 export interface User {
+  avatarMedia?: UserAvatarMedia;
   name: string;
+  selfMaskId?: string;
   userId: string;
   username: string;
 }

@@ -4,13 +4,22 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { SpaceCoverMedia } from './spaceCoverMedia.ts';
 
 export interface Space {
+  allowCustomBotMask: boolean;
+  archived: boolean;
+  archivedAt?: string;
+  botMaskId?: string;
+  coverMedia?: SpaceCoverMedia;
+  description: string;
   firstRoomId: string;
   frozen: boolean;
+  myRole?: string;
   name: string;
   ownerId: string;
   pluginId: string;
   pluginVersion: string;
   spaceId: string;
+  unveiledAt?: string;
 }

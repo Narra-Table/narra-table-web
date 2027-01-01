@@ -1,5 +1,6 @@
 import { ChevronDown, Pipette, RotateCcw } from 'lucide-react';
 import { type KeyboardEvent, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/classNames';
 import { useThemePalette } from '../../hooks/useThemePalette';
 import { paintCustomColor, readableTextColor } from '../../model/contrast';
@@ -300,22 +301,24 @@ export function ColorMenu({
                 >
                   {PREVIEW_TEXT}
                 </div>
-                <button
-                  type="button"
-                  disabled={!canSample}
-                  title={canSample ? '从屏幕取色' : '当前浏览器不支持屏幕取色'}
-                  className="flex items-center justify-center gap-1.5 rounded-control border border-border px-2 py-1.5 text-xs text-text transition-colors hover:bg-surface-muted disabled:opacity-50"
-                  onClick={() => {
-                    void sampleScreen().then((hex) => {
-                      if (!hex || isThemeColor(hex)) return;
-                      onPrepare();
-                      onCustom(target, hex);
-                    });
-                  }}
-                >
-                  <Pipette className="icon-stroke size-3.5" />
-                  取色
-                </button>
+                <ActionTooltip content={canSample ? '屏幕取色' : '暂不支持取色'}>
+                  <button
+                    type="button"
+                    disabled={!canSample}
+                    aria-label={canSample ? '从屏幕取色' : '当前浏览器不支持屏幕取色'}
+                    className="flex items-center justify-center gap-1.5 rounded-control border border-border px-2 py-1.5 text-xs text-text transition-colors hover:bg-surface-muted disabled:opacity-50"
+                    onClick={() => {
+                      void sampleScreen().then((hex) => {
+                        if (!hex || isThemeColor(hex)) return;
+                        onPrepare();
+                        onCustom(target, hex);
+                      });
+                    }}
+                  >
+                    <Pipette className="icon-stroke size-3.5" />
+                    取色
+                  </button>
+                </ActionTooltip>
               </div>
             </div>
             <div className="flex items-center gap-2">

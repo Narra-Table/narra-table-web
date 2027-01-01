@@ -4,8 +4,10 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { InviteInputDefaultRole } from './inviteInputDefaultRole.ts';
 
 export interface InviteInput {
+  defaultRole?: InviteInputDefaultRole;
   /**
      * @minimum 60
      * @maximum 604800

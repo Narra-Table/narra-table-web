@@ -1,4 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { registerTopOverlay } from '@/components/ui/dialog';
+import { ActionTooltip } from '@/components/ui/tooltip';
 import { useMediaSource } from '@/features/resources';
 import { cn } from '@/lib/classNames';
 import { useThemePalette, type ThemePalette } from '../../hooks/useThemePalette';
@@ -10,7 +13,7 @@ import {
   isThemeColor,
   normalizeColor,
 } from '../../model/richText';
-import type { InlineChild, MediaSourceValue, RoomBlock } from '../../model/types';
+import type { InlineChild, MediaSourceValue, MentionMeta, RoomBlock } from '../../model/types';
 
 export function MediaImage({
   source,
@@ -34,40 +37,42 @@ export function ZoomImage({ src, alt }: { src: string; alt?: string }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
-    function onKey(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return registerTopOverlay(() => setOpen(false));
   }, [open]);
 
   return (
     <>
       <button
         type="button"
-        className="block w-full cursor-pointer text-left"
+        className="block w-full cursor-pointer text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
         onClick={() => setOpen(true)}
       >
-        <img src={src} alt={alt || ''} className="max-h-80 w-full rounded-card object-contain" />
+        <img
+          src={src}
+          alt={alt || ''}
+          draggable={false}
+          onDragStart={(event) => event.preventDefault()}
+          className="max-h-80 w-full select-none rounded-card object-contain"
+        />
         {alt ? <span className="mt-1 block text-xs text-text-muted">{alt}</span> : null}
       </button>
-      {open ? (
-        <button
-          type="button"
-          aria-label="关闭大图"
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-app-bg/95 p-8"
-          onClick={() => setOpen(false)}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setOpen(false);
-          }}
-        >
-          <img
-            src={src}
-            alt={alt || ''}
-            className="max-h-full max-w-full rounded-card object-contain"
-          />
-        </button>
-      ) : null}
+      {open
+        ? createPortal(
+            <button
+              type="button"
+              aria-label="关闭大图"
+              className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-backdrop p-8 backdrop-blur-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
+              onClick={() => setOpen(false)}
+            >
+              <img
+                src={src}
+                alt={alt || ''}
+                className="max-h-full max-w-full rounded-card object-contain shadow-md"
+              />
+            </button>,
+            document.body,
+          )
+        : null}
     </>
   );
 }
@@ -95,18 +100,55 @@ function InlineView({
   child,
   palette,
   mentionLabels,
+  mentionMeta,
+  currentUserId,
 }: {
   child: InlineChild;
   palette: ThemePalette;
   mentionLabels?: ReadonlyMap<string, string>;
+  mentionMeta?: ReadonlyMap<string, MentionMeta>;
+  currentUserId?: string;
 }) {
-  const run = inlineToRun(child, mentionLabels);
+  const run = inlineToRun(child, mentionLabels, mentionMeta);
   if (!run) return null;
   if (run.type === 'mention') {
+    const meta = mentionMeta?.get(run.targetId);
+    const kind = run.targetKind ?? meta?.kind;
+    const label = meta?.label ?? run.label ?? run.targetId;
+    const isOocPerson = kind === 'selfMask' || kind === 'account';
+    const mentionsCurrentUser = Boolean(
+      currentUserId &&
+      ((kind === 'selfMask' && meta?.ownerUserId === currentUserId) ||
+        (kind === 'account' &&
+          (meta?.ownerUserId === currentUserId || run.targetId === currentUserId))),
+    );
+    const tooltip = mentionsCurrentUser
+      ? '提及了你 · 场外提醒'
+      : isOocPerson
+        ? '成员本人 · 场外提醒'
+        : meta?.activeCardName
+          ? `角色面具 · 绑定卡：${meta.activeCardName}`
+          : '角色面具 · 场内提及';
+
     return (
-      <span className="mx-0.5 inline-block bg-surface-muted px-1 font-medium text-accent">
-        @{run.label ?? run.targetId}
-      </span>
+      <ActionTooltip content={tooltip}>
+        <span
+          data-mention-id={run.targetId}
+          data-mention-kind={kind ?? 'unknown'}
+          data-mention-self={mentionsCurrentUser ? 'true' : undefined}
+          aria-label={`@${label}（${tooltip}）`}
+          className={cn(
+            'mx-0.5 inline-flex items-center rounded-sm px-1.5 py-0.5 align-baseline text-sm/snug font-medium',
+            mentionsCurrentUser
+              ? 'bg-warning/16 text-warning'
+              : isOocPerson
+                ? 'bg-info/12 text-info'
+                : 'bg-accent/12 text-accent',
+          )}
+        >
+          @{label}
+        </span>
+      </ActionTooltip>
     );
   }
 
@@ -156,15 +198,26 @@ function InlineView({
 export function ParagraphText({
   childrenNodes,
   mentionLabels,
+  mentionMeta,
+  currentUserId,
 }: {
   childrenNodes: readonly InlineChild[] | null | undefined;
   mentionLabels?: ReadonlyMap<string, string>;
+  mentionMeta?: ReadonlyMap<string, MentionMeta>;
+  currentUserId?: string;
 }) {
   const palette = useThemePalette();
   return (
     <>
       {(childrenNodes ?? []).map((child, index) => (
-        <InlineView key={index} child={child} palette={palette} mentionLabels={mentionLabels} />
+        <InlineView
+          key={index}
+          child={child}
+          palette={palette}
+          mentionLabels={mentionLabels}
+          mentionMeta={mentionMeta}
+          currentUserId={currentUserId}
+        />
       ))}
     </>
   );
@@ -174,10 +227,16 @@ export function BlockList({
   blocks,
   messageId,
   mentionLabels,
+  mentionMeta,
+  currentUserId,
+  ooc = false,
 }: {
   blocks: readonly RoomBlock[] | null | undefined;
   messageId: string;
   mentionLabels?: ReadonlyMap<string, string>;
+  mentionMeta?: ReadonlyMap<string, MentionMeta>;
+  currentUserId?: string;
+  ooc?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
@@ -185,19 +244,29 @@ export function BlockList({
         let body: ReactNode = null;
         if (block.type === 'paragraph') {
           body = (
-            <p className="whitespace-pre-wrap text-base text-text">
-              <ParagraphText childrenNodes={block.children} mentionLabels={mentionLabels} />
+            <p
+              className={cn(
+                'leading-relaxed wrap-break-word whitespace-pre-wrap',
+                ooc ? 'text-sm text-text-muted' : 'text-base text-text',
+              )}
+            >
+              <ParagraphText
+                childrenNodes={block.children}
+                mentionLabels={mentionLabels}
+                mentionMeta={mentionMeta}
+                currentUserId={currentUserId}
+              />
             </p>
           );
         } else if (block.type === 'image') {
           body = (
-            <div className="max-w-md border border-border-subtle bg-surface p-2.5">
+            <div className="max-w-md overflow-hidden rounded-control border border-border-subtle bg-surface-muted/20 p-1.5">
               <MediaImage source={block.source} alt={block.alt} />
             </div>
           );
         } else if (block.type === 'audio') {
           body = (
-            <div className="max-w-md border border-border-subtle bg-surface p-3">
+            <div className="max-w-md rounded-control border border-border-subtle bg-surface-muted/20 p-2.5">
               <MediaAudio source={block.source} title={block.title} />
             </div>
           );

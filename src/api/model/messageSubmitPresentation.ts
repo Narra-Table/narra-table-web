@@ -32,4 +32,20 @@ export type MessageSubmitPresentation = {
   kind: 'roomCharacter';
   nameOverride?: string;
   roomCharacterId: string;
+} | {
+  avatarId?: string;
+  avatarMedia?: {
+  /** @minLength 1 */
+  assetId: string;
+  kind: 'asset';
+} | {
+  kind: 'external';
+  /** @minLength 1 */
+  url: string;
+};
+  avatarOverride?: string;
+  kind: 'mask';
+  maskId: string;
+  nameOverride?: string;
+  roomCharacterId?: string;
 };

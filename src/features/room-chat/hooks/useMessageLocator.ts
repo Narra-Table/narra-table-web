@@ -75,7 +75,9 @@ export function useMessageLocator({ messages, hasMore, scroll }: MessageLocatorI
         if (tokenRef.current !== token) return;
         const target = scrollRef.current.scrollerRef.current?.querySelector(options.selector);
         if (target) {
-          target.scrollIntoView({ block: 'center', inline: 'nearest' });
+          if (typeof target.scrollIntoView === 'function') {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
+          }
           finish(true);
           return;
         }

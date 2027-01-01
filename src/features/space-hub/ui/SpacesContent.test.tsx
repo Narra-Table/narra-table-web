@@ -6,6 +6,8 @@ import { SpacesContent } from './SpacesContent';
 const state = vi.hoisted(() => ({ compact: true }));
 const spaces = vi.hoisted(() => [
   {
+    archived: false,
+    description: '',
     firstRoomId: 'room-1',
     frozen: false,
     name: '迷雾庄园',
@@ -15,6 +17,8 @@ const spaces = vi.hoisted(() => [
     spaceId: 'space-1',
   },
   {
+    archived: false,
+    description: '',
     firstRoomId: 'room-2',
     frozen: false,
     name: '星港疑云',

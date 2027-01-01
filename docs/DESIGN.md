@@ -43,6 +43,7 @@ MiSans
 | `bg-app-bg`            | 页面底层背景             |
 | `bg-surface`           | 卡片、侧边栏、浮层背景   |
 | `bg-surface-muted`     | 悬停、选中、输入框背景   |
+| `bg-backdrop`          | 弹窗与浮层背景遮罩       |
 | `text-text`            | 主要文字                 |
 | `text-text-muted`      | 次要文字、占位符、禁用态 |
 | `border-border-subtle` | 分割线、卡片边框（淡）   |
@@ -62,27 +63,40 @@ MiSans
 
 `bg-success`、`bg-warning`、`bg-danger`、`bg-info` 同样可用于背景色。
 
-窗口控制使用 `bg-window-control-close`、`bg-window-control-exit`、
-`bg-window-control-fullscreen` 和 `text-window-control-symbol` 复现系统窗口控制色。
-
 **禁止**使用 `dark:` variant。项目通过 `data-theme` 属性切换主题，所有颜色已通过 `--theme-*` 变量自动跟随主题变化，无需也不应手动区分明暗模式。
 
 ### 主题列表
 
-在根元素上设置 `data-theme` 属性即可切换主题：
+在根元素上设置 `data-theme` 属性即可切换主题，优先通过表面色阶区分层级，边框保持柔和通透：
 
-| `data-theme` | 色调      | 强调色         |
-| ------------ | --------- | -------------- |
-| `cinematic`  | 深色·黑色 | 亮金 `#e2c47e` |
-| `pure-white` | 浅色·白色 | 近黑 `#0f0f0f` |
+| `data-theme` | 色调          | 强调色             |
+| ------------ | ------------- | ------------------ |
+| `cinematic`  | 深色·夜幕暖炭 | 暖琥珀金 `#e5b869` |
+| `pure-white` | 浅色·清爽纸白 | 社群蓝 `#3b6ef5`   |
 
-默认黑色调色板定义在 `:root`。
+默认夜幕暖炭调色板定义在 `:root`。
 
 ## 边角（`--radius-*`）
 
-所有界面容器、控件、卡片和浮层使用 0 px 直角。保留 `rounded-thumb`、`rounded-control`、`rounded-card`、`rounded-overlay`、`rounded-home-card` 语义别名，禁止赋予非零值。
+所有界面容器、控件、卡片和浮层采用克制清晰圆角语义 token，禁止使用任意圆角值。主布局与分栏面板优先使用贴边平铺配合 `1px` `border-border-subtle` 分割线，避免层叠圆角卡片与重阴影：
 
-头像使用 `rounded-full`；左下角当前用户头像使用直角。圆形还可用于必须表达圆形坐标或数据的交互元素，例如色轮。
+| 工具类              | 大小  | 用途                         |
+| ------------------- | ----- | ---------------------------- |
+| `rounded-xs`        | 4 px  | 极小预览块、微标             |
+| `rounded-sm`        | 6 px  | 标签、紧凑徽标               |
+| `rounded-thumb`     | 6 px  | 缩略图、轻浮角标按钮         |
+| `rounded-md`        | 8 px  | 常规内联容器                 |
+| `rounded-control`   | 8 px  | 按钮、输入框、选择器、紧凑项 |
+| `rounded-lg`        | 12 px | 分组区块                     |
+| `rounded-card`      | 12 px | 独立卡片、语义提示块         |
+| `rounded-xl`        | 16 px | 弹出浮层                     |
+| `rounded-overlay`   | 16 px | 弹窗、下拉菜单、悬浮工具板   |
+| `rounded-home-card` | 16 px | 空间大厅卡片与精选横幅       |
+| `rounded-2xl`       | 18 px | 大型展示容器                 |
+| `rounded-3xl`       | 20 px | 强调展示容器                 |
+| `rounded-4xl`       | 24 px | 特大展示容器                 |
+
+用户头像、角色头像、开关滑块与未读角标使用 `rounded-full`。
 
 ## 间距
 
@@ -112,7 +126,7 @@ MiSans
 
 ## 图标
 
-- 使用 `icon-stroke` 统一为 1.5 px 单线轮廓、直线端点和硬折角。
+- 使用 `icon-stroke` 统一为 1.75 px 单线轮廓、圆润端点（`round`）和圆角折线（`round`）。
 - 优先使用单一对象图标，禁止为装饰叠加额外线条或外框。
 - 常规导航使用 `size-5`，紧凑操作使用 `size-4`。
 
@@ -140,6 +154,7 @@ MiSans
 
 ## 工具类
 
-| 类名                          | 说明                                      |
-| ----------------------------- | ----------------------------------------- |
-| `scroll-subtle-native-hidden` | 隐藏原生滚动条（`scrollbar-width: none`） |
+| 类名                          | 说明                                         |
+| ----------------------------- | -------------------------------------------- |
+| `scroll-subtle-native-hidden` | 隐藏原生滚动条（`scrollbar-width: none`）    |
+| `scroll-gutter-stable`        | 预留滚动条通道（`scrollbar-gutter: stable`） |

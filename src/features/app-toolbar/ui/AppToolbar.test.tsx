@@ -2,34 +2,56 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Dialog } from '@/components/ui/dialog';
 import { AppToolbarProvider, useAppToolbar, useAppToolbarContext } from '../hooks/useAppToolbar';
-import { AppToolbarControls, AppToolbarSurface } from './AppToolbar';
+import { AppToolbar, AppToolbarControls, AppToolbarSurface } from './AppToolbar';
+
+vi.mock('@tanstack/react-router', () => ({
+  useLocation: () => '/',
+  useNavigate: () => vi.fn(),
+}));
 
 afterEach(cleanup);
 
 describe('AppToolbarSurface', () => {
-  it('renders route defaults and docked contextual content', () => {
+  it('omits empty placeholder shells and renders contextual floating or docked content', () => {
     const view = render(<AppToolbarSurface mode="home" />);
-    const toolbar = screen.getByRole('contentinfo', { name: '页面工具栏' });
-    expect(toolbar.className).toContain('fixed');
-    expect(toolbar.classList.contains('hidden')).toBe(true);
-    expect(toolbar.classList.contains('lg:flex')).toBe(true);
-    expect(screen.getByLabelText('全局搜索')).toBeDefined();
-    expect(screen.getByRole('button', { name: '提醒' }).className).toContain('cursor-pointer');
-    expect(screen.getByRole('button', { name: '快捷方式' }).className).toContain('cursor-pointer');
+    expect(screen.queryByRole('contentinfo', { name: '页面工具栏' })).toBeNull();
 
     view.rerender(<AppToolbarSurface mode="chat" />);
-    expect(screen.getByLabelText('聊天输入')).toBeDefined();
+    expect(screen.queryByRole('contentinfo', { name: '页面工具栏' })).toBeNull();
+
+    view.rerender(
+      <AppToolbarSurface mode="home">
+        <span>大厅工具</span>
+      </AppToolbarSurface>,
+    );
+    const floatingToolbar = screen.getByRole('contentinfo', { name: '页面工具栏' });
+    expect(floatingToolbar.className).toContain('fixed');
+    expect(floatingToolbar.classList.contains('hidden')).toBe(true);
+    expect(floatingToolbar.classList.contains('lg:flex')).toBe(true);
+    expect(screen.getByText('大厅工具')).toBeDefined();
 
     view.rerender(
       <AppToolbarSurface mode="chat" placement="docked">
         <span>窗口工具</span>
       </AppToolbarSurface>,
     );
-    expect(toolbar.classList.contains('flex')).toBe(true);
-    expect(toolbar.classList.contains('hidden')).toBe(false);
-    expect(toolbar.classList.contains('bottom-0')).toBe(true);
+    const dockedToolbar = screen.getByRole('contentinfo', { name: '页面工具栏' });
+    expect(dockedToolbar.classList.contains('flex')).toBe(true);
+    expect(dockedToolbar.classList.contains('hidden')).toBe(false);
+    expect(dockedToolbar.classList.contains('bottom-0')).toBe(true);
     expect(screen.getByText('窗口工具')).toBeDefined();
+  });
+
+  it('does not render AppToolbar when no concrete controls are registered', () => {
+    render(
+      <AppToolbarProvider>
+        <div id="toolbar-root" />
+        <AppToolbar />
+      </AppToolbarProvider>,
+    );
+    expect(screen.queryByRole('contentinfo', { name: '页面工具栏' })).toBeNull();
   });
 
   it('renders and dispatches declarative contextual controls', () => {
@@ -74,6 +96,33 @@ describe('AppToolbarSurface', () => {
     expect(characterItem.className).toContain('cursor-pointer');
     fireEvent.click(characterItem);
     expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it('closes the portal menu on Escape via top overlay stack without closing an underlying dialog', () => {
+    const onDialogClose = vi.fn();
+    render(
+      <Dialog title="背景弹窗" onClose={onDialogClose}>
+        <AppToolbarControls
+          definition={{
+            menu: {
+              label: '添加窗口',
+              items: [{ id: 'characters', label: '角色', onSelect: vi.fn() }],
+            },
+          }}
+        />
+      </Dialog>,
+    );
+
+    const addWindow = screen.getByRole('button', { name: '添加窗口' });
+    fireEvent.click(addWindow);
+    expect(screen.getByRole('menu', { name: '添加窗口' })).toBeDefined();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('menu', { name: '添加窗口' })).toBeNull();
+    expect(onDialogClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onDialogClose).toHaveBeenCalledOnce();
   });
 
   it('switches chat and search inputs without sharing their state', () => {

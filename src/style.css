@@ -74,8 +74,6 @@
   }
 }
 
-@custom-variant dark (&:is(.dark *));
-
 /* ── 设计 token ───────────────────────────────────────────────────────────── */
 
 /* 先清空 Tailwind 内置的颜色、字号默认值，只保留项目语义 token */
@@ -104,26 +102,26 @@
   --text-2xl: 1.375rem;
   --text-3xl: 1.75rem;
 
-  /* 直角介面：保留语义别名，所有组件类型统一为 0px。
-   */
-  --radius-xs: 0rem;
-  --radius-sm: 0rem;
-  --radius-md: 0rem;
-  --radius-lg: 0rem;
-  --radius-xl: 0rem;
-  --radius-2xl: 0rem;
-  --radius-3xl: 0rem;
-  --radius-4xl: 0rem;
-  --radius-thumb: 0rem;
-  --radius-control: 0rem;
-  --radius-card: 0rem;
-  --radius-overlay: 0rem;
-  --radius-home-card: 0rem;
+  /* 舒展现代 Apple Web 圆角阶梯 */
+  --radius-xs: 0.25rem;
+  --radius-sm: 0.375rem;
+  --radius-thumb: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-control: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-card: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-overlay: 1rem;
+  --radius-home-card: 1rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.25rem;
+  --radius-4xl: 1.5rem;
 
   /* 颜色 token（随主题变化，参见下方 :root / [data-theme]） */
   --color-app-bg: var(--theme-app-bg);
   --color-surface: var(--theme-surface);
   --color-surface-muted: var(--theme-surface-muted);
+  --color-backdrop: var(--theme-backdrop);
   --color-text: var(--theme-text);
   --color-text-muted: var(--theme-text-muted);
   --color-border-subtle: var(--theme-border-subtle);
@@ -132,10 +130,6 @@
   --color-accent-text: var(--theme-accent-text);
   --color-success: var(--theme-success);
   --color-warning: var(--theme-warning);
-  --color-window-control-close: var(--theme-window-control-close);
-  --color-window-control-exit: var(--theme-window-control-exit);
-  --color-window-control-fullscreen: var(--theme-window-control-fullscreen);
-  --color-window-control-symbol: var(--theme-window-control-symbol);
   --color-danger: var(--theme-danger);
   --color-info: var(--theme-info);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -173,65 +167,56 @@
 
 :root {
   color-scheme: dark;
-  --theme-app-bg: #101319;
-  --theme-surface: #1c222d;
-  --theme-surface-muted: #293241;
-  --theme-text: #ffffff;
-  --theme-text-muted: #c5cad4;
-  --theme-border-subtle: #3a4557;
-  --theme-border: #5d6b82;
-  --theme-accent: #e2c47e;
-  --theme-accent-text: #191207;
-  --theme-success: #7bcf9b;
-  --theme-warning: #e5b96b;
-  --theme-window-control-close: #ff5f57;
-  --theme-window-control-exit: #febc2e;
-  --theme-window-control-fullscreen: #28c840;
-  --theme-window-control-symbol: #3b3b3b;
-  --theme-danger: #ef8585;
-  --theme-info: #84b9d8;
+  --theme-app-bg: #13161c;
+  --theme-surface: #1b1f28;
+  --theme-surface-muted: #242a36;
+  --theme-backdrop: rgb(4 6 10 / 0.72);
+  --theme-text: #f1f3f7;
+  --theme-text-muted: #94a0b4;
+  --theme-border-subtle: rgba(255, 255, 255, 0.08);
+  --theme-border: rgba(255, 255, 255, 0.14);
+  --theme-accent: #e5b869;
+  --theme-accent-text: #1c1406;
+  --theme-success: #5cc98f;
+  --theme-warning: #eab661;
+  --theme-danger: #f07b7b;
+  --theme-info: #6eb5e5;
 }
 
 [data-theme='cinematic'] {
   color-scheme: dark;
-  --theme-app-bg: #101319;
-  --theme-surface: #1c222d;
-  --theme-surface-muted: #293241;
-  --theme-text: #ffffff;
-  --theme-text-muted: #c5cad4;
-  --theme-border-subtle: #3a4557;
-  --theme-border: #5d6b82;
-  --theme-accent: #e2c47e;
-  --theme-accent-text: #191207;
-  --theme-success: #7bcf9b;
-  --theme-warning: #e5b96b;
-  --theme-window-control-close: #ff5f57;
-  --theme-window-control-exit: #febc2e;
-  --theme-window-control-fullscreen: #28c840;
-  --theme-window-control-symbol: #3b3b3b;
-  --theme-danger: #ef8585;
-  --theme-info: #84b9d8;
+  --theme-app-bg: #13161c;
+  --theme-surface: #1b1f28;
+  --theme-surface-muted: #242a36;
+  --theme-backdrop: rgb(4 6 10 / 0.72);
+  --theme-text: #f1f3f7;
+  --theme-text-muted: #94a0b4;
+  --theme-border-subtle: rgba(255, 255, 255, 0.08);
+  --theme-border: rgba(255, 255, 255, 0.14);
+  --theme-accent: #e5b869;
+  --theme-accent-text: #1c1406;
+  --theme-success: #5cc98f;
+  --theme-warning: #eab661;
+  --theme-danger: #f07b7b;
+  --theme-info: #6eb5e5;
 }
 
 [data-theme='pure-white'] {
   color-scheme: light;
-  --theme-app-bg: #ffffff;
+  --theme-app-bg: #f3f5f9;
   --theme-surface: #ffffff;
-  --theme-surface-muted: #f0f0f0;
-  --theme-text: #0f0f0f;
-  --theme-text-muted: #737373;
-  --theme-border-subtle: #e2e2e2;
-  --theme-border: #c5c5c5;
-  --theme-accent: #0f0f0f;
+  --theme-surface-muted: #edf0f6;
+  --theme-backdrop: rgb(15 23 42 / 0.38);
+  --theme-text: #171b24;
+  --theme-text-muted: #647084;
+  --theme-border-subtle: rgba(15, 23, 42, 0.08);
+  --theme-border: rgba(15, 23, 42, 0.14);
+  --theme-accent: #3b6ef5;
   --theme-accent-text: #ffffff;
   --theme-success: #16a34a;
   --theme-warning: #d97706;
-  --theme-window-control-close: #ff5f57;
-  --theme-window-control-exit: #febc2e;
-  --theme-window-control-fullscreen: #28c840;
-  --theme-window-control-symbol: #3b3b3b;
   --theme-danger: #dc2626;
-  --theme-info: #84b9d8;
+  --theme-info: #0284c7;
 }
 
 /* ── 工具类 ───────────────────────────────────────────────────────────────── */
@@ -244,10 +229,40 @@
   height: 0;
 }
 
+.scroll-gutter-stable {
+  scrollbar-gutter: stable;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--theme-text-muted) 32%, transparent) transparent;
+}
+.scroll-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scroll-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-thin::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--theme-text-muted) 28%, transparent);
+  border-radius: 9999px;
+}
+.scroll-thin::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--theme-text-muted) 48%, transparent);
+}
+.scroll-thin::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.focus-ring-inset {
+  @apply outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent;
+}
+
 .icon-stroke {
-  stroke-width: 1.5;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .composer-ruby {
@@ -277,11 +292,11 @@
   --muted-foreground: var(--theme-text-muted);
   --accent: var(--theme-surface-muted);
   --accent-foreground: var(--theme-text);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: var(--theme-danger);
   --border: var(--theme-border);
   --input: var(--theme-border);
   --ring: var(--theme-accent);
-  --radius: 0rem;
+  --radius: 0.5rem;
   --sidebar: var(--theme-surface);
   --sidebar-foreground: var(--theme-text);
   --sidebar-primary: var(--theme-accent);
@@ -294,12 +309,20 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border;
   }
   html {
     @apply overflow-x-hidden;
   }
   body {
     @apply overflow-x-hidden bg-app-bg text-text;
+    font-family:
+      'MiSans',
+      -apple-system,
+      BlinkMacSystemFont,
+      'PingFang SC',
+      'Hiragino Sans GB',
+      'Microsoft YaHei',
+      sans-serif;
   }
 }

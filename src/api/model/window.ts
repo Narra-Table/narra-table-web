@@ -4,8 +4,13 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { WindowMode } from './windowMode.ts';
+import type { WindowSlot } from './windowSlot.ts';
 
 export interface Window {
   entry: string;
+  mode?: WindowMode;
+  slot?: WindowSlot;
+  title?: string;
   windowId: string;
 }

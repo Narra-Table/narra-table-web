@@ -11,4 +11,5 @@ export interface BridgeContext {
   plugin: Manifest;
   roomId: string;
   view: RoomView;
+  viewerUserId: string;
 }

@@ -3,22 +3,40 @@ import {
   clearAuth,
   getAccessToken,
   getRefreshToken,
+  getStoredUser,
+  onAuthChange,
+  onAuthCleared,
   refreshAccessToken,
+  setAccessToken,
   setAuthSession,
 } from './authSession';
 
-function installStorage() {
+function createMemoryStorage() {
   const values = new Map<string, string>();
-  vi.stubGlobal('localStorage', {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-    removeItem: (key: string) => values.delete(key),
-  });
+  return {
+    values,
+    storage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        values.set(key, value);
+      },
+      removeItem: (key: string) => {
+        values.delete(key);
+      },
+    },
+  };
+}
+
+function installStorage() {
+  const local = createMemoryStorage();
+  vi.stubGlobal('localStorage', local.storage);
+  return { local };
 }
 
 describe('auth session', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     installStorage();
     clearAuth();
   });
@@ -111,5 +129,36 @@ describe('auth session', () => {
     expect(await inFlight).toBeNull();
     expect(getAccessToken()).toBeNull();
     expect(getRefreshToken()).toBeNull();
+  });
+
+  it('stores user info, updates access token, and notifies auth listeners', () => {
+    const onChange = vi.fn();
+    const onCleared = vi.fn();
+    const unsubscribeChange = onAuthChange(onChange);
+    const unsubscribeCleared = onAuthCleared(onCleared);
+
+    setAuthSession({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      user: { userId: 'u-1', username: 'kp_arkham', name: '阿卡姆守密人' },
+    });
+    expect(getStoredUser()).toEqual({
+      userId: 'u-1',
+      username: 'kp_arkham',
+      name: '阿卡姆守密人',
+    });
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    setAccessToken('access-updated');
+    expect(getAccessToken()).toBe('access-updated');
+    expect(onChange).toHaveBeenCalledTimes(2);
+
+    clearAuth();
+    expect(getStoredUser()).toBeNull();
+    expect(onCleared).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(3);
+
+    unsubscribeChange();
+    unsubscribeCleared();
   });
 });

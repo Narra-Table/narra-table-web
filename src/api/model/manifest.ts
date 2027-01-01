@@ -5,6 +5,8 @@
  * OpenAPI spec version: 2.0.0-dev
  */
 import type { Action } from './action.ts';
+import type { CommandMeta } from './commandMeta.ts';
+import type { CopywritingKeySpec } from './copywritingKeySpec.ts';
 import type { Listener } from './listener.ts';
 import type { Query } from './query.ts';
 import type { Window } from './window.ts';
@@ -14,8 +16,12 @@ export interface Manifest {
   actions: Action[] | null;
   /** @nullable */
   capabilities: string[] | null;
+  /** @nullable */
+  commands?: CommandMeta[] | null;
   contentDigest: string;
   contractVersion: string;
+  /** @nullable */
+  copywritingKeys?: CopywritingKeySpec[] | null;
   /** @nullable */
   dependencies: string[] | null;
   entry: string;

@@ -4,10 +4,13 @@
  * NarraTable
  * OpenAPI spec version: 2.0.0-dev
  */
+import type { MemberAvatarMedia } from './memberAvatarMedia.ts';
 
 export interface Member {
+  avatarMedia?: MemberAvatarMedia;
   isOwner: boolean;
   joined: boolean;
   name: string;
+  role: string;
   userId: string;
 }

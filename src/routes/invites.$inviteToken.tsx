@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-ro
 import { KeyRound } from 'lucide-react';
 import { useState } from 'react';
 import { acceptInvite, getSpacesQueryKey } from '@/api';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClassName } from '@/components/ui/button';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { initTheme } from '@/lib/appTheme';
 import { getAccessToken } from '@/lib/authSession';
@@ -47,32 +47,31 @@ function InviteAcceptPage() {
   }
 
   return (
-    <div className="grid min-h-screen place-items-center bg-app-bg px-4 text-text">
-      <div className="w-full max-w-md border border-border-subtle bg-surface p-8">
-        <div className="mb-4 flex size-12 items-center justify-center border border-border bg-surface-muted text-accent">
-          <KeyRound className="icon-stroke size-6" />
-        </div>
-        <h1 className="text-2xl font-bold text-text">跑团空间邀请</h1>
-        <p className="mt-2 text-sm text-text-muted">
-          确认接受邀请后将成为该空间的成员。进入空间后，请选择具体房间并点击「加入房间」参与跑团。
-        </p>
-
-        {error ? (
-          <p role="alert" className="mt-4 text-sm text-danger">
-            {error}
+    <div className="h-full overflow-y-auto bg-surface-muted text-text">
+      <div className="grid min-h-full place-items-center px-4 py-8">
+        <div className="w-full max-w-md rounded-card border border-border-subtle bg-surface p-8">
+          <div className="mb-4 flex size-12 items-center justify-center rounded-control border border-border bg-surface-muted text-accent">
+            <KeyRound className="icon-stroke size-6" />
+          </div>
+          <h1 className="text-2xl font-bold text-text">跑团空间邀请</h1>
+          <p className="mt-2 text-sm text-text-muted">
+            接受邀请后将加入该空间，进入后可选择房间参与跑团。
           </p>
-        ) : null}
 
-        <div className="mt-6 flex items-center justify-end gap-3">
-          <Link
-            to="/"
-            className="border border-border bg-surface-muted px-4 py-2 text-sm text-text hover:border-accent"
-          >
-            返回大厅
-          </Link>
-          <Button type="button" onClick={() => void handleJoin()} disabled={pending}>
-            {pending ? '加入中...' : '接受邀请并进入'}
-          </Button>
+          {error ? (
+            <p role="alert" className="mt-4 text-sm text-danger">
+              {error}
+            </p>
+          ) : null}
+
+          <div className="mt-6 flex items-center justify-end gap-3">
+            <Link to="/" className={buttonClassName({ variant: 'secondary' })}>
+              返回大厅
+            </Link>
+            <Button type="button" onClick={() => void handleJoin()} disabled={pending}>
+              {pending ? '加入中...' : '接受邀请并进入'}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

@@ -17,6 +17,7 @@ export interface MessageSubmit {
      * @maxLength 128
      */
   clientOperationId: string;
+  ooc?: boolean;
   presentation: MessageSubmitPresentation;
   quoteMessageId?: string;
   roomId: string;

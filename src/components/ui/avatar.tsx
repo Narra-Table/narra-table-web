@@ -17,10 +17,15 @@ Avatar.displayName = AvatarPrimitive.Root.displayName;
 const AvatarImage = React.forwardRef<
   React.ElementRef<typeof AvatarPrimitive.Image>,
   React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, src, ...props }, ref) => (
+>(({ className, src, draggable = false, onDragStart, ...props }, ref) => (
   <AvatarPrimitive.Image
     ref={ref}
-    className={cn('aspect-square size-full ', className)}
+    draggable={draggable}
+    onDragStart={(event) => {
+      event.preventDefault();
+      onDragStart?.(event);
+    }}
+    className={cn('aspect-square size-full select-none', className)}
     src={src || undefined}
     {...props}
   />

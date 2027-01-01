@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { TextSelection } from '@tiptap/pm/state';
 import { EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import {
   forwardRef,
@@ -12,14 +13,45 @@ import {
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/classNames';
 import { exportComposerDoc, type ComposerExport, type ComposerNode } from '../../model/richText';
+import { MESSAGE_DRAG_MIME, type MentionTargetKind } from '../../model/types';
 import { ColorMenu } from './ColorMenu';
 import { createComposerExtensions } from './schema';
 
+const WINDOW_DRAG_MIME = 'application/x-narratable-window-id';
+
+function isBlockedNonFileDrop(dt: DataTransfer | null | undefined): boolean {
+  const types = dt?.types ? Array.from(dt.types) : [];
+  const isInternalDrag = types.includes(MESSAGE_DRAG_MIME) || types.includes(WINDOW_DRAG_MIME);
+  const hasRealFiles = !isInternalDrag && types.includes('Files') && (dt?.files?.length ?? 0) > 0;
+  return !hasRealFiles;
+}
+
 export interface RichFieldHandle {
+  focus: () => void;
   submit: () => void;
   insertText: (text: string) => void;
-  insertMention: (targetId: string, label: string) => void;
+  setText: (text: string) => void;
+  insertMention: (targetId: string, label: string, targetKind?: MentionTargetKind) => void;
+  toggleOocBrackets: () => void;
   clear: () => void;
+}
+
+function extractClipboardImageFiles(clipboardData: DataTransfer | null): File[] {
+  if (!clipboardData) return [];
+  const files: File[] = [];
+  if (clipboardData.items?.length) {
+    for (const item of Array.from(clipboardData.items)) {
+      if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+      const file = item.getAsFile();
+      if (file) files.push(file);
+    }
+  }
+  if (files.length === 0 && clipboardData.files?.length) {
+    for (const file of Array.from(clipboardData.files)) {
+      if (file.type.startsWith('image/')) files.push(file);
+    }
+  }
+  return files;
 }
 
 /** Destroyed editors null out `commandManager`; reading `.commands` throws. */
@@ -44,6 +76,8 @@ export const RichField = forwardRef<
     placeholder: string;
     onDocument: (sessionKey: string, doc: ComposerNode, exported: ComposerExport) => void;
     onSubmit: (sessionKey: string, exported: ComposerExport) => void;
+    onPasteFiles?: (files: File[]) => void;
+    onKeyDown?: (event: KeyboardEvent) => boolean;
   }
 >(function RichField(
   {
@@ -55,6 +89,8 @@ export const RichField = forwardRef<
     placeholder,
     onDocument,
     onSubmit,
+    onPasteFiles,
+    onKeyDown,
   },
   ref,
 ) {
@@ -62,6 +98,12 @@ export const RichField = forwardRef<
   onDocumentRef.current = onDocument;
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
+  const onPasteFilesRef = useRef(onPasteFiles);
+  onPasteFilesRef.current = onPasteFiles;
+  const onKeyDownRef = useRef(onKeyDown);
+  onKeyDownRef.current = onKeyDown;
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
   const isEditingRef = useRef(isEditing);
   isEditingRef.current = isEditing;
   const allowEmptyRef = useRef(allowEmptySubmit);
@@ -88,8 +130,36 @@ export const RichField = forwardRef<
     editorProps: {
       attributes: {
         class:
-          'min-h-10 max-h-[25dvh] w-full overflow-y-auto rounded-control border border-border bg-surface-muted px-4 py-2 text-base text-text outline-none',
+          'scroll-thin min-h-10 max-h-[25dvh] w-full overflow-y-auto bg-transparent px-1.5 py-2 text-base leading-relaxed text-text outline-none',
         'aria-label': '发言',
+      },
+      handleKeyDown: (_view, event) => {
+        if (disabledRef.current || !onKeyDownRef.current) return false;
+        return onKeyDownRef.current(event);
+      },
+      handlePaste: (_view, event) => {
+        if (disabledRef.current || !onPasteFilesRef.current) return false;
+        const files = extractClipboardImageFiles(event.clipboardData);
+        if (files.length === 0) return false;
+        event.preventDefault();
+        onPasteFilesRef.current(files);
+        return true;
+      },
+      handleDOMEvents: {
+        drop: (_view, event) => {
+          if (isBlockedNonFileDrop(event.dataTransfer)) {
+            event.preventDefault();
+            return true;
+          }
+          return false;
+        },
+      },
+      handleDrop: (_view, event) => {
+        if (isBlockedNonFileDrop(event.dataTransfer)) {
+          event.preventDefault();
+          return true;
+        }
+        return false;
       },
     },
     onUpdate: ({ editor: current }) => {
@@ -143,6 +213,11 @@ export const RichField = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      focus: () => {
+        const current = editorRef.current;
+        if (!liveEditor(current)) return;
+        current.commands.focus('end');
+      },
       submit: () => {
         submitRef.current();
       },
@@ -151,16 +226,69 @@ export const RichField = forwardRef<
         if (!liveEditor(current) || !text) return;
         current.chain().focus().insertContent(text).run();
       },
-      insertMention: (targetId: string, label: string) => {
+      setText: (text: string) => {
+        const current = editorRef.current;
+        if (!liveEditor(current)) return;
+        current
+          .chain()
+          .focus()
+          .setContent({
+            type: 'doc',
+            content: [{ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] }],
+          })
+          .focus('end')
+          .run();
+      },
+      insertMention: (targetId: string, label: string, targetKind?: MentionTargetKind) => {
         const current = editorRef.current;
         if (!liveEditor(current) || !targetId) return;
         current
           .chain()
           .focus()
           .insertContent([
-            { type: 'mention', attrs: { targetId, label } },
+            {
+              type: 'mention',
+              attrs: { targetId, label, ...(targetKind ? { targetKind } : {}) },
+            },
             { type: 'text', text: ' ' },
           ])
+          .run();
+      },
+      toggleOocBrackets: () => {
+        const current = editorRef.current;
+        if (!liveEditor(current) || disabledRef.current) return;
+        current
+          .chain()
+          .focus()
+          .command(({ tr, state }) => {
+            const { from, to } = state.selection;
+            if (from !== to) {
+              tr.insertText('）', to);
+              tr.insertText('（', from);
+              tr.setSelection(TextSelection.create(tr.doc, to + 1));
+              return true;
+            }
+            const firstPos = 1;
+            const lastPos = Math.max(1, state.doc.content.size - 1);
+            if (lastPos <= firstPos) {
+              tr.insertText('（）', firstPos);
+              tr.setSelection(TextSelection.create(tr.doc, firstPos + 1));
+              return true;
+            }
+            const firstChar = state.doc.textBetween(firstPos, Math.min(lastPos, firstPos + 1));
+            const lastChar = state.doc.textBetween(Math.max(firstPos, lastPos - 1), lastPos);
+            if (firstChar === '(' || firstChar === '（') {
+              if ((lastChar === ')' || lastChar === '）') && lastPos - 1 > firstPos) {
+                tr.delete(lastPos - 1, lastPos);
+              }
+              tr.delete(firstPos, firstPos + 1);
+              return true;
+            }
+            tr.insertText('）', lastPos);
+            tr.insertText('（', firstPos);
+            tr.setSelection(TextSelection.create(tr.doc, lastPos + 1));
+            return true;
+          })
           .run();
       },
       clear: () => {
@@ -326,7 +454,7 @@ export const RichField = forwardRef<
     anchor && snapshot?.selected
       ? createPortal(
           <div
-            className="fixed z-40 flex w-72 flex-col gap-2 rounded-overlay border border-border-subtle bg-surface p-2"
+            className="fixed z-40 flex w-72 flex-col gap-2 rounded-overlay border border-border bg-surface p-2.5 shadow-md"
             style={{
               top: anchor.below ? anchor.top + 28 : anchor.top - 8,
               left: anchor.left,
@@ -366,7 +494,7 @@ export const RichField = forwardRef<
               aria-label="注音"
               value={ruby}
               maxLength={32}
-              placeholder="注音（最多 32 字）"
+              placeholder="注音"
               autoComplete="off"
               spellCheck={false}
               onMouseDown={() => {
@@ -415,9 +543,9 @@ export const RichField = forwardRef<
       : null;
 
   return (
-    <div className={cn('relative min-h-10 flex-1', disabled && 'opacity-50')}>
+    <div className={cn('relative min-h-10 min-w-0 flex-1', disabled && 'opacity-50')}>
       {snapshot?.empty ? (
-        <p className="pointer-events-none absolute inset-x-4 top-2 z-10 truncate text-base text-text-muted">
+        <p className="pointer-events-none absolute inset-x-1.5 top-2 z-10 truncate text-base/relaxed  text-text-muted">
           {placeholder}
         </p>
       ) : null}
@@ -441,8 +569,8 @@ function StyleButton({
       type="button"
       aria-pressed={active}
       className={cn(
-        'rounded-control px-3 py-1.5 text-sm text-text',
-        active ? 'bg-surface-muted font-semibold' : 'hover:bg-surface-muted',
+        'rounded-control px-3 py-1.5 text-sm font-medium transition-colors',
+        active ? 'bg-accent/15 text-accent' : 'text-text hover:bg-surface-muted',
       )}
       onClick={onClick}
     >

@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/input';
 import { ApiError, unwrapApiResponse } from '@/lib/apiClient';
 import { DialogShell } from './shared';
 
+const FORM_ID = 'accept-invite-form';
+
 function extractInviteToken(raw: string): string {
   const trimmed = raw.trim();
   const match = trimmed.match(/\/invites\/([^/?#\s]+)/);
@@ -48,12 +50,23 @@ export function AcceptInviteDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <DialogShell label="接受空间邀请" pending={pending} onClose={onClose}>
-      <h2 className="text-xl font-semibold text-text">加入跑团空间</h2>
-      <p className="mt-1 text-sm text-text-muted">
-        粘贴主持人分享的邀请链接或邀请凭证即可加入空间。
-      </p>
-      <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4">
+    <DialogShell
+      label="接受空间邀请"
+      title="加入跑团空间"
+      pending={pending}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
+            取消
+          </Button>
+          <Button type="submit" form={FORM_ID} disabled={pending}>
+            {pending ? '加入中…' : '确认加入'}
+          </Button>
+        </div>
+      }
+    >
+      <form id={FORM_ID} onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div>
           <FieldLabel htmlFor="invite-token-input">邀请链接 / 邀请码</FieldLabel>
           <Input
@@ -66,19 +79,9 @@ export function AcceptInviteDialog({ onClose }: { onClose: () => void }) {
             required
           />
         </div>
-        {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        ) : null}
-        <div className="flex justify-end gap-2">
-          <Button type="button" variant="secondary" onClick={onClose} disabled={pending}>
-            取消
-          </Button>
-          <Button type="submit" disabled={pending}>
-            {pending ? '加入中...' : '确认加入'}
-          </Button>
-        </div>
+        <p role={error ? 'alert' : undefined} className="min-h-5 text-xs text-danger">
+          {error}
+        </p>
       </form>
     </DialogShell>
   );

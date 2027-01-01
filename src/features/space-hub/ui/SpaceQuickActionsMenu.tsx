@@ -1,5 +1,6 @@
-import { MoreHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Pin, PinOff } from 'lucide-react';
+import { ActionTooltip } from '@/components/ui/tooltip';
+import { cn } from '@/lib/classNames';
 
 export function SpaceQuickActionsMenu({
   pinned,
@@ -8,63 +9,30 @@ export function SpaceQuickActionsMenu({
   pinned: boolean;
   onTogglePin: () => void;
 }) {
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onPointerDown(event: PointerEvent) {
-      if (!menuRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
-    }
-
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown);
-    };
-  }, [open]);
+  const label = pinned ? '取消置顶' : '置顶空间';
 
   return (
-    <div
-      ref={menuRef}
-      className="absolute right-3 top-3 z-20"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <button
-        type="button"
-        aria-label="更多"
-        aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
-        className={`cursor-pointer rounded-thumb border border-border-subtle bg-surface/85 p-1.5 text-text-muted backdrop-blur-sm transition hover:text-text focus-visible:opacity-100 ${
-          open ? 'opacity-100' : 'opacity-100 sm:opacity-0 sm:group-hover:opacity-100'
-        }`}
-      >
-        <MoreHorizontal className="icon-stroke size-4" />
-      </button>
-      {open ? (
-        <div
-          role="menu"
-          className="absolute right-0 top-9 z-30 w-36 rounded-overlay border border-border-subtle bg-surface p-1 shadow-xl"
+    <div className="absolute top-3 right-3 z-20" onClick={(event) => event.stopPropagation()}>
+      <ActionTooltip content={label}>
+        <button
+          type="button"
+          aria-label={label}
+          aria-pressed={pinned}
+          onClick={onTogglePin}
+          className={cn(
+            'grid size-8 cursor-pointer place-items-center rounded-control border transition-colors focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent',
+            pinned
+              ? 'border-accent/40 bg-surface/95 text-accent opacity-100 hover:bg-surface'
+              : 'border-border-subtle bg-surface/85 text-text-muted opacity-100 hover:border-border hover:bg-surface hover:text-text sm:opacity-75 sm:group-hover:opacity-100',
+          )}
         >
-          <button
-            type="button"
-            role="menuitem"
-            className="block w-full cursor-pointer rounded-control px-3 py-2 text-left text-sm text-text hover:bg-surface-muted"
-            onClick={() => {
-              setOpen(false);
-              onTogglePin();
-            }}
-          >
-            {pinned ? '取消置顶' : '置顶空间'}
-          </button>
-        </div>
-      ) : null}
+          {pinned ? (
+            <PinOff className="icon-stroke size-4" aria-hidden="true" />
+          ) : (
+            <Pin className="icon-stroke size-4" aria-hidden="true" />
+          )}
+        </button>
+      </ActionTooltip>
     </div>
   );
 }

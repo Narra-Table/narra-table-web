@@ -1,4 +1,5 @@
 export {
+  WINDOW_DRAG_MIME,
   WINDOW_WIDTHS,
   createEmptyWindowManagerState,
   parseWindowManagerState,
@@ -20,4 +21,14 @@ export {
   type WindowManagerStore,
   type WindowManagerStoreOptions,
 } from './model/store';
-export { WindowManager, useWindowManagerStore, type WindowManagerProps } from './ui/WindowManager';
+export {
+  WindowManager,
+  useWindowManagerStore,
+  type WindowManagerHandle,
+  type WindowManagerProps,
+} from './ui/WindowManager';
+export {
+  WindowContextMenu,
+  type WindowContextMenuProps,
+  type WindowContextMenuState,
+} from './ui/WindowContextMenu';
